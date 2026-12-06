@@ -78,6 +78,10 @@ export const translations = {
       customPromptPlaceholder: "Ví dụ: giải thích dễ hiểu cho người mới, so sánh với CNN...",
       sendPromptBtn: "Gửi yêu cầu giải thích",
       saveToKnowledgeBtn: "Lưu vào Kho tri thức",
+      loadingExplanation: "Đang phân tích ngữ cảnh…",
+      loadingTranslation: "Đang dịch…",
+      noApiKeyNotice:
+        "Chưa cấu hình API key AI — đang hiển thị bản dịch offline. Thêm LLM_API_KEY vào .env để bật dịch bằng AI.",
     },
     // Screen 6: Knowledge Repository
     s6: {
@@ -179,6 +183,10 @@ export const translations = {
       customPromptPlaceholder: "例: 初学者向けに分かりやすく解説、CNNとの比較...",
       sendPromptBtn: "質問を送信",
       saveToKnowledgeBtn: "ナレッジベースに保存",
+      loadingExplanation: "文脈を解析中…",
+      loadingTranslation: "翻訳中…",
+      noApiKeyNotice:
+        "AI APIキーが未設定のため、オフライン翻訳を表示しています。.env に LLM_API_KEY を設定するとAI翻訳が有効になります。",
     },
     // Screen 6: Knowledge Repository
     s6: {

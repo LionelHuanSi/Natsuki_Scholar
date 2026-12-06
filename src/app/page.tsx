@@ -18,6 +18,13 @@ import {
   IconSend,
 } from "@/components/Icons";
 import { ResearchWorkflowService } from "@/services/ResearchWorkflowService";
+import { cleanModelOutput } from "@/lib/text";
+import {
+  buildContextFromText,
+  extractSelectionContext,
+  normalizeSelectionText,
+  type SelectionContext,
+} from "@/services/SelectionContextService";
 import { KeywordNode } from "@/models/KeywordNode";
 import { AcademicPaper } from "@/models/AcademicPaper";
 import { SavedExplanation } from "@/models/SavedExplanation";
@@ -65,7 +72,25 @@ function NatsukiScholarContent() {
   const [sidebarMode, setSidebarMode] = useState<"explain" | "translate">("explain");
   const [customPrompt, setCustomPrompt] = useState<string>("");
   const [isProcessingPrompt, setIsProcessingPrompt] = useState<boolean>(false);
+  const [explanationStatus, setExplanationStatus] = useState<"idle" | "loading" | "done">("idle");
+  const [translationStatus, setTranslationStatus] = useState<"idle" | "loading" | "done">("idle");
   const [readerViewMode, setReaderViewMode] = useState<"journal" | "pdf">("journal");
+
+  // Ngữ cảnh của lần bôi đen hiện tại + huỷ request cũ + cache kết quả phía client
+  const selectionContextRef = useRef<SelectionContext | null>(null);
+  const abortRef = useRef<Record<"explain" | "translate", AbortController | null>>({
+    explain: null,
+    translate: null,
+  });
+
+  const abortAllContextRequests = () => {
+    abortRef.current.explain?.abort();
+    abortRef.current.translate?.abort();
+    abortRef.current.explain = null;
+    abortRef.current.translate = null;
+  };
+  const clientCacheRef = useRef<Map<string, string>>(new Map());
+  const customPromptRef = useRef<string>("");
 
   // State: Kho lưu trữ
   const [savedExplanations, setSavedExplanations] = useState<SavedExplanation[]>([]);
@@ -75,21 +100,27 @@ function NatsukiScholarContent() {
     setSavedExplanations(workflowService.loadSavedExplanations());
   }, [workflowService]);
 
-  // Cập nhật lại diễn giải và dịch thuật khi ngôn ngữ thay đổi
+  // Đổi ngôn ngữ (VI/JA) ở header: dịch lại tab đang mở theo ngôn ngữ mới
   useEffect(() => {
-    if (highlightedText && selectedPaper) {
-      const res = workflowService.explainHighlightedText(
-        selectedPaper,
-        highlightedText,
-        customPrompt,
-        language
-      );
-      if (res.isValid) {
-        setExplanationText(res.explanation || "");
-        setTranslationText(res.translation || highlightedText);
-      }
-    }
+    const context = selectionContextRef.current;
+    if (!context) return;
+
+    abortAllContextRequests();
+    setExplanationText("");
+    setTranslationText("");
+    setExplanationStatus("idle");
+    setTranslationStatus("idle");
+    void runContextualHelp(sidebarMode, context, customPromptRef.current || undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
+
+  // Huỷ request đang chạy khi rời màn hình đọc
+  useEffect(() => {
+    return () => {
+      abortRef.current.explain?.abort();
+      abortRef.current.translate?.abort();
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -172,10 +203,14 @@ function NatsukiScholarContent() {
     );
 
     setSelectedPaper(customPaper);
+    abortAllContextRequests();
+    selectionContextRef.current = null;
     setHighlightedText("");
     setExplanationText("");
     setTranslationText("");
     setExplanationNotice(null);
+    setExplanationStatus("idle");
+    setTranslationStatus("idle");
     setActiveScreen("S4");
     showToast(t.toasts.uploadedSuccess.replace("{fileName}", file.name));
 
@@ -194,37 +229,156 @@ function NatsukiScholarContent() {
 
   // Chọn bài báo để đọc (S3 -> S4)
   const handleStartReading = (paper: AcademicPaper) => {
+    abortAllContextRequests();
+    selectionContextRef.current = null;
     setSelectedPaper(paper);
     setHighlightedText("");
     setExplanationText("");
     setTranslationText("");
     setExplanationNotice(null);
+    setExplanationStatus("idle");
+    setTranslationStatus("idle");
     setReaderViewMode("journal");
     setActiveScreen("S4");
   };
 
-  // Bắt sự kiện bôi đen trong bài báo (chỉ kích hoạt khi có đoạn text thực sự, không xóa khi click chuột nhẹ)
-  const handleTextSelection = () => {
-    const raw = window.getSelection()?.toString() || "";
-    if (!raw.trim() || raw.trim().length < 2) return;
-    triggerExplanation(raw);
-  };
+  // Gọi LLM thật (có ngữ cảnh bài báo), cập nhật panel theo từng đoạn stream
+  const runContextualHelp = async (
+    mode: "explain" | "translate",
+    context: SelectionContext,
+    instruction?: string
+  ) => {
+    const cacheKey = [mode, language, context.paragraphId, context.selectedText, instruction ?? ""].join("|");
 
-  const triggerExplanation = (text: string, customInstruction?: string) => {
-    const res = workflowService.explainHighlightedText(
-      selectedPaper,
-      text,
-      customInstruction,
-      language
-    );
-    if (!res.isValid || !res.selectedText || !res.explanation) {
-      setExplanationNotice(res.errorMessage || t.toasts.selectTextError);
+    const applyText = (text: string) => {
+      if (mode === "translate") setTranslationText(text);
+      else setExplanationText(text);
+    };
+    const setStatus = (status: "idle" | "loading" | "done") => {
+      if (mode === "translate") setTranslationStatus(status);
+      else setExplanationStatus(status);
+    };
+
+    const cached = clientCacheRef.current.get(cacheKey);
+    if (cached) {
+      applyText(cached);
+      setStatus("done");
       return;
     }
+
+    abortRef.current[mode]?.abort();
+    const controller = new AbortController();
+    abortRef.current[mode] = controller;
+
+    setStatus("loading");
+    let streamed = "";
+
+    const outcome = await workflowService.requestContextualHelp(
+      selectedPaper,
+      {
+        mode,
+        selectedText: context.selectedText,
+        paragraph: context.paragraph,
+        paragraphId: context.paragraphId,
+        section: context.section,
+        prevParagraph: context.prevParagraph,
+        nextParagraph: context.nextParagraph,
+        customPrompt: instruction,
+      },
+      language,
+      (chunk) => {
+        if (controller.signal.aborted) return;
+        streamed += chunk;
+        applyText(streamed);
+      },
+      controller.signal
+    );
+
+    // Bỏ qua kết quả của request đã bị thay thế (selection mới, đổi tab, đổi ngôn ngữ...)
+    if (controller.signal.aborted || outcome.status === "aborted" || abortRef.current[mode] !== controller) {
+      return;
+    }
+
+    if (outcome.status === "ok") {
+      const finalText = cleanModelOutput(outcome.text);
+      clientCacheRef.current.set(cacheKey, finalText);
+      applyText(finalText);
+      setStatus("done");
+      return;
+    }
+
+    if (outcome.status === "no-key") {
+      // Chưa có API key: dùng bản dịch offline cũ để app vẫn hoạt động, kèm thông báo cấu hình
+      const fallback = workflowService.explainHighlightedText(
+        selectedPaper,
+        context.selectedText,
+        instruction,
+        language
+      );
+      applyText(
+        mode === "translate"
+          ? fallback.translation || context.selectedText
+          : fallback.explanation || ""
+      );
+      setStatus("done");
+      setExplanationNotice(t.s4.noApiKeyNotice);
+      return;
+    }
+
+    setStatus("idle");
+    setExplanationNotice(outcome.message);
+  };
+
+  const startContextualHelp = (context: SelectionContext, instruction?: string) => {
+    abortAllContextRequests();
     setExplanationNotice(null);
-    setHighlightedText(res.selectedText);
-    setExplanationText(res.explanation);
-    setTranslationText(res.translation || res.selectedText);
+    setHighlightedText(context.selectedText);
+    setExplanationText("");
+    setTranslationText("");
+    setExplanationStatus("idle");
+    setTranslationStatus("idle");
+    setCustomPrompt(instruction ?? "");
+    customPromptRef.current = instruction ?? "";
+    void runContextualHelp(sidebarMode, context, instruction);
+  };
+
+  // Bắt sự kiện bôi đen trong bài báo (chỉ kích hoạt khi có đoạn text thực sự, không xóa khi click chuột nhẹ)
+  const handleTextSelection = () => {
+    const context = extractSelectionContext(selectedPaper.paragraphs);
+    if (!context) return;
+    selectionContextRef.current = context;
+    startContextualHelp(context);
+  };
+
+  // Giữ nguyên tên hàm cho các chip thuật ngữ trong viewer (onSelectTerm)
+  const triggerExplanation = (text: string, customInstruction?: string) => {
+    const clean = normalizeSelectionText(text);
+    if (clean.length < 2) {
+      setExplanationNotice(t.toasts.selectTextError);
+      return;
+    }
+
+    const domSelection = normalizeSelectionText(window.getSelection()?.toString() ?? "");
+    const domContext = selectionContextRef.current;
+    const context =
+      domSelection === clean && domContext?.selectedText === clean
+        ? domContext
+        : buildContextFromText(clean, selectedPaper.paragraphs);
+
+    selectionContextRef.current = context;
+    startContextualHelp(context, customInstruction);
+  };
+
+  // Chuyển tab Giải thích / Dịch thuật: tab còn lại được dịch bù khi cần
+  const handleSwitchMode = (mode: "explain" | "translate") => {
+    setSidebarMode(mode);
+    const context = selectionContextRef.current;
+    if (!context) return;
+
+    const status = mode === "translate" ? translationStatus : explanationStatus;
+    if (status === "idle") {
+      void runContextualHelp(mode, context, customPromptRef.current || undefined);
+    }
   };
 
   // Xử lý gửi yêu cầu giải thích tùy biến (Custom Prompt)
@@ -232,12 +386,17 @@ function NatsukiScholarContent() {
     if (e) e.preventDefault();
     if (!customPrompt.trim() || !highlightedText) return;
 
+    const context =
+      selectionContextRef.current ?? buildContextFromText(highlightedText, selectedPaper.paragraphs);
+    selectionContextRef.current = context;
+    setSidebarMode("explain");
+    customPromptRef.current = customPrompt.trim();
+
     setIsProcessingPrompt(true);
-    setTimeout(() => {
-      triggerExplanation(highlightedText, customPrompt);
+    void runContextualHelp("explain", context, customPrompt.trim()).finally(() => {
       setIsProcessingPrompt(false);
       showToast(t.toasts.updatedExplanation);
-    }, 200);
+    });
   };
 
   // Quick Action Prompts
@@ -261,7 +420,13 @@ function NatsukiScholarContent() {
     }
 
     setCustomPrompt(promptStr);
-    triggerExplanation(highlightedText, promptStr);
+    customPromptRef.current = promptStr;
+    setSidebarMode("explain");
+
+    const context =
+      selectionContextRef.current ?? buildContextFromText(highlightedText, selectedPaper.paragraphs);
+    selectionContextRef.current = context;
+    void runContextualHelp("explain", context, promptStr);
     showToast(t.toasts.appliedPrompt.replace("{prompt}", promptStr));
   };
 
@@ -1052,7 +1217,7 @@ function NatsukiScholarContent() {
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setSidebarMode("explain")}
+                      onClick={() => handleSwitchMode("explain")}
                       className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded transition ${
                         sidebarMode === "explain"
                           ? "bg-slate-900 text-white font-semibold"
@@ -1066,7 +1231,7 @@ function NatsukiScholarContent() {
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setSidebarMode("translate")}
+                      onClick={() => handleSwitchMode("translate")}
                       className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded transition ${
                         sidebarMode === "translate"
                           ? "bg-slate-900 text-white font-semibold"
@@ -1117,7 +1282,10 @@ function NatsukiScholarContent() {
                               {t.s4.explainTitle}
                             </span>
                             <p className="text-xs leading-relaxed text-slate-800 whitespace-pre-line">
-                              {explanationText}
+                              {explanationText ||
+                                (explanationStatus === "loading" ? (
+                                  <span className="text-slate-400 italic">{t.s4.loadingExplanation}</span>
+                                ) : null)}
                             </p>
                           </div>
 
@@ -1190,7 +1358,10 @@ function NatsukiScholarContent() {
                               </span>
                             </div>
                             <p className="text-xs leading-relaxed text-slate-800 font-medium whitespace-pre-line">
-                              {translationText}
+                              {translationText ||
+                                (translationStatus === "loading" ? (
+                                  <span className="text-slate-400 italic font-normal">{t.s4.loadingTranslation}</span>
+                                ) : null)}
                             </p>
                           </div>
                         </div>

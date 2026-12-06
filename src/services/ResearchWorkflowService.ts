@@ -2,6 +2,29 @@ import { AcademicPaper } from "../models/AcademicPaper";
 import { KeywordNode } from "../models/KeywordNode";
 import { SavedExplanation, SavedExplanationDTO } from "../models/SavedExplanation";
 import { ResearchTopicData, ResearchTopicRepository } from "../repositories/ResearchTopicRepository";
+import { getPaperAbstract } from "../data/paperAbstracts";
+import type { ContextMode } from "../lib/prompts";
+
+/** Ngữ cảnh client gửi lên API khi người dùng bôi đen một đoạn trong bài báo. */
+export interface ContextualHelpRequest {
+  mode: ContextMode;
+  selectedText: string;
+  paragraph: string;
+  paragraphId: string;
+  section: string;
+  prevParagraph: string;
+  nextParagraph: string;
+  customPrompt?: string;
+}
+
+export type ContextualHelpOutcome =
+  | { status: "ok"; text: string; cacheHit: boolean }
+  | { status: "no-key"; message: string }
+  | { status: "error"; message: string }
+  | { status: "aborted" };
+
+const MAX_GLOSSARY_TERMS = 12;
+const MAX_GLOSSARY_VALUE_CHARS = 160;
 
 /**
  * Service điều phối toàn bộ 6 bước chức năng MVP theo đúng User Flow
@@ -72,6 +95,150 @@ export class ResearchWorkflowService {
       explanation: paper.resolveContextualExplanation(clean, customPrompt, lang),
       translation: paper.resolveContextualTranslation(clean, lang),
     };
+  }
+
+  /**
+   * Dịch / giải thích bằng LLM thật, có ngữ cảnh bài báo.
+   * Trả về từng đoạn text qua onDelta (streaming) và kết quả cuối cùng.
+   */
+  public async requestContextualHelp(
+    paper: AcademicPaper,
+    request: ContextualHelpRequest,
+    lang: "vi" | "ja",
+    onDelta: (chunk: string) => void,
+    signal?: AbortSignal
+  ): Promise<ContextualHelpOutcome> {
+    const payload = {
+      mode: request.mode,
+      lang,
+      selectedText: request.selectedText,
+      paragraph: request.paragraph,
+      paragraphId: request.paragraphId,
+      section: request.section,
+      prevParagraph: request.prevParagraph,
+      nextParagraph: request.nextParagraph,
+      paperTitle: paper.title,
+      paperAbstract: getPaperAbstract(paper.id) || paper.relevance,
+      glossary: this.pickGlossary(paper, request, lang),
+      customPrompt: request.customPrompt,
+    };
+
+    let response: Response;
+    try {
+      response = await fetch("/api/context", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal,
+      });
+    } catch (error) {
+      if (signal?.aborted) return { status: "aborted" };
+      return { status: "error", message: "Không gửi được yêu cầu tới server. Kiểm tra kết nối mạng." };
+    }
+
+    if (!response.ok) {
+      let code = "";
+      let message = `Server trả về lỗi ${response.status}.`;
+      try {
+        const body = (await response.json()) as { code?: string; message?: string };
+        code = body.code ?? "";
+        if (body.message) message = body.message;
+      } catch {
+        // Giữ message mặc định
+      }
+      if (signal?.aborted) return { status: "aborted" };
+      return code === "NO_KEY" ? { status: "no-key", message } : { status: "error", message };
+    }
+
+    const cacheHit = response.headers.get("X-Cache") === "HIT";
+    const contentType = response.headers.get("Content-Type") ?? "";
+
+    // Kết quả lấy từ cache server: trả về một lần, không stream
+    if (!contentType.includes("ndjson")) {
+      const text = (await response.text()).trim();
+      if (!text) return { status: "error", message: "AI không trả về nội dung. Vui lòng thử lại." };
+      onDelta(text);
+      return { status: "ok", text, cacheHit };
+    }
+
+    if (!response.body) {
+      return { status: "error", message: "Server không trả về nội dung." };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let fullText = "";
+    let streamError: string | null = null;
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          let event: { type?: string; text?: string; message?: string };
+          try {
+            event = JSON.parse(trimmed) as { type?: string; text?: string; message?: string };
+          } catch {
+            continue;
+          }
+
+          if (event.type === "delta" && typeof event.text === "string") {
+            fullText += event.text;
+            onDelta(event.text);
+          } else if (event.type === "error") {
+            streamError = event.message ?? "AI không trả về nội dung.";
+          }
+        }
+      }
+    } catch {
+      if (signal?.aborted) return { status: "aborted" };
+      if (!fullText) return { status: "error", message: "Kết nối tới AI bị ngắt giữa chừng. Vui lòng thử lại." };
+    }
+
+    if (signal?.aborted) return { status: "aborted" };
+    if (!fullText.trim()) {
+      return { status: "error", message: streamError ?? "AI không trả về nội dung. Vui lòng thử lại." };
+    }
+
+    return { status: "ok", text: fullText, cacheHit };
+  }
+
+  /** Chọn các thuật ngữ trong đoạn đang đọc để gửi kèm prompt, giúp bản dịch nhất quán. */
+  private pickGlossary(
+    paper: AcademicPaper,
+    request: ContextualHelpRequest,
+    lang: "vi" | "ja"
+  ): Record<string, string> {
+    const source =
+      lang === "ja" ? { ...paper.translations, ...paper.translationsJa } : paper.translations;
+    const haystack = `${request.selectedText} ${request.paragraph}`.toLowerCase();
+    const glossary: Record<string, string> = {};
+    let count = 0;
+
+    for (const [term, meaning] of Object.entries(source)) {
+      if (count >= MAX_GLOSSARY_TERMS) break;
+      const cleanTerm = term.trim();
+      const cleanMeaning = (meaning ?? "").trim();
+      if (!cleanTerm || !cleanMeaning) continue;
+      if (!haystack.includes(cleanTerm.toLowerCase())) continue;
+
+      glossary[cleanTerm] =
+        cleanMeaning.length > MAX_GLOSSARY_VALUE_CHARS
+          ? `${cleanMeaning.slice(0, MAX_GLOSSARY_VALUE_CHARS).trimEnd()}…`
+          : cleanMeaning;
+      count += 1;
+    }
+
+    return glossary;
   }
 
   // F2.3: Quản lý lưu trữ phần giải thích ngữ cảnh
