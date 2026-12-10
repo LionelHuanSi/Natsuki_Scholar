@@ -43,6 +43,10 @@ export class ResearchWorkflowService {
     return this.repository.getAllTopics();
   }
 
+  public setTopic(topic: ResearchTopicData): void {
+    this.repository.setTopic(topic);
+  }
+
   // Bôi đen và giải thích/dịch thuật theo ngữ cảnh bài báo
   public explainHighlightedText(
     paper: AcademicPaper,

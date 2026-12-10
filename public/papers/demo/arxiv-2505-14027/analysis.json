@@ -1,0 +1,70 @@
+{
+  "id": "arxiv-2505.14027",
+  "title": "CSAGC-IDS: A Dual-Module Deep Learning Network Intrusion Detection Model for Complex and Imbalanced Data",
+  "authors": "Yifan Zeng",
+  "year": 2025,
+  "venue": "arXiv preprint",
+  "relevance": "Hiện mới có metadata và abstract lấy trực tiếp từ arXiv. Mở PDF gốc hoặc tải PDF để trích xuất toàn văn.",
+  "paragraphs": [
+    "Abstract",
+    "As computer networks proliferate, the gravity of network intrusions has escalated, emphasizing the criticality of network intrusion detection systems for safeguarding security. While deep learning models have exhibited promising results in intrusion detection, they face challenges in managing high-dimensional, complex traffic patterns and imbalanced data categories. This paper presents CSAGC-IDS, a network intrusion detection model based on deep learning techniques. CSAGC-IDS integrates SC-CGAN, a self-attention-enhanced convolutional conditional generative adversarial network that generates high-quality data to mitigate class imbalance. Furthermore, CSAGC-IDS integrates CSCA-CNN, a convolutional neural network enhanced through cost sensitive learning and channel attention mechanism, to extract features from complex traffic data for precise detection. Experiments conducted on the NSL-KDD dataset. CSAGC-IDS achieves an accuracy of 84.55% and an F1-score of 84.52% in five-class classification task, and an accuracy of 91.09% and an F1 score of 92.04% in binary classification task.Furthermore, this paper provides an interpretability analysis of the proposed model, using SHAP and LIME to explain the decision-making mechanisms of the model."
+  ],
+  "dictionary": {},
+  "translations": {},
+  "ranking": "arXiv preprint",
+  "citations": 0,
+  "keyFindings": [],
+  "thesisValue": "",
+  "relevanceJa": "arXivから取得した書誌情報と要旨です。PDFを開くかアップロードして全文を抽出してください。",
+  "keyFindingsJa": [],
+  "dictionaryJa": {},
+  "translationsJa": {},
+  "rankingJa": "arXiv preprint",
+  "sourceUrl": "https://arxiv.org/abs/2505.14027",
+  "pdfUrl": "https://arxiv.org/pdf/2505.14027v1",
+  "abstract": "As computer networks proliferate, the gravity of network intrusions has escalated, emphasizing the criticality of network intrusion detection systems for safeguarding security. While deep learning models have exhibited promising results in intrusion detection, they face challenges in managing high-dimensional, complex traffic patterns and imbalanced data categories. This paper presents CSAGC-IDS, a network intrusion detection model based on deep learning techniques. CSAGC-IDS integrates SC-CGAN, a self-attention-enhanced convolutional conditional generative adversarial network that generates high-quality data to mitigate class imbalance. Furthermore, CSAGC-IDS integrates CSCA-CNN, a convolutional neural network enhanced through cost sensitive learning and channel attention mechanism, to extract features from complex traffic data for precise detection. Experiments conducted on the NSL-KDD dataset. CSAGC-IDS achieves an accuracy of 84.55% and an F1-score of 84.52% in five-class classification task, and an accuracy of 91.09% and an F1 score of 92.04% in binary classification task.Furthermore, this paper provides an interpretability analysis of the proposed model, using SHAP and LIME to explain the decision-making mechanisms of the model.",
+  "paragraphRecords": [
+    {
+      "id": "arxiv-2505.14027-abstract",
+      "section": "Abstract",
+      "pageNumbers": [],
+      "text": "As computer networks proliferate, the gravity of network intrusions has escalated, emphasizing the criticality of network intrusion detection systems for safeguarding security. While deep learning models have exhibited promising results in intrusion detection, they face challenges in managing high-dimensional, complex traffic patterns and imbalanced data categories. This paper presents CSAGC-IDS, a network intrusion detection model based on deep learning techniques. CSAGC-IDS integrates SC-CGAN, a self-attention-enhanced convolutional conditional generative adversarial network that generates high-quality data to mitigate class imbalance. Furthermore, CSAGC-IDS integrates CSCA-CNN, a convolutional neural network enhanced through cost sensitive learning and channel attention mechanism, to extract features from complex traffic data for precise detection. Experiments conducted on the NSL-KDD dataset. CSAGC-IDS achieves an accuracy of 84.55% and an F1-score of 84.52% in five-class classification task, and an accuracy of 91.09% and an F1 score of 92.04% in binary classification task.Furthermore, this paper provides an interpretability analysis of the proposed model, using SHAP and LIME to explain the decision-making mechanisms of the model.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    }
+  ],
+  "figures": [],
+  "arxivId": "2505.14027",
+  "license": null,
+  "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
+  "tables": [],
+  "extraction": {
+    "status": "metadata_only",
+    "pageCount": null,
+    "paragraphCount": 1,
+    "figureImageCount": 0,
+    "tableCount": null,
+    "twoColumnOrderReviewed": false,
+    "extractedAt": "2026-11-30T04:23:57.013Z"
+  },
+  "sourceMetadata": {
+    "arxivId": "2505.14027",
+    "title": "CSAGC-IDS: A Dual-Module Deep Learning Network Intrusion Detection Model for Complex and Imbalanced Data",
+    "abstract": "As computer networks proliferate, the gravity of network intrusions has escalated, emphasizing the criticality of network intrusion detection systems for safeguarding security. While deep learning models have exhibited promising results in intrusion detection, they face challenges in managing high-dimensional, complex traffic patterns and imbalanced data categories. This paper presents CSAGC-IDS, a network intrusion detection model based on deep learning techniques. CSAGC-IDS integrates SC-CGAN, a self-attention-enhanced convolutional conditional generative adversarial network that generates high-quality data to mitigate class imbalance. Furthermore, CSAGC-IDS integrates CSCA-CNN, a convolutional neural network enhanced through cost sensitive learning and channel attention mechanism, to extract features from complex traffic data for precise detection. Experiments conducted on the NSL-KDD dataset. CSAGC-IDS achieves an accuracy of 84.55% and an F1-score of 84.52% in five-class classification task, and an accuracy of 91.09% and an F1 score of 92.04% in binary classification task.Furthermore, this paper provides an interpretability analysis of the proposed model, using SHAP and LIME to explain the decision-making mechanisms of the model.",
+    "authors": [
+      "Yifan Zeng"
+    ],
+    "published": "2025-05-20T07:27:51Z",
+    "sourceUrl": "https://arxiv.org/abs/2505.14027",
+    "pdfUrl": "https://arxiv.org/pdf/2505.14027v1"
+  }
+}

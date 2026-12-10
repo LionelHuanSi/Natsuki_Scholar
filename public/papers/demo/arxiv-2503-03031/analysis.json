@@ -1,0 +1,73 @@
+{
+  "id": "arxiv-2503.03031",
+  "title": "Network Anomaly Detection for IoT Using Hyperdimensional Computing on NSL-KDD",
+  "authors": "Ghazal Ghajari, Ashutosh Ghimire, Elaheh Ghajari, Fathi Amsaad",
+  "year": 2025,
+  "venue": "arXiv preprint",
+  "relevance": "Hiện mới có metadata và abstract lấy trực tiếp từ arXiv. Mở PDF gốc hoặc tải PDF để trích xuất toàn văn.",
+  "paragraphs": [
+    "Abstract",
+    "With the rapid growth of IoT devices, ensuring robust network security has become a critical challenge. Traditional intrusion detection systems (IDSs) often face limitations in detecting sophisticated attacks within high-dimensional and complex data environments. This paper presents a novel approach to network anomaly detection using hyperdimensional computing (HDC) techniques, specifically applied to the NSL-KDD dataset. The proposed method leverages the efficiency of HDC in processing large-scale data to identify both known and unknown attack patterns. The model achieved an accuracy of 91.55% on the KDDTrain+ subset, outperforming traditional approaches. These comparative evaluations underscore the model's superior performance, highlighting its potential in advancing anomaly detection for IoT networks and contributing to more secure and intelligent cybersecurity solutions."
+  ],
+  "dictionary": {},
+  "translations": {},
+  "ranking": "arXiv preprint",
+  "citations": 0,
+  "keyFindings": [],
+  "thesisValue": "",
+  "relevanceJa": "arXivから取得した書誌情報と要旨です。PDFを開くかアップロードして全文を抽出してください。",
+  "keyFindingsJa": [],
+  "dictionaryJa": {},
+  "translationsJa": {},
+  "rankingJa": "arXiv preprint",
+  "sourceUrl": "https://arxiv.org/abs/2503.03031",
+  "pdfUrl": "https://arxiv.org/pdf/2503.03031v1",
+  "abstract": "With the rapid growth of IoT devices, ensuring robust network security has become a critical challenge. Traditional intrusion detection systems (IDSs) often face limitations in detecting sophisticated attacks within high-dimensional and complex data environments. This paper presents a novel approach to network anomaly detection using hyperdimensional computing (HDC) techniques, specifically applied to the NSL-KDD dataset. The proposed method leverages the efficiency of HDC in processing large-scale data to identify both known and unknown attack patterns. The model achieved an accuracy of 91.55% on the KDDTrain+ subset, outperforming traditional approaches. These comparative evaluations underscore the model's superior performance, highlighting its potential in advancing anomaly detection for IoT networks and contributing to more secure and intelligent cybersecurity solutions.",
+  "paragraphRecords": [
+    {
+      "id": "arxiv-2503.03031-abstract",
+      "section": "Abstract",
+      "pageNumbers": [],
+      "text": "With the rapid growth of IoT devices, ensuring robust network security has become a critical challenge. Traditional intrusion detection systems (IDSs) often face limitations in detecting sophisticated attacks within high-dimensional and complex data environments. This paper presents a novel approach to network anomaly detection using hyperdimensional computing (HDC) techniques, specifically applied to the NSL-KDD dataset. The proposed method leverages the efficiency of HDC in processing large-scale data to identify both known and unknown attack patterns. The model achieved an accuracy of 91.55% on the KDDTrain+ subset, outperforming traditional approaches. These comparative evaluations underscore the model's superior performance, highlighting its potential in advancing anomaly detection for IoT networks and contributing to more secure and intelligent cybersecurity solutions.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    }
+  ],
+  "figures": [],
+  "arxivId": "2503.03031",
+  "license": null,
+  "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
+  "tables": [],
+  "extraction": {
+    "status": "metadata_only",
+    "pageCount": null,
+    "paragraphCount": 1,
+    "figureImageCount": 0,
+    "tableCount": null,
+    "twoColumnOrderReviewed": false,
+    "extractedAt": "2026-11-30T04:23:57.016Z"
+  },
+  "sourceMetadata": {
+    "arxivId": "2503.03031",
+    "title": "Network Anomaly Detection for IoT Using Hyperdimensional Computing on NSL-KDD",
+    "abstract": "With the rapid growth of IoT devices, ensuring robust network security has become a critical challenge. Traditional intrusion detection systems (IDSs) often face limitations in detecting sophisticated attacks within high-dimensional and complex data environments. This paper presents a novel approach to network anomaly detection using hyperdimensional computing (HDC) techniques, specifically applied to the NSL-KDD dataset. The proposed method leverages the efficiency of HDC in processing large-scale data to identify both known and unknown attack patterns. The model achieved an accuracy of 91.55% on the KDDTrain+ subset, outperforming traditional approaches. These comparative evaluations underscore the model's superior performance, highlighting its potential in advancing anomaly detection for IoT networks and contributing to more secure and intelligent cybersecurity solutions.",
+    "authors": [
+      "Ghazal Ghajari",
+      "Ashutosh Ghimire",
+      "Elaheh Ghajari",
+      "Fathi Amsaad"
+    ],
+    "published": "2025-03-04T22:19:26Z",
+    "sourceUrl": "https://arxiv.org/abs/2503.03031",
+    "pdfUrl": "https://arxiv.org/pdf/2503.03031v1"
+  }
+}

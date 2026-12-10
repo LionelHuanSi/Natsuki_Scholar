@@ -18,6 +18,7 @@ import {
   IconSend,
 } from "@/components/Icons";
 import { ResearchWorkflowService } from "@/services/ResearchWorkflowService";
+import { ResearchTopicData } from "@/repositories/ResearchTopicRepository";
 import { KeywordNode } from "@/models/KeywordNode";
 import { AcademicPaper } from "@/models/AcademicPaper";
 import { SavedExplanation } from "@/models/SavedExplanation";
@@ -28,6 +29,41 @@ import { IP102PaperViewer } from "@/components/IP102PaperViewer";
 import { LanguageProvider, useLanguage } from "@/i18n/LanguageContext";
 
 export type ScreenId = "S1" | "S2" | "S3" | "S4" | "S6";
+
+function hydrateTopic(dto: any): ResearchTopicData {
+  const keywords = (dto.keywords || []).map((item: any) => new KeywordNode(
+    item.id,
+    item.labelEn,
+    item.labelVi,
+    item.level || item.labelVi,
+    item.explanation || "",
+    item.whyImportant || "",
+    (item.papers || []).map((paper: any) => new AcademicPaper(
+      paper.id, paper.title, paper.authors, paper.year, paper.venue,
+      paper.relevance || "", paper.paragraphs || [], paper.dictionary || {}, paper.translations || {},
+      paper.ranking || "arXiv preprint", paper.citations || 0, paper.keyFindings || [], paper.thesisValue || "",
+      paper.relevanceJa || "", paper.keyFindingsJa || [], paper.dictionaryJa || {}, paper.translationsJa || {},
+      paper.rankingJa || "", paper.sourceUrl || "", paper.pdfUrl || "", paper.abstract || "",
+      paper.paragraphRecords || [], paper.figures || [], paper.tables || []
+    )),
+    item.selectionReason || "",
+    item.academicContext || "",
+    item.searchQuery || "",
+    item.labelJa || "",
+    item.explanationJa || "",
+    item.selectionReasonJa || "",
+    item.academicContextJa || "",
+    item.levelJa || ""
+  ));
+  return {
+    key: dto.key,
+    title: dto.title,
+    titleJa: dto.titleJa,
+    subDomain: dto.subDomain,
+    subDomainJa: dto.subDomainJa,
+    keywords,
+  };
+}
 
 function NatsukiScholarContent() {
   const { language, setLanguage, t } = useLanguage();
@@ -41,6 +77,7 @@ function NatsukiScholarContent() {
   const [topicInput, setTopicInput] = useState<string>("");
   const [topicKey, setTopicKey] = useState<string>("pest-vision");
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [isAnalyzingTopic, setIsAnalyzingTopic] = useState<boolean>(false);
   const [s1Tab, setS1Tab] = useState<"idea" | "file">("idea");
   const [hasAnalyzedIdea, setHasAnalyzedIdea] = useState<boolean>(false);
 
@@ -56,16 +93,25 @@ function NatsukiScholarContent() {
   const [selectedPaper, setSelectedPaper] = useState<AcademicPaper>(
     () => workflowService.getTopicByKey("pest-vision").keywords[0].papers[0]
   );
+  const hasOriginalPdf = Boolean(selectedPaper.pdfUrl) || [
+    "paper-pest-rtdetr-2025",
+    "paper-rtdetr-cvpr-2023",
+    "paper-ip102-cvpr-2019",
+  ].includes(selectedPaper.id);
 
   // State: Bôi đen, Dịch thuật & Giải thích ngữ cảnh
   const [highlightedText, setHighlightedText] = useState<string>("");
   const [explanationText, setExplanationText] = useState<string>("");
   const [translationText, setTranslationText] = useState<string>("");
+  const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [translationNotice, setTranslationNotice] = useState<string | null>(null);
+  const translationRequestId = useRef(0);
   const [explanationNotice, setExplanationNotice] = useState<string | null>(null);
   const [sidebarMode, setSidebarMode] = useState<"explain" | "translate">("explain");
   const [customPrompt, setCustomPrompt] = useState<string>("");
   const [isProcessingPrompt, setIsProcessingPrompt] = useState<boolean>(false);
   const [readerViewMode, setReaderViewMode] = useState<"journal" | "pdf">("journal");
+  const [isProcessingPaper, setIsProcessingPaper] = useState<boolean>(false);
 
   // State: Kho lưu trữ
   const [savedExplanations, setSavedExplanations] = useState<SavedExplanation[]>([]);
@@ -87,6 +133,7 @@ function NatsukiScholarContent() {
       if (res.isValid) {
         setExplanationText(res.explanation || "");
         setTranslationText(res.translation || highlightedText);
+        void requestGeminiTranslation(highlightedText);
       }
     }
   }, [language]);
@@ -97,93 +144,76 @@ function NatsukiScholarContent() {
   };
 
   // Xử lý Phân giải chủ đề (S1 -> S2)
-  const handleAnalyze = () => {
-    const defaultIdea =
-      language === "ja"
-        ? "コンピュータビジョンによる多種農業病害虫の識別"
-        : "Nhận diện sâu bệnh nông nghiệp đa loài bằng thị giác máy tính";
+  const handleAnalyze = async () => {
+    const defaultIdea = language === "ja"
+      ? "AIによるリアルタイム物体検出について研究したい。"
+      : "Tôi muốn tìm hiểu về phát hiện đối tượng theo thời gian thực bằng AI.";
     const raw = topicInput.trim() || defaultIdea;
-    const res = workflowService.analyzeTopic(raw, "pest-vision");
-    if (!res.isValid || !res.topicData) {
-      setSearchError(res.errorMessage || t.toasts.minTopicInputError);
-      return;
-    }
     setSearchError(null);
-    setTopicInput(raw);
-    setTopicKey(res.topicData.key);
-    setSelectedKeyword(res.topicData.keywords[0]);
-    setHasAnalyzedIdea(true);
-    setActiveScreen("S2");
-    showToast(
-      language === "ja"
+    setIsAnalyzingTopic(true);
+    try {
+      const response = await fetch("/api/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: raw }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || t.toasts.minTopicInputError);
+      const topicData = hydrateTopic(data);
+      if (!topicData.keywords.length) throw new Error("Không tìm thấy chủ đề con phù hợp.");
+      workflowService.setTopic(topicData);
+      setTopicInput(raw);
+      setTopicKey(topicData.key);
+      setSelectedKeyword(topicData.keywords[0]);
+      setHasAnalyzedIdea(true);
+      setActiveScreen("S2");
+      showToast(language === "ja"
         ? "研究アイデアを体系的学術キーワードツリーに分解しました"
-        : "Đã phân giải ý tưởng thành sơ đồ từ khóa học thuật"
-    );
+        : "Đã phân giải ý tưởng thành sơ đồ từ khóa học thuật");
+    } catch (error) {
+      setSearchError(error instanceof Error ? error.message : "Không thể phân tích chủ đề.");
+    } finally {
+      setIsAnalyzingTopic(false);
+    }
   };
 
   // Tải lên bài báo tài liệu cá nhân (.pdf, .txt, .docx)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const paperTitle = file.name.replace(/\.[^/.]+$/, "");
-    const customPaper = new AcademicPaper(
-      `upload-${Date.now()}`,
-      paperTitle,
-      language === "ja" ? "ユーザーアップロード論文" : "Tài liệu người dùng tải lên",
-      new Date().getFullYear(),
-      `${language === "ja" ? "添付ファイル" : "Tệp đính kèm"}: ${file.name}`,
-      language === "ja"
-        ? "読解および文脈分析のために直接アップロードされた文書です。"
-        : "Tài liệu do bạn trực tiếp tải lên để đọc và phân tích ngữ cảnh tại chỗ.",
-      [
-        "This is the imported document content for your study. In academic research, deep domain modeling and specialized terms often introduce confusion when read through generic translation tools.",
-        "The model actively bridges the representation discrepancy by mapping domain-specific jargon into verified technical contexts.",
-        "Through contextual reading, researchers can examine methodological rigor, experimental setups, and performance metrics without losing their train of thought.",
-      ],
-      {
-        "representation discrepancy":
-          "Độ sai lệch biểu diễn dữ liệu (Representation Discrepancy): Sự khác biệt về mặt phân phối đặc trưng giữa dữ liệu lý thuyết và dữ liệu thực nghiệm thực tế.",
-        "methodological rigor":
-          "Tính chặt chẽ về phương pháp luận (Methodological Rigor): Tiêu chuẩn khoa học đảm bảo quy trình thử nghiệm và đối chứng không bị sai lệch hoặc có độ lệch thiên vị.",
-      },
-      {
-        "representation discrepancy": "Độ sai lệch biểu diễn đặc trưng",
-        "methodological rigor": "Tính chặt chẽ về phương pháp luận",
-      },
-      language === "ja" ? "アップロード論文" : "Tài liệu tải lên",
-      0,
-      [],
-      "",
-      language === "ja"
-        ? "ユーザーにより直接アップロードされた研究ドキュメントです。"
-        : "Tài liệu do bạn trực tiếp tải lên để đọc và phân tích ngữ cảnh tại chỗ.",
-      [],
-      {
-        "representation discrepancy":
-          "表現不一致（Representation Discrepancy）: 理論的データ分布と実世界観測データとの間における特徴量の分布乖離現象。",
-        "methodological rigor":
-          "方法論の厳密性（Methodological Rigor）: 実験手順および対照群の妥当性がバイアスなく担保されていることを示す科学的基準。",
-      },
-      {
-        "representation discrepancy": "特徴量表現の乖離・不一致",
-        "methodological rigor": "方法論の厳密性",
-      }
-    );
-
-    setSelectedPaper(customPaper);
-    setHighlightedText("");
-    setExplanationText("");
-    setTranslationText("");
-    setExplanationNotice(null);
-    setActiveScreen("S4");
-    showToast(t.toasts.uploadedSuccess.replace("{fileName}", file.name));
-
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      showToast("Hiện chỉ hỗ trợ xử lý PDF có thể chọn văn bản.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    try {
+      showToast(language === "ja" ? "PDFを解析しています…" : "Đang trích xuất nội dung PDF…");
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/papers/process", { method: "POST", body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Không xử lý được PDF.");
+      const uploadTopic = hydrateTopic({ key: "upload", title: "", subDomain: "", keywords: [{
+        id: "upload", labelEn: "Uploaded paper", labelVi: "Bài báo tải lên", labelJa: "アップロード論文", papers: [data],
+      }] });
+      setSelectedPaper(uploadTopic.keywords[0].papers[0]);
+      setHighlightedText("");
+      setExplanationText("");
+      setTranslationText("");
+      setExplanationNotice(null);
+      setTranslationNotice(null);
+      setActiveScreen("S4");
+      showToast(t.toasts.uploadedSuccess.replace("{fileName}", file.name));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không xử lý được PDF.");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+    return;
   };
 
-  // Chọn một Node từ khóa trên sơ đồ cây (S2 -> S3)
+
   const handleSelectKeyword = (node: KeywordNode) => {
     setSelectedKeyword(node);
     if (node.papers.length > 0) {
@@ -193,7 +223,7 @@ function NatsukiScholarContent() {
   };
 
   // Chọn bài báo để đọc (S3 -> S4)
-  const handleStartReading = (paper: AcademicPaper) => {
+  const handleStartReading = async (paper: AcademicPaper) => {
     setSelectedPaper(paper);
     setHighlightedText("");
     setExplanationText("");
@@ -201,6 +231,29 @@ function NatsukiScholarContent() {
     setExplanationNotice(null);
     setReaderViewMode("journal");
     setActiveScreen("S4");
+    const metadataOnly = paper.paragraphRecords.length === 1 &&
+      paper.paragraphRecords[0].section === "Abstract" &&
+      /^https:\/\/arxiv\.org\/pdf\//.test(paper.pdfUrl);
+    if (!metadataOnly) return;
+
+    setIsProcessingPaper(true);
+    try {
+      const response = await fetch("/api/papers/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paperId: paper.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Không tải hoặc trích xuất được PDF.");
+      const processedTopic = hydrateTopic({ key: "processed", title: "", subDomain: "", keywords: [{
+        id: "processed", labelEn: "Processed paper", labelVi: "Bài báo đã trích xuất", labelJa: "処理済み論文", papers: [data],
+      }] });
+      setSelectedPaper(processedTopic.keywords[0].papers[0]);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không tải hoặc trích xuất được PDF.");
+    } finally {
+      setIsProcessingPaper(false);
+    }
   };
 
   // Bắt sự kiện bôi đen trong bài báo (chỉ kích hoạt khi có đoạn text thực sự, không xóa khi click chuột nhẹ)
@@ -225,6 +278,36 @@ function NatsukiScholarContent() {
     setHighlightedText(res.selectedText);
     setExplanationText(res.explanation);
     setTranslationText(res.translation || res.selectedText);
+    setTranslationNotice(null);
+    void requestGeminiTranslation(res.selectedText);
+  };
+
+  const requestGeminiTranslation = async (text: string) => {
+    const requestId = ++translationRequestId.current;
+    setIsTranslating(true);
+    setTranslationNotice(null);
+    const fullText = selectedPaper.paragraphs.join("\n\n");
+    const matchingParagraphIndex = selectedPaper.paragraphs.findIndex((paragraph) => paragraph.includes(text));
+    const context = matchingParagraphIndex >= 0
+      ? selectedPaper.paragraphs.slice(Math.max(0, matchingParagraphIndex - 1), matchingParagraphIndex + 2).join("\n\n").slice(0, 5000)
+      : fullText.slice(0, 3000);
+
+    try {
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, context, paperTitle: selectedPaper.title, paperId: selectedPaper.id, language }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Dịch thuật chưa thành công.");
+      if (requestId === translationRequestId.current) setTranslationText(data.translation);
+    } catch (error) {
+      if (requestId === translationRequestId.current) {
+        setTranslationNotice(error instanceof Error ? error.message : "Dịch thuật chưa thành công.");
+      }
+    } finally {
+      if (requestId === translationRequestId.current) setIsTranslating(false);
+    }
   };
 
   // Xử lý gửi yêu cầu giải thích tùy biến (Custom Prompt)
@@ -320,7 +403,7 @@ function NatsukiScholarContent() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.txt,.docx,.doc"
+        accept=".pdf"
         className="hidden"
         onChange={handleFileUpload}
       />
@@ -518,9 +601,10 @@ function NatsukiScholarContent() {
                   <div className="flex items-center justify-end pt-3 border-t border-slate-100 mt-2">
                     <button
                       onClick={handleAnalyze}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg shadow-sm transition"
+                      disabled={isAnalyzingTopic}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg shadow-sm transition"
                     >
-                      <span>{t.s1.analyzeBtn}</span>
+                      <span>{isAnalyzingTopic ? (language === "ja" ? "検索中…" : "Đang phân tích và tìm bài báo…") : t.s1.analyzeBtn}</span>
                       <IconArrowRight size={14} />
                     </button>
                   </div>
@@ -783,10 +867,13 @@ function NatsukiScholarContent() {
                 <span className="text-slate-700 truncate max-w-md font-medium">
                   {selectedPaper.title}
                 </span>
+                {isProcessingPaper && (
+                  <span className="text-slate-500 whitespace-nowrap">{language === "ja" ? "PDFを取得・解析中…" : "Đang tải và trích xuất PDF…"}</span>
+                )}
               </div>
 
               <div className="flex items-center gap-3">
-                {["paper-pest-rtdetr-2025", "paper-rtdetr-cvpr-2023", "paper-ip102-cvpr-2019"].includes(selectedPaper.id) && (
+                {hasOriginalPdf && (
                   <div className="inline-flex items-center rounded-md border border-slate-200 p-0.5 bg-slate-100 mr-1">
                     <button
                       type="button"
@@ -836,14 +923,14 @@ function NatsukiScholarContent() {
               <section
                 onMouseUp={handleTextSelection}
                 className={`flex-1 overflow-y-auto border-r border-slate-200 ${
-                  ["paper-pest-rtdetr-2025", "paper-rtdetr-cvpr-2023", "paper-ip102-cvpr-2019"].includes(selectedPaper.id) && readerViewMode === "pdf"
+                  hasOriginalPdf && readerViewMode === "pdf"
                     ? "p-0 bg-slate-100 flex flex-col"
-                    : ["paper-pest-rtdetr-2025", "paper-rtdetr-cvpr-2023", "paper-ip102-cvpr-2019"].includes(selectedPaper.id)
+                    : hasOriginalPdf
                     ? "p-3 md:p-6 bg-slate-100/70"
                     : "px-8 py-10 bg-white"
                 }`}
               >
-                {["paper-pest-rtdetr-2025", "paper-rtdetr-cvpr-2023", "paper-ip102-cvpr-2019"].includes(selectedPaper.id) && readerViewMode === "pdf" ? (
+                {hasOriginalPdf && readerViewMode === "pdf" ? (
                   <div className="w-full h-full flex flex-col">
                     <div className="px-4 py-2 bg-slate-200/90 border-b border-slate-300 flex items-center justify-between text-xs text-slate-700 shrink-0">
                       <span className="font-medium">
@@ -856,8 +943,12 @@ function NatsukiScholarContent() {
                             ? "DETRs Beat YOLOs on Real-time Object Detection (CVPR 2024, 10ページ)"
                             : "Tài liệu PDF gốc: CVPR 2024 · Baidu Research (10 trang PDF)"
                           : language === "ja"
-                            ? "IP102: Benchmark Dataset for Insect Pest Recognition (CVPR 2019, 10ページ)"
-                            : "Tài liệu PDF gốc: CVPR 2019 · Nankai & Cardiff (10 trang PDF)"}
+                            ? selectedPaper.id === "paper-ip102-cvpr-2019"
+                              ? "IP102: Benchmark Dataset for Insect Pest Recognition (CVPR 2019, 10ページ)"
+                              : `${selectedPaper.title} (arXiv PDF)`
+                            : selectedPaper.id === "paper-ip102-cvpr-2019"
+                              ? "Tài liệu PDF gốc: CVPR 2019 · Nankai & Cardiff (10 trang PDF)"
+                              : `Tài liệu PDF gốc: ${selectedPaper.title}`}
                       </span>
                       <a
                         href={
@@ -865,7 +956,9 @@ function NatsukiScholarContent() {
                             ? "/papers/pest-rtdetr/paper.pdf"
                             : selectedPaper.id === "paper-rtdetr-cvpr-2023"
                             ? "/papers/rtdetr/paper.pdf"
-                            : "/papers/ip102/paper.pdf"
+                            : selectedPaper.id === "paper-ip102-cvpr-2019"
+                            ? "/papers/ip102/paper.pdf"
+                            : selectedPaper.pdfUrl || selectedPaper.sourceUrl || "/papers/ip102/paper.pdf"
                         }
                         target="_blank"
                         rel="noopener noreferrer"
@@ -880,7 +973,9 @@ function NatsukiScholarContent() {
                           ? "/papers/pest-rtdetr/paper.pdf#toolbar=1&navpanes=0"
                           : selectedPaper.id === "paper-rtdetr-cvpr-2023"
                           ? "/papers/rtdetr/paper.pdf#toolbar=1&navpanes=0"
-                          : "/papers/ip102/paper.pdf#toolbar=1&navpanes=0"
+                          : selectedPaper.id === "paper-ip102-cvpr-2019"
+                          ? "/papers/ip102/paper.pdf#toolbar=1&navpanes=0"
+                          : selectedPaper.pdfUrl || selectedPaper.sourceUrl || "/papers/ip102/paper.pdf#toolbar=1&navpanes=0"
                       }
                       className="w-full flex-1 border-0"
                       title="Original PDF Document"
@@ -1008,16 +1103,37 @@ function NatsukiScholarContent() {
                           );
                         }
                         // 3. Chú thích Hình / Bảng biểu (Figure / Table captions)
-                        if (/^(?:Fig\.|Table|Algorithm)\s+\d+/i.test(trimmed)) {
+                        if (/^(?:Fig(?:ure)?\.?|Table|Algorithm)\s+\d+/i.test(trimmed)) {
+                          const captionMatch = trimmed.match(/^((?:Fig(?:ure)?\.?|Table|Algorithm)\s+\d+)\s*[.:]?\s*(.*)$/i);
+                          const captionLabel = captionMatch?.[1] || trimmed.split(":")[0]?.split(".")[0] || "";
+                          const captionBody = (captionMatch?.[2] || trimmed).replace(/^(?:Fig(?:ure)?\.?|Table|Algorithm)\s+\d+\s*[.:]\s*/i, "");
+                          const figureNumber = Number(captionLabel.match(/^(?:Fig\.?|Figure)\s+(\d+)/i)?.[1]);
+                          const figure = Number.isFinite(figureNumber)
+                            ? selectedPaper.figures.find((item) => item.number === figureNumber && item.extractionType === "rendered-page-crop")
+                            : undefined;
+                          const tableNumber = Number(trimmed.match(/^Table\s+(\d+)/i)?.[1]);
+                          const table = Number.isFinite(tableNumber)
+                            ? selectedPaper.tables.find((item) => item.number === tableNumber)
+                            : undefined;
                           return (
                             <div
                               key={idx}
                               className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-slate-200 p-2.5 rounded my-2 leading-relaxed"
                             >
-                              <span className="font-bold text-slate-800">
-                                {trimmed.split(":")[0]?.split(".")[0]}.{" "}
-                              </span>
-                              {renderHighlightedParagraph(p, highlightedText)}
+                              <span className="font-bold text-slate-800">{captionLabel}. </span>
+                              {renderHighlightedParagraph(captionBody, highlightedText)}
+                              {figure && (
+                                <div className="mt-3 flex justify-center bg-white border border-slate-200 rounded p-2">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={figure.path} alt={figure.caption.en || `Figure ${figure.number}`} className="max-w-full max-h-[30rem] object-contain" loading="lazy" />
+                                </div>
+                              )}
+                              {table && (
+                                <div className="mt-3 overflow-x-auto bg-white border border-slate-200 rounded p-2">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={table.path} alt={table.caption.en || `Table ${table.number}`} className="max-w-full max-h-[34rem] object-contain mx-auto" loading="lazy" />
+                                </div>
+                              )}
                             </div>
                           );
                         }
@@ -1188,10 +1304,16 @@ function NatsukiScholarContent() {
                               <span className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
                                 {t.s4.translateTitle}
                               </span>
+                              {isTranslating && (
+                                <span className="ml-2 text-[10px] text-slate-500">Gemini đang dịch…</span>
+                              )}
                             </div>
                             <p className="text-xs leading-relaxed text-slate-800 font-medium whitespace-pre-line">
                               {translationText}
                             </p>
+                            {translationNotice && (
+                              <p className="mt-2 text-[11px] text-amber-700" role="status">{translationNotice}</p>
+                            )}
                           </div>
                         </div>
                       )}

@@ -21,7 +21,41 @@ export class AcademicPaper {
     public readonly keyFindingsJa: string[] = [],
     public readonly dictionaryJa: Record<string, string> = {},
     public readonly translationsJa: Record<string, string> = {},
-    public readonly rankingJa: string = ""
+    public readonly rankingJa: string = "",
+    public readonly sourceUrl: string = "",
+    public readonly pdfUrl: string = "",
+    public readonly abstract: string = "",
+    public readonly paragraphRecords: Array<{
+      id: string;
+      section: string;
+      pageNumbers: number[];
+      text: string;
+      translations?: { vi?: string | null; ja?: string | null };
+      explanation?: { vi?: string | null; ja?: string | null };
+      terms?: string[];
+      relatedFigures?: string[];
+      kind?: string;
+    }> = [],
+    public readonly figures: Array<{
+      id: string;
+      number: number | null;
+      path: string;
+      caption: { en?: string | null; vi?: string | null; ja?: string | null };
+      analysis: { vi?: string | null; ja?: string | null };
+      section?: string | null;
+      pageNumber: number;
+      extractionType?: string;
+      verified?: boolean;
+    }> = [],
+    public readonly tables: Array<{
+      id: string;
+      number: number | null;
+      path: string;
+      caption: { en?: string | null; vi?: string | null; ja?: string | null };
+      pageNumber: number;
+      extractionType?: string;
+      verified?: boolean;
+    }> = []
   ) {}
 
   public getRanking(lang: "vi" | "ja"): string {

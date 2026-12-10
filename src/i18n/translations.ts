@@ -22,7 +22,7 @@ export const translations = {
       inputPlaceholder: "Nhập các từ khóa rời rạc hoặc mô tả ý tưởng ban đầu...",
       analyzeBtn: "Phân giải từ khóa",
       dropzoneTitle: "Kéo thả bài báo vào đây, hoặc click để chọn tệp",
-      dropzoneDesc: "Hỗ trợ định dạng PDF, TXT, DOCX · Mở trực tiếp trong không gian đọc",
+      dropzoneDesc: "Hỗ trợ PDF · Trích xuất văn bản để đọc trực tiếp trong Không gian đọc",
     },
     // Screen 2: Interactive Keyword Tree
     s2: {
@@ -123,7 +123,7 @@ export const translations = {
       inputPlaceholder: "初期アイデアや断片的なキーワードを入力...",
       analyzeBtn: "キーワードを体系化",
       dropzoneTitle: "論文PDFをドラッグ＆ドロップ、またはファイルを選択",
-      dropzoneDesc: "PDF, TXT, DOCX形式に対応 · 読解スペースで直接閲覧",
+      dropzoneDesc: "PDFに対応 · テキストを抽出して読解スペースで閲覧",
     },
     // Screen 2: Interactive Keyword Tree
     s2: {

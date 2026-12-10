@@ -1,0 +1,3493 @@
+{
+  "id": "arxiv-2409.08475",
+  "title": "RT-DETRv3: Real-time End-to-End Object Detection with Hierarchical Dense Positive Supervision",
+  "authors": "Shuo Wang, Chunlong Xia, Feng Lv, Yifeng Shi",
+  "year": 2024,
+  "venue": "arXiv preprint",
+  "relevance": "",
+  "paragraphs": [
+    "RT-DETRv3: Real-time End-to-End Object Detection with Hierarchical Dense",
+    "Positive Supervision",
+    "Shuo Wang* Chunlong Xia∗ Feng Lv Yifeng Shi†",
+    "Baidu Inc, China",
+    "{wangshuo36, xiachunlong, lvfeng02, shiyifeng}@baidu.com",
+    "Abstract",
+    "RT-DETR is the first real-time end-to-end transformerbased object detector. Its efficiency comes from the framework design and the Hungarian matching. However, compared to dense supervision detectors like the YOLO series, the Hungarian matching provides much sparser supervision, leading to insufficient model training and difficult to achieve optimal results. To address these issues, we proposed a hierarchical dense positive supervision method based on RT-DETR, named RT-DETRv3. Firstly, we introduce a CNN-based auxiliary branch that provides dense supervision that collaborates with the original decoder to enhance the encoder’s feature representation. Secondly, to address insufficient decoder training, we propose a novel learning strategy involving self-attention perturbation. This strategy diversifies label assignment for positive samples across multiple query groups, thereby enriching positive supervisions. Additionally, we introduce a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. Notably, all aforementioned modules are training-only. We conduct extensive experiments to demonstrate the effectiveness of our approach on COCO val2017. RT-DETRv3 significantly outperforms existing real-time detectors, including the RT-DETR series and the YOLO series. For example, RT-DETRv3-R18 achieves 48.1% AP (+1.6%/+1.4%) compared to RT-DETR-R18/RT-DETRv2-R18, while maintaining the same latency. Furthermore, RT-DETRv3-R101 can attain an impressive 54.6% AP outperforming YOLOv10-X. The code will be released at https://github.com/ clxia12/RT-DETRv3.",
+    "1. Introduction",
+    "Object detection is an important fundamental problem in computer vision, which mainly focuses on obtaining the",
+    "*Equal Contribution. †Corresponding Author.",
+    "Figure 1. Compared to other real-time object detectors. Our method has better performance in the trade-off between speed and accuracy. ∗represents adding extra data.",
+    "position and category information of objects in the image. Real-time object detection has higher requirements for algorithm performance, such as inference speed greater than 30 FPS. It has enormous value in practical applications such as autonomous driving, video surveillance, and object tracking. In recent years, real-time object detections have garnered significant attention from both researchers and industry professionals due to its efficient inference speed and superior detection accuracy. Among these, the most popular are single-stage real-time object detectors based on CNNs, such as the YOLO series ( [1, 11–13, 22, 24, 26]). They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results. Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed.",
+    "arXiv:2409.08475v3 [cs.CV] 19 Dec 2024",
+    "DETR [2] is the first transformer-based end-to-end object detection algorithm. It employs set prediction and is optimized through the Hungarian matching strategy, eliminating the need for NMS post-processing and thereby simplifying the object detection process. Subsequent DETRs (such as DAB-DETR [16], DINO [29], and DN-DETR [14], etc.) further introduce iterative refinement schemes and denoising training, which effectively accelerating the convergence speed of the model and improving its performance. However, its high computational complexity significantly limits its practical applications.",
+    "RT-DETR [32] is the first real-time end-to-end transformer-based object detection algorithm. It designed an efficient hybrid encoder and IoU-aware query selection module, and a scalable decoder layer, achieving better results than other real-time detectors. However, the Hungarian matching strategy provides sparse supervision during training, leading to insufficient training of both the encoder and decoder, which limits the optimal performance of the approach. RT-DETRv2 [19] further enhances the flexibility and practicality of RT-DETR [32] by optimizing the training strategy to improve performance without sacrificing speed, although requires longer training time. To effectively address the issue of sparse supervision in object detection, we propose a hierarchical dense positive supervision method, which effectively accelerates model convergence and enhances model performance by introducing multiple auxiliary branches during training. Our main contributions are as follows:",
+    "• We introduce a one-to-many label assignment auxiliary head based on CNN, which collaborates with the original detection branch for optimization, further enhancing the representational capability of the encoder.",
+    "• We propose a learning strategy with self-attention perturbations aimed at enhancing the supervision of the decoder by diversifying label assignments across multiple query groups. Additionally, we introduced a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. These approaches significantly improve the model’s performance and accelerate convergence without additional inference latency.",
+    "• Extensive experiments conducted on the COCO dataset have thoroughly validated the effectiveness of our proposed approach. As shown in Figure 1, RTDETRv3 significantly outperforms other real-time detectors, including the RT-DETR series and YOLO series. For instance, RT-DETRv3-R18 achieves 48.1% AP (+1.6%) compared to RT-DETR-R18, while maintaining the same latency. Additionally, RT-DETRv3R50 outperforms YOLOv9-C by 0.9% AP, even with a latency reduction of 1.3ms.",
+    "2. Related Work",
+    "2.1. CNN-based real-time object detection.",
+    "The current CNN-based real-time object detectors are mainly the YOLO series. YOLOv4 [1] and YOLOv5 [12] optimized the network architecture (e.g., by adopting CSPNet [25] and PAN [17]), while also utilizing Mosaic data augmentation. YOLOv6 [13] further optimized the structure, including the RepVGG [6] backbone, decoupled head, SimSPPF, and more effective training strategy (e.g., SimOTA [7], etc.). YOLOv7 [24] introduces the E-ELAN attention module to better integrate features from different levels and adopts the adaptive anchor mechanism to improve small object detection. YOLOv8 [11] proposed a C2f module for effective feature extraction and fusion. YOLOv9 [26] proposed a new GELAN architecture and designed a PGI to enhance the training process. The PPYOLO series [10,18] is a real-time object detection solution based on the PaddlePaddle framework proposed by Baidu. This series of algorithms has been optimized and improved on the basis of the YOLO series, aiming to improve detection accuracy and speed to meet the needs of practical application scenarios.",
+    "2.2. Transformer-based real-time object detection.",
+    "RT-DETR [32] is the first real-time end-to-end object detector. This approach designs an efficient hybrid encoder that effectively processes multi-scale features by decoupling intra-scale interactions and cross-scale fusion and proposes IoU-aware query selection to further improve performance by providing higher-quality initial object queries to the decoder. Its accuracy and speed are superior to the YOLO series of the same period, and it has received widespread attention. RT-DETRv2 [19] further optimized the training strategy, including dynamic data augmentation and optimized sampling operators for easy deployment, resulting in further improvement of its model performance. However, due to their one-to-one sparse supervision, the convergence speed and final effect are limited. Therefore, introducing a one-to-many label assignment strategy can further improve the model’s performance.",
+    "2.3. Auxiliary training strategy.",
+    "Co-DETR [33] proposed multiple parallel one-to-many label assignment auxiliary head training strategies (e.g., ATSS [30] and Faster RCNN [20]), which can easily enhance the learning ability of the encoder in end-to-end detectors. For example, the integration of ViT-CoMer [27] with Co-DETR [33] has achieved state-of-the-art performance on the COCO detection task. DAC-DETR [9], MSDETR [31], and GroupDETR [4] mainly accelerate the convergence of the model by adding one-to-many supervised information to the decoder of the model. The above ap-",
+    "Backbone",
+    "Efficient Hybrid Encoder",
+    "Query Selection",
+    "One-to-One Set Matching",
+    "One-to-One Set Matching",
+    "One-to-Many Set Matching",
+    "Image",
+    "Mask Generator",
+    "Mask Self",
+    "Attention",
+    "Cross Attention",
+    "FFN",
+    "𝑂𝑄!\"!#$",
+    "𝑂𝑄!\"!#%",
+    "𝑂𝑄!\"&",
+    "𝑂𝑄(!\"!,!\"&)",
+    "Figure 2. Architecture of RT-DETRv3. We preserve the core architecture of RT-DETR(highlighted in yellow)and propose a novel hierarchical decoupled dense supervision method (emphasized in green). Firstly, we enhance the encoder’s representation capability by incorporating a CNN-based one-to-many label assignment auxiliary branch. Secondly, to enhance and strengthen supervision of the decoder, we generate multiple object queries (OQ) through the query selection module and apply random masking to perturb the selfattention mechanism, effectively diversifying the distribution of positive query samples. Additionally, to ensure that multiple relevant queries focus on the same target, we introduce a supplementary one-to-many matching branch. Notably, these auxiliary branches are discarded during evaluation.",
+    "proaches accelerate the convergence or improve the performance of the model by adding additional auxiliary branches at different positions of the model, but they are not real-time object detectors. Inspired by these, we introduced multiple one-to-many auxiliary dense supervision modules to both the encoder and decoder of RT-DETR [32]. These modules enhance the convergence speed and improve the overall performance of the RT-DETR [32]. Since these modules are only involved during the training phase, they don’t affect the inference latency of RT-DETR [32].",
+    "3. Method",
+    "3.1. Overall Architecture.",
+    "The overall structure of RT-DETRv3 is shown in Figure 2. We have retained the overall framework of RTDETR [32] (highlighted in yellow) and additionally introduced our proposed hierarchical decoupling dense supervision method (highlighted in green). Initially, the input image is processed through a CNN backbone (e.g., ResNet [8]) and a feature fusion module, termed the efficient hybrid encoder, to obtain multi-scale features {C3, C4, and C5}. These features are then fed into a CNN-based one-to-many auxiliary branch and a transformer-based decoder branch in parallel. For the CNN-based one-to-many auxiliary branch, we directly employ existing state-of-the-art dense supervision methods, such as PP-YOLOE [28], to collaboratively supervise the encoder’s representation learning. In the transformer-based decoder branch, the multi-scale features are first flattened and concatenated. We then use a query selection module to select the top-k features from them to generate object queries. Within the decoder, we introduce a mask generator that produces multiple sets of ran-",
+    "dom masks. These masks are applied to the self-attention module, affecting the correlation between queries and thus differentiating the assignments of positive queries. Each set of random masks is paired with a corresponding query, as depicted in the Figure 2 by OQo2o−1, ..., OQo2o−n. Furthermore, to ensure that there are more high-quality queries matching each ground truth, we incorporate an one-to-many label assignment branch within the decoder. The following sections provide a detailed description of the modules proposed in this work.",
+    "3.2. Overview of RT-DETR.",
+    "RT-DETR [32] is a real-time detection framework designed for object detection tasks. It integrates the advantages of end-to-end prediction from DETR [3] while optimizing inference speed and detection accuracy. To achieve real-time performance, the encoder module is replaced with a lightweight CNN backbone, and an Efficient Hybrid Encoder module which designed for efficient feature fusion. RT-DETR [32] proposed an Uncertaintyminimal query selection module to select high-confidence feature as object queries, reducing the difficulty of query optimization. Subsequently, multiple layers of the decoder enhance these queries through self-attention, cross-attention and feed-forward network (FFN) modules, with the prediction results produced by MLP layers. During the training optimization process, RT-DETR [32] employs Hungarian matching for one-to-one assignment. For loss calculation, it uses L1 loss and GIoU loss to supervise box regression, and variable focus loss (VFL) to supervise the learning of the classification task.",
+    "Mask Generator",
+    "Softmax",
+    "Figure 3. Mask self-attention module. Mi represents the perturbation mask corresponding to the i-th set of object queries. ⊗ denotes matrix multiplication, and ⊙denotes element-wise multiplication.",
+    "3.3. One-to-Many Auxiliary Branch Based on CNN.",
+    "To alleviate the problem of sparse supervision in encoder output caused by the decoder’s one-to-one set matching scheme, we introduce an auxiliary detection head with one-to-many assignment, such as PP-YOLOE [28]. This strategy can effectively strengthen the supervision of the encoder, enabling it to have sufficient representation ability to accelerate the convergence of the model. Specifically, we directly integrate the output features {C3, C4, and C5} of the encoder into PP-YOLOE head, For the one-to-many matching algorithm, we follow the configuration of the PPYOLOE head and use the ATSS matching algorithm in the early stage of training, and then switch to the TaskAlign matching algorithm. For the learning of classification and localization tasks, VFL and distributed focus loss (DFL) were respectively selected. Among them, VFL uses IoU scores as the target for positive samples, which makes positive samples with high IoU contribute relatively more to the loss. This also makes the model focus more on high-quality samples rather than low-quality samples during training. Specifically, decoder head also use VFL loss to ensure consistency in task definition. We denote the overall loss of the CNN auxiliary branch as Laux, with the corresponding loss weight denoted as α.",
+    "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+    "The decoder consists of a series of transformer blocks, with each block incorporating a self-attention, crossattention, and FFN (Feed-Forward Network) module. Initially, the queries interact with each other through the selfattention module to enhance or diminish their feature rep-",
+    "resentations. Subsequently, each query updates itself by retrieving information from the encoder’s output features via the cross-attention module. Lastly, the FFN predicts the class and bounding box coordinates of the target corresponding to each query. However, the adoption of a oneto-one set matching in the RT-DETR leads to sparse supervision information, ultimately impairing the model’s performance.",
+    "To ensure that multiple related queries associated with the same target have the opportunity to participate in positive sample learning, we propose multiple self-attention perturbation modules based on Mask Self-Attention. The implementation details of this perturbation module are shown in Figure 2. First, we generate multiple sets of object queries through the query selection module, denoted as OQi (i=1...N, where N is the number of sets). Correspondingly, we use a mask generator to generate a random perturbation mask Mi for each set of OQi. Both OQi and Mi are fed into the Mask Self-Attention module, resulting in the perturbed and fused features.",
+    "The detailed implementation of the Mask Self-Attention module is shown in Figure 3, OQi is first linearly projected to obtain Qi, Ki, and Vi. Then, Qi and Ki are multiplied to compute the attention weight, which is further multiplied by Mi and passed through a softmax function to yield the perturbed attention weight. Finally, this perturbed attention weight is multiplied by Vi to obtain the fused result ˜Vi . The process can be represented as:",
+    "The introduction of multiple sets of random perturbations diversifies the features of the queries, allowing multiple related queries associated with the same target to have a chance of being assigned as positive sample queries, thereby enriching the supervision information. During training, multiple sets of object queries are concatenated and fed into a single decoder branch, enabling parameter sharing and enhancing training efficiency. The loss computation and label assignment scheme remain consistent with RT-DETR. We denote the loss of the i-th set as Lossi",
+    "o2o, and the total loss for N perturbation sets is calculated as follow:",
+    "N X",
+    "1 Li",
+    "with the corresponding loss weight denoted as β.",
+    "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+    "To maximize benefits of multi-group self-attention perturbation branches, we introduce an additional dense su-",
+    "RT-DETRv2 [19] 39.8 44.9 46.7/47.9†",
+    "RT-DETRv3 (ours) 41.5 46.1 48.1/48.7†",
+    "RT-DETRv2 [19] 43.0 47.2 49.0/49.9†",
+    "RT-DETRv3 (ours) 44.7 48.6 49.9/50.1†",
+    "Table 1. Comparison of the RT-DETR series for object detection on COCO val2017. R18, R34, R50, and R101 refer to ResNet-18, ResNet-34, ResNet-50, and ResNet-101, respectively. 1x, 3x, and 6x respectively correspond to training for 12, 36, and 72 epochs. † denotes training for 120 epochs.",
+    "pervision branch with shared weights in the decoder. This ensures more high-quality queries matching each ground truth. Specifically, we employ a query selection module to generate a unique set of object queries. During the sample matching phase, an augmented target set is generated by replicating the training labels by a factor of m, with a default value of 4. This augmented set is subsequently matched against the prediction of the query. The loss computation remains consistent with the original detection loss, and we designate Lo2m as the loss function for this branch, with a loss weight of γ.",
+    "3.6. Total Loss.",
+    "In summary, the overall loss function of our proposed approach is as follows:",
+    "where Laux is responsible for dense supervision of the encoder, Lo2o enriches the one-to-one supervision information for the decoder while preserving the end-to-end prediction characteristics, and Lo2m provides one-to-many dense supervision to the decoder. By default, the loss weights α, β, and γ are set to 1.",
+    "4. Experiments",
+    "4.1. Datasets and Evaluation Metrics.",
+    "We selected the MS COCO 2017 [15] object detection dataset as the evaluation benchmark for our approach. This dataset consists of 115k training images and 5k test images.",
+    "We adopted the same evaluation metric, AP, as used in the RT-DETR [32] approach. We compared the performance of RT-DETRv3 with other real-time object detectors in terms of convergence efficiency, inference speed, and effectiveness, which include both transformer-based and CNN-based real-time object detectors. Additionally, we conducted ablation studies on the modules mentioned in this paper. All experimental details and results are elaborated in the following sections.",
+    "4.2. Implementation Details.",
+    "We integrated proposed hierarchical dense supervision branches into the RT-DETR [32] framework. The CNNbased dense supervision auxiliary branch directly employed the PP-YOLOE head, with its sample matching strategy, loss calculation, and all other configurations consistent with those of PP-YOLOE [28]. We reused the RT-DETR [32] decoder structure as the main branch and additionally added three groups of parameter-shared self-attention perturbation branches. The sample matching method is consistent with the main branch, utilizing Hungarian matching algorithm. We also added a parameter-shared one-to-many matching branch, where each ground truth is matched with four object queries by default and set 300 object queries in total. The AdamW optimizer, integrated with a weight decay factor of 0.0001, was employed, ensuring that all other training configurations adhered strictly to the RT-DETR [32], encompassing both data augmentation and pre-training. We used a 10x (120 epochs) training schedule for smaller backbones (R18, R34) and a 6x (72 epochs) training schedule for larger backbones (R50, R101). We use four NVIDIA",
+    "Model #Epochs #Params (M) GFLOPs Latency (ms) AP val",
+    "YOLOv6-3.0-S [13] 300 18.5 45.3 3.4 44.3",
+    "Gold-YOLO-S [23] 300 21.5 46.0 3.8 45.4",
+    "YOLO-MS-S [5] 300 8.1 31.2 10.1 46.2",
+    "YOLOv8-S [11] 500 11.2 28.6 7.1 46.2",
+    "YOLOV10-S [22] 500 7.2 21.6 2.5 46.3",
+    "RT-DETRv3-R18 (ours) 120 20 60 4.6 48.7",
+    "YOLOv6-3.0-M [13] 300 34.9 85.8 5.6 49.1",
+    "Gold-YOLO-M [23] 300 41.3 87.5 6.4 49.8",
+    "YOLO-MS [5] 300 22.2 80.2 12.4 51.0",
+    "YOLOv8-M [11] 500 25.9 78.9 9.5 50.6",
+    "YOLOV10-M [22] 500 15.4 59.1 4.7 51.1",
+    "RT-DETRv3-R34 (ours) 120 31 92 6.3 50.1",
+    "RT-DETRv3-R50m (ours) 72 36 100 6.89 51.7",
+    "Gold-YOLO-L [23] 300 75.1 151.7 9.0 51.8",
+    "PPYOLOE-L [28] 300 52 110 10.6 51.4",
+    "YOLOv9-C [26] 500 25.3 102.1 10.57 52.5",
+    "YOLOV10-L [22] 500 24.4 120.3 7.28 53.2",
+    "RT-DETRv3-R50 (ours) 72 42 136 9.2 53.4",
+    "YOLOv8-X [11] 500 68.2 257.8 16.9 53.9",
+    "YOLOv10-X [22] 500 29.5 160.4 10.7 54.4",
+    "RT-DETRv3-R101 (ours) 72 76 259 13.5 54.6",
+    "Table 2. Compared to CNN-based real-time object detectors on COCO val2017.",
+    "A100 GPUs to train our proposed method with a batch size of 64. Moreover, the latencies of all models are tested on T4 GPU with TensorRT FP16, following [32]. We have observed that, in comparison to most detectors employing longer training epochs, RT-DETRv3 only needs 72 epochs to achieve superior accuracy.",
+    "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+    "Inference speed and algorithm performance. The real-time object detectors based on transformer architecture are primarily represented by the RT-DETR series. Table 1 presents the comparison results between our approach and the RT-DETR series. Our approach outperforms both",
+    "RT-DETR [32] and RT-DETRv2 [19] across various backbone. Specifically, compared to RT-DETR [32], with the 6x training schedule, our approach demonstrates improvements of 1.6%, 1.0%, 0.3%, and 0.3% with the R18, R34, R50, and R101 backbones, respectively. In comparison to RT-DETRv2 [19], we evaluated the R18 and R34 backbones under 6x/10x training schedules, where our approach improvements of 1.4%/0.8% and 0.9%/0.2%, respectively. Moreover, since the auxiliary dense supervision branches we proposed are training-only, our approach maintains the same inference speed as both RT-DETR [32] and RT-DETRv2 [19].",
+    "Convergence speed. Our approach builds on the RTDETR [32] framework by incorporating CNN-based and",
+    "Method Extra data Epochs AP val",
+    "RT-DETRv3-R50",
+    "x 51 53.4 x 72 52.9 (-0.5) ✓ 51 54.2 ✓ 72 54.8 (+0.6)",
+    "RT-DETRv3-R101",
+    "x 51 54.6 x 72 54.2 (-0.4) ✓ 51 54.7 ✓ 72 55.4 (+0.7)",
+    "Table 3. Analysis of overfitting. Extra data represents the Object365 dataset [21].",
+    "transformer-based one-to-many dense supervision, which not only boosts model performance but also speeds up convergence. We have conducted extensive experiments to validate the effectiveness of our approach. Table 1 presents a comparative analysis of RT-DETRv3, RT-DETR [32], and RT-DETRv2 [19] across various training schedules. It clearly demonstrates that our method outperforms them in terms of convergence speed in any schedule and only needs half of the training epochs to achieve the comparable performance.",
+    "Analysis of overfitting. As illustrated in Figure 4, we noticed that as the model size increases, RT-DETRv3 tends to exhibit overfitting. We believe this may be due to a mismatch between the size of the training dataset and the model size. We conducted several experiments, as shown in Table 3, when we added additional training data, the performance of RT-DETRv3 continues to improve as the training epochs increase, and it performs better than the model without the additional data at the same epochs.",
+    "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+    "Inference speed and algorithm performance. We compared the end-to-end speed and accuracy of RTDETRv3 with current advanced CNN-based real-time object detection methods. We categorized the models into small, medium, and large scales based on their inference speed. Under similar inference performance conditions, we compared RT-DETRv3 with other stateof-the-art algorithms such as YOLOv6-3.0 [13], GoldYOLO [23], YOLO-MS [5], YOLOv8 [11], YOLOv9 [26], and YOLOv10 [22]. As shown in Table 2, for smallscale models, the RT-DETRv3-R18 approach outperforms YOLOv6-3.0-S, Gold-YOLO-S, YOLO-MS-S, YOLOv8S, YOLOv9-S, and YOLOv10-S by 4.4%, 3.3%, 2.5%, 2.5%, 2.0%, and 2.4%, respectively. For mediumscale models, RT-DETRv3 also demonstrates superior performance compared to YOLOv6-3.0-M, Gold-YOLO-M,",
+    "Figure 4. Convergence curves of RT-DETRv3 across different model sizes. ⋆represents the best AP.",
+    "YOLO-MS-M, YOLOv8-M, YOLOv9-M, and YOLOv10M. For large-scale models, our approach consistently outperforms CNN-based real-time object detectors. For example, our RT-DETRv3-R101 can achieve 54.6 AP, which is better than YOLOv10-X. However, since we have not yet optimized the overall framework of the RT-DETRv3 detector for lightweight deployment, there is still room for further improving the inference efficiency of RT-DETRv3.",
+    "Convergence speed. As shown in Table 2, we are excited to find that our RT-DETRv3, while achieving superior performance, can reduce the training epochs to as little as 60% or even less compared to CNN-based real-time detectors.",
+    "4.5. Ablation Study.",
+    "Settings. We conducted the ablation experiments using RT-DETR [32] as the baseline and then validated the impact of our proposed approach by sequentially integrating auxiliary CNN-based one-to-many label assignments branch, the auxiliary transformer-based one-to-many label assignments branch, and the multi-group self-attention perturbation modules. These experiments were performed with ResNet18 as the backbone, with a batch size of 64, and four NVIDIA A100 GPUs, while maintaining other configurations consistent with RT-DETR [32].",
+    "Ablation for components. We conducted ablation experiments to evaluate proposed modules in this paper. As shown in Table 4, each module significantly enhances the model’s performance. For instance, by adding O2M-T module to RT-DETR [32], we observed a 1.0% improvement in performance over the base model. When all proposed modules are integrated into RT-DETR for algorithm optimization, the model’s performance improves by 1.6%.",
+    "Method O2M-C O2M-T MGSA AP val",
+    "x x x 46.5 ✓ x x 47.4 RT-DETR x ✓ x 47.5 x x ✓ 47.5 ✓ ✓ ✓ 48.1",
+    "Table 4. Ablation studies of key components. O2M-C represents the one-to-many auxiliary branch based on CNN, O2M-T refers to one-to-many dense supervision branch based on transformer, and MGSA stands for multi-group self-attention perturbation branch based on transformer.",
+    "50 2 47.9 65.4 3 48.1 65.6 4 48.0 65.3",
+    "Table 5. Ablation study on the number of self-attention perturbation branches.",
+    "Number of self-attention perturbation branches. To verify the effect varying the number of self-attention perturbation branches on RT-DETRv3 performance, we conducted ablation experiments using RT-DETRv3-R18 with branch counts of 2, 3, and 4, while keeping all other configurations unchanged. As shown in Table 5, when the number of branches was set to 3, the model achieved its optimal performance with AP 48.1. Reducing the number of branches decreased the richness of the supervision signals, leading to lower performance. Conversely, increasing the number of branches excessively raised the model’s learning difficulty without yielding significant performance gains.",
+    "5. Conclusion",
+    "In this paper, we propose a real-time object detection algorithm based on transformer, named RT-DETRv3. This algorithm builds upon RT-DETR by incorporating multiple dense positive sample auxiliary supervision modules. These modules apply one-to-many object supervision to specific features of both the encoder and decoder in RTDETR, thereby accelerating the algorithm’s convergence and improving its performance. It’s important to note that these modules are training-only. We validated the effectiveness of our algorithm on the COCO object detection benchmark, and the experiments demonstrate that our algorithm achieves better results compared to other real-time object detectors. We hope that our work can inspire researchers and developers working on real-time transformer-based object detection.",
+    "References",
+    "[1] Alexey Bochkovskiy, Chien-Yao Wang, and HongYuan Mark Liao. Yolov4: Optimal speed and accuracy of object detection. arXiv preprint arXiv:2004.10934, 2020. 1, 2 [2] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas",
+    "Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-toend object detection with transformers. In European conference on computer vision, pages 213–229. Springer, 2020. 2 [3] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas",
+    "Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-toend object detection with transformers. In European conference on computer vision, pages 213–229. Springer, 2020. 3 [4] Qiang Chen, Xiaokang Chen, Jian Wang, Shan Zhang, Kun",
+    "Yao, Haocheng Feng, Junyu Han, Errui Ding, Gang Zeng, and Jingdong Wang. Group detr: Fast detr training with group-wise one-to-many assignment. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 6633–6642, 2023. 2 [5] Yuming Chen, Xinbin Yuan, Ruiqi Wu, Jiabao Wang, Qibin",
+    "Hou, and Ming-Ming Cheng. Yolo-ms: rethinking multiscale representation learning for real-time object detection. arXiv preprint arXiv:2308.05480, 2023. 6, 7 [6] Xiaohan Ding, Xiangyu Zhang, Ningning Ma, Jungong Han,",
+    "Guiguang Ding, and Jian Sun. Repvgg: Making vgg-style convnets great again. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 13733–13742, 2021. 2 [7] Zheng Ge, Songtao Liu, Feng Wang, Zeming Li, and Jian",
+    "Sun. Yolox: Exceeding yolo series in 2021. arXiv preprint arXiv:2107.08430, 2021. 2 [8] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun.",
+    "Deep residual learning for image recognition. In Proceedings of the IEEE conference on computer vision and pattern recognition, pages 770–778, 2016. 3 [9] Zhengdong Hu, Yifan Sun, Jingdong Wang, and Yi Yang.",
+    "Dac-detr: Divide the attention layers and conquer. Advances in Neural Information Processing Systems, 36, 2024. 2 [10] Xin Huang, Xinxin Wang, Wenyu Lv, Xiaying Bai, Xiang",
+    "Long, Kaipeng Deng, Qingqing Dang, Shumin Han, Qiwen Liu, Xiaoguang Hu, et al. Pp-yolov2: A practical object detector. arXiv preprint arXiv:2104.10419, 2021. 2 [11] Glenn Jocher, Ayush Chaurasia, and Jing Qiu. Ultralytics",
+    "YOLO, Jan. 2023. 1, 2, 6, 7 [12] Glenn Jocher, Ayush Chaurasia, Alex Stoken, Jirka Borovec,",
+    "Yonghye Kwon, Kalen Michael, Jiacong Fang, Colin Wong, Zeng Yifu, Diego Montes, et al. ultralytics/yolov5: v6. 2-yolov5 classification models, apple m1, reproducibility, clearml and deci. ai integrations. Zenodo, 2022. 1, 2, 6 [13] Chuyi Li, Lulu Li, Hongliang Jiang, Kaiheng Weng, Yifei",
+    "Geng, Liang Li, Zaidan Ke, Qingyuan Li, Meng Cheng, Weiqiang Nie, et al. Yolov6: A single-stage object detection framework for industrial applications. arXiv preprint arXiv:2209.02976, 2022. 1, 2, 6, 7 [14] Feng Li, Hao Zhang, Shilong Liu, Jian Guo, Lionel M Ni,",
+    "and Lei Zhang. Dn-detr: Accelerate detr training by introducing query denoising. In Proceedings of the IEEE/CVF",
+    "conference on computer vision and pattern recognition, pages 13619–13627, 2022. 2 [15] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays,",
+    "Pietro Perona, Deva Ramanan, Piotr Doll´ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13, pages 740–755. Springer, 2014. 5 [16] Shilong Liu, Feng Li, Hao Zhang, Xiao Yang, Xianbiao Qi,",
+    "Hang Su, Jun Zhu, and Lei Zhang. Dab-detr: Dynamic anchor boxes are better queries for detr. arXiv preprint arXiv:2201.12329, 2022. 2 [17] Shu Liu, Lu Qi, Haifang Qin, Jianping Shi, and Jiaya Jia.",
+    "Path aggregation network for instance segmentation. In Proceedings of the IEEE conference on computer vision and pattern recognition, pages 8759–8768, 2018. 2 [18] Xiang Long, Kaipeng Deng, Guanzhong Wang, Yang Zhang,",
+    "Qingqing Dang, Yuan Gao, Hui Shen, Jianguo Ren, Shumin Han, Errui Ding, et al. Pp-yolo: An effective and efficient implementation of object detector. arXiv preprint arXiv:2007.12099, 2020. 2 [19] Wenyu Lv, Yian Zhao, Qinyao Chang, Kui Huang, Guanzhong Wang, and Yi Liu. Rt-detrv2: Improved baseline with bag-of-freebies for real-time detection transformer. arXiv preprint arXiv:2407.17140, 2024. 2, 5, 6, 7 [20] Shaoqing Ren, Kaiming He, Ross Girshick, and Jian Sun.",
+    "Faster r-cnn: Towards real-time object detection with region proposal networks. Advances in neural information processing systems, 28, 2015. 2 [21] Shuai Shao, Zeming Li, Tianyuan Zhang, Chao Peng, Gang",
+    "Yu, Xiangyu Zhang, Jing Li, and Jian Sun. Objects365: A large-scale, high-quality dataset for object detection. In Proceedings of the IEEE/CVF international conference on computer vision, pages 8430–8439, 2019. 7 [22] Ao Wang, Hui Chen, Lihao Liu, Kai Chen, Zijia Lin, Jun-",
+    "gong Han, and Guiguang Ding. Yolov10: Real-time endto-end object detection. arXiv preprint arXiv:2405.14458, 2024. 1, 6, 7 [23] Chengcheng Wang, Wei He, Ying Nie, Jianyuan Guo,",
+    "Chuanjian Liu, Yunhe Wang, and Kai Han. Gold-yolo: Efficient object detector via gather-and-distribute mechanism. Advances in Neural Information Processing Systems, 36, 2024. 6, 7 [24] Chien-Yao Wang, Alexey Bochkovskiy, and HongYuan Mark Liao. Yolov7: Trainable bag-of-freebies sets new state-of-the-art for real-time object detectors. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 7464–7475, 2023. 1, 2 [25] Chien-Yao Wang, Hong-Yuan Mark Liao, Yueh-Hua Wu,",
+    "Ping-Yang Chen, Jun-Wei Hsieh, and I-Hau Yeh. Cspnet: A new backbone that can enhance learning capability of cnn. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition workshops, pages 390–391, 2020. 2 [26] Chien-Yao Wang, I-Hau Yeh, and Hong-Yuan Mark Liao. Yolov9: Learning what you want to learn using programmable gradient information. arXiv preprint arXiv:2402.13616, 2024. 1, 2, 6, 7",
+    "[27] Chunlong Xia, Xinliang Wang, Feng Lv, Xin Hao, and",
+    "Yifeng Shi. Vit-comer: Vision transformer with convolutional multi-scale feature interaction for dense predictions. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 5493–5502, 2024. 2 [28] Shangliang Xu, Xinxin Wang, Wenyu Lv, Qinyao Chang,",
+    "Cheng Cui, Kaipeng Deng, Guanzhong Wang, Qingqing Dang, Shengyu Wei, Yuning Du, et al. Pp-yoloe: An evolved version of yolo. arXiv preprint arXiv:2203.16250, 2022. 3, 4, 5, 6 [29] Hao Zhang, Feng Li, Shilong Liu, Lei Zhang, Hang Su, Jun",
+    "Zhu, Lionel M Ni, and Heung-Yeung Shum. Dino: Detr with improved denoising anchor boxes for end-to-end object detection. arXiv preprint arXiv:2203.03605, 2022. 2 [30] Shifeng Zhang, Cheng Chi, Yongqiang Yao, Zhen Lei, and",
+    "Stan Z Li. Bridging the gap between anchor-based and anchor-free detection via adaptive training sample selection. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 9759–9768, 2020. 2 [31] Chuyang Zhao, Yifan Sun, Wenhao Wang, Qiang Chen, Er-",
+    "rui Ding, Yi Yang, and Jingdong Wang. Ms-detr: Efficient detr training with mixed supervision. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 17027–17036, 2024. 2 [32] Yian Zhao, Wenyu Lv, Shangliang Xu, Jinman Wei,",
+    "Guanzhong Wang, Qingqing Dang, Yi Liu, and Jie Chen. Detrs beat yolos on real-time object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 16965–16974, 2024. 2, 3, 5, 6, 7 [33] Zhuofan Zong, Guanglu Song, and Yu Liu. Detrs with col-",
+    "laborative hybrid assignments training. In Proceedings of the IEEE/CVF international conference on computer vision, pages 6748–6758, 2023. 2"
+  ],
+  "dictionary": {},
+  "translations": {},
+  "ranking": "arXiv preprint",
+  "citations": 0,
+  "keyFindings": [],
+  "thesisValue": "",
+  "relevanceJa": "",
+  "keyFindingsJa": [],
+  "dictionaryJa": {},
+  "translationsJa": {},
+  "rankingJa": "arXiv preprint",
+  "sourceUrl": "https://arxiv.org/abs/2409.08475v3",
+  "pdfUrl": "https://arxiv.org/pdf/2409.08475v3",
+  "abstract": "RT-DETR is the first real-time end-to-end transformer-based object detector. Its efficiency comes from the framework design and the Hungarian matching. However, compared to dense supervision detectors like the YOLO series, the Hungarian matching provides much sparser supervision, leading to insufficient model training and difficult to achieve optimal results. To address these issues, we proposed a hierarchical dense positive supervision method based on RT-DETR, named RT-DETRv3. Firstly, we introduce a CNN-based auxiliary branch that provides dense supervision that collaborates with the original decoder to enhance the encoder feature representation. Secondly, to address insufficient decoder training, we propose a novel learning strategy involving self-attention perturbation. This strategy diversifies label assignment for positive samples across multiple query groups, thereby enriching positive supervisions. Additionally, we introduce a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. Notably, all aforementioned modules are training-only. We conduct extensive experiments to demonstrate the effectiveness of our approach on COCO val2017. RT-DETRv3 significantly outperforms existing real-time detectors, including the RT-DETR series and the YOLO series. For example, RT-DETRv3-R18 achieves 48.1% AP (+1.6%/+1.4%) compared to RT-DETR-R18/RT-DETRv2-R18, while maintaining the same latency. Furthermore, RT-DETRv3-R101 can attain an impressive 54.6% AP outperforming YOLOv10-X. The code will be released at https://github.com/clxia12/RT-DETRv3.",
+  "arxivId": "2409.08475",
+  "license": null,
+  "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
+  "paragraphRecords": [
+    {
+      "id": "arxiv-rt-detrv3-p0001",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "RT-DETRv3: Real-time End-to-End Object Detection with Hierarchical Dense",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0002",
+      "section": "Positive Supervision",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Positive Supervision",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0003",
+      "section": "Shuo Wang* Chunlong Xia∗ Feng Lv Yifeng Shi†",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Shuo Wang* Chunlong Xia∗ Feng Lv Yifeng Shi†",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0004",
+      "section": "Baidu Inc, China",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Baidu Inc, China",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0005",
+      "section": "Baidu Inc, China",
+      "pageNumbers": [
+        1
+      ],
+      "text": "{wangshuo36, xiachunlong, lvfeng02, shiyifeng}@baidu.com",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0006",
+      "section": "Abstract",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Abstract",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0007",
+      "section": "Abstract",
+      "pageNumbers": [
+        1
+      ],
+      "text": "RT-DETR is the first real-time end-to-end transformerbased object detector. Its efficiency comes from the framework design and the Hungarian matching. However, compared to dense supervision detectors like the YOLO series, the Hungarian matching provides much sparser supervision, leading to insufficient model training and difficult to achieve optimal results. To address these issues, we proposed a hierarchical dense positive supervision method based on RT-DETR, named RT-DETRv3. Firstly, we introduce a CNN-based auxiliary branch that provides dense supervision that collaborates with the original decoder to enhance the encoder’s feature representation. Secondly, to address insufficient decoder training, we propose a novel learning strategy involving self-attention perturbation. This strategy diversifies label assignment for positive samples across multiple query groups, thereby enriching positive supervisions. Additionally, we introduce a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. Notably, all aforementioned modules are training-only. We conduct extensive experiments to demonstrate the effectiveness of our approach on COCO val2017. RT-DETRv3 significantly outperforms existing real-time detectors, including the RT-DETR series and the YOLO series. For example, RT-DETRv3-R18 achieves 48.1% AP (+1.6%/+1.4%) compared to RT-DETR-R18/RT-DETRv2-R18, while maintaining the same latency. Furthermore, RT-DETRv3-R101 can attain an impressive 54.6% AP outperforming YOLOv10-X. The code will be released at https://github.com/ clxia12/RT-DETRv3.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0008",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "1. Introduction",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0009",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Object detection is an important fundamental problem in computer vision, which mainly focuses on obtaining the",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0010",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "*Equal Contribution. †Corresponding Author.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0011",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Figure 1. Compared to other real-time object detectors. Our method has better performance in the trade-off between speed and accuracy. ∗represents adding extra data.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-1-page-1"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0012",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "position and category information of objects in the image. Real-time object detection has higher requirements for algorithm performance, such as inference speed greater than 30 FPS. It has enormous value in practical applications such as autonomous driving, video surveillance, and object tracking. In recent years, real-time object detections have garnered significant attention from both researchers and industry professionals due to its efficient inference speed and superior detection accuracy. Among these, the most popular are single-stage real-time object detectors based on CNNs, such as the YOLO series ( [1, 11–13, 22, 24, 26]). They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results. Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0013",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:2409.08475v3 [cs.CV] 19 Dec 2024",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0014",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        2
+      ],
+      "text": "DETR [2] is the first transformer-based end-to-end object detection algorithm. It employs set prediction and is optimized through the Hungarian matching strategy, eliminating the need for NMS post-processing and thereby simplifying the object detection process. Subsequent DETRs (such as DAB-DETR [16], DINO [29], and DN-DETR [14], etc.) further introduce iterative refinement schemes and denoising training, which effectively accelerating the convergence speed of the model and improving its performance. However, its high computational complexity significantly limits its practical applications.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0015",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        2
+      ],
+      "text": "RT-DETR [32] is the first real-time end-to-end transformer-based object detection algorithm. It designed an efficient hybrid encoder and IoU-aware query selection module, and a scalable decoder layer, achieving better results than other real-time detectors. However, the Hungarian matching strategy provides sparse supervision during training, leading to insufficient training of both the encoder and decoder, which limits the optimal performance of the approach. RT-DETRv2 [19] further enhances the flexibility and practicality of RT-DETR [32] by optimizing the training strategy to improve performance without sacrificing speed, although requires longer training time. To effectively address the issue of sparse supervision in object detection, we propose a hierarchical dense positive supervision method, which effectively accelerates model convergence and enhances model performance by introducing multiple auxiliary branches during training. Our main contributions are as follows:",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0016",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        2
+      ],
+      "text": "• We introduce a one-to-many label assignment auxiliary head based on CNN, which collaborates with the original detection branch for optimization, further enhancing the representational capability of the encoder.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0017",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        2
+      ],
+      "text": "• We propose a learning strategy with self-attention perturbations aimed at enhancing the supervision of the decoder by diversifying label assignments across multiple query groups. Additionally, we introduced a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. These approaches significantly improve the model’s performance and accelerate convergence without additional inference latency.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0018",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        2
+      ],
+      "text": "• Extensive experiments conducted on the COCO dataset have thoroughly validated the effectiveness of our proposed approach. As shown in Figure 1, RTDETRv3 significantly outperforms other real-time detectors, including the RT-DETR series and YOLO series. For instance, RT-DETRv3-R18 achieves 48.1% AP (+1.6%) compared to RT-DETR-R18, while maintaining the same latency. Additionally, RT-DETRv3R50 outperforms YOLOv9-C by 0.9% AP, even with a latency reduction of 1.3ms.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-1-page-1"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0019",
+      "section": "2. Related Work",
+      "pageNumbers": [
+        2
+      ],
+      "text": "2. Related Work",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0020",
+      "section": "2.1. CNN-based real-time object detection.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "2.1. CNN-based real-time object detection.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0021",
+      "section": "2.1. CNN-based real-time object detection.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "The current CNN-based real-time object detectors are mainly the YOLO series. YOLOv4 [1] and YOLOv5 [12] optimized the network architecture (e.g., by adopting CSPNet [25] and PAN [17]), while also utilizing Mosaic data augmentation. YOLOv6 [13] further optimized the structure, including the RepVGG [6] backbone, decoupled head, SimSPPF, and more effective training strategy (e.g., SimOTA [7], etc.). YOLOv7 [24] introduces the E-ELAN attention module to better integrate features from different levels and adopts the adaptive anchor mechanism to improve small object detection. YOLOv8 [11] proposed a C2f module for effective feature extraction and fusion. YOLOv9 [26] proposed a new GELAN architecture and designed a PGI to enhance the training process. The PPYOLO series [10,18] is a real-time object detection solution based on the PaddlePaddle framework proposed by Baidu. This series of algorithms has been optimized and improved on the basis of the YOLO series, aiming to improve detection accuracy and speed to meet the needs of practical application scenarios.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0022",
+      "section": "2.2. Transformer-based real-time object detection.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "2.2. Transformer-based real-time object detection.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0023",
+      "section": "2.2. Transformer-based real-time object detection.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "RT-DETR [32] is the first real-time end-to-end object detector. This approach designs an efficient hybrid encoder that effectively processes multi-scale features by decoupling intra-scale interactions and cross-scale fusion and proposes IoU-aware query selection to further improve performance by providing higher-quality initial object queries to the decoder. Its accuracy and speed are superior to the YOLO series of the same period, and it has received widespread attention. RT-DETRv2 [19] further optimized the training strategy, including dynamic data augmentation and optimized sampling operators for easy deployment, resulting in further improvement of its model performance. However, due to their one-to-one sparse supervision, the convergence speed and final effect are limited. Therefore, introducing a one-to-many label assignment strategy can further improve the model’s performance.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0024",
+      "section": "2.3. Auxiliary training strategy.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "2.3. Auxiliary training strategy.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0025",
+      "section": "2.3. Auxiliary training strategy.",
+      "pageNumbers": [
+        2
+      ],
+      "text": "Co-DETR [33] proposed multiple parallel one-to-many label assignment auxiliary head training strategies (e.g., ATSS [30] and Faster RCNN [20]), which can easily enhance the learning ability of the encoder in end-to-end detectors. For example, the integration of ViT-CoMer [27] with Co-DETR [33] has achieved state-of-the-art performance on the COCO detection task. DAC-DETR [9], MSDETR [31], and GroupDETR [4] mainly accelerate the convergence of the model by adding one-to-many supervised information to the decoder of the model. The above ap-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0026",
+      "section": "Backbone",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Backbone",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0027",
+      "section": "Efficient Hybrid Encoder",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Efficient Hybrid Encoder",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0028",
+      "section": "Query Selection",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Query Selection",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0029",
+      "section": "One-to-One Set Matching",
+      "pageNumbers": [
+        3
+      ],
+      "text": "One-to-One Set Matching",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0030",
+      "section": "One-to-One Set Matching",
+      "pageNumbers": [
+        3
+      ],
+      "text": "One-to-One Set Matching",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0031",
+      "section": "One-to-Many Set Matching",
+      "pageNumbers": [
+        3
+      ],
+      "text": "One-to-Many Set Matching",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0032",
+      "section": "Image",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Image",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0033",
+      "section": "Mask Generator",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Mask Generator",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0034",
+      "section": "Mask Self",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Mask Self",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0035",
+      "section": "Attention",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Attention",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0036",
+      "section": "Cross Attention",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Cross Attention",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0037",
+      "section": "FFN",
+      "pageNumbers": [
+        3
+      ],
+      "text": "FFN",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0038",
+      "section": "𝑂𝑄!\"!#$",
+      "pageNumbers": [
+        3
+      ],
+      "text": "𝑂𝑄!\"!#$",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0039",
+      "section": "𝑂𝑄!\"!#%",
+      "pageNumbers": [
+        3
+      ],
+      "text": "𝑂𝑄!\"!#%",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0040",
+      "section": "𝑂𝑄!\"&",
+      "pageNumbers": [
+        3
+      ],
+      "text": "𝑂𝑄!\"&",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0041",
+      "section": "𝑂𝑄(!\"!,!\"&)",
+      "pageNumbers": [
+        3
+      ],
+      "text": "𝑂𝑄(!\"!,!\"&)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0042",
+      "section": "𝑂𝑄(!\"!,!\"&)",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Figure 2. Architecture of RT-DETRv3. We preserve the core architecture of RT-DETR(highlighted in yellow)and propose a novel hierarchical decoupled dense supervision method (emphasized in green). Firstly, we enhance the encoder’s representation capability by incorporating a CNN-based one-to-many label assignment auxiliary branch. Secondly, to enhance and strengthen supervision of the decoder, we generate multiple object queries (OQ) through the query selection module and apply random masking to perturb the selfattention mechanism, effectively diversifying the distribution of positive query samples. Additionally, to ensure that multiple relevant queries focus on the same target, we introduce a supplementary one-to-many matching branch. Notably, these auxiliary branches are discarded during evaluation.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-2-page-3"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0043",
+      "section": "𝑂𝑄(!\"!,!\"&)",
+      "pageNumbers": [
+        3
+      ],
+      "text": "proaches accelerate the convergence or improve the performance of the model by adding additional auxiliary branches at different positions of the model, but they are not real-time object detectors. Inspired by these, we introduced multiple one-to-many auxiliary dense supervision modules to both the encoder and decoder of RT-DETR [32]. These modules enhance the convergence speed and improve the overall performance of the RT-DETR [32]. Since these modules are only involved during the training phase, they don’t affect the inference latency of RT-DETR [32].",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0044",
+      "section": "3. Method",
+      "pageNumbers": [
+        3
+      ],
+      "text": "3. Method",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0045",
+      "section": "3.1. Overall Architecture.",
+      "pageNumbers": [
+        3
+      ],
+      "text": "3.1. Overall Architecture.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0046",
+      "section": "3.1. Overall Architecture.",
+      "pageNumbers": [
+        3
+      ],
+      "text": "The overall structure of RT-DETRv3 is shown in Figure 2. We have retained the overall framework of RTDETR [32] (highlighted in yellow) and additionally introduced our proposed hierarchical decoupling dense supervision method (highlighted in green). Initially, the input image is processed through a CNN backbone (e.g., ResNet [8]) and a feature fusion module, termed the efficient hybrid encoder, to obtain multi-scale features {C3, C4, and C5}. These features are then fed into a CNN-based one-to-many auxiliary branch and a transformer-based decoder branch in parallel. For the CNN-based one-to-many auxiliary branch, we directly employ existing state-of-the-art dense supervision methods, such as PP-YOLOE [28], to collaboratively supervise the encoder’s representation learning. In the transformer-based decoder branch, the multi-scale features are first flattened and concatenated. We then use a query selection module to select the top-k features from them to generate object queries. Within the decoder, we introduce a mask generator that produces multiple sets of ran-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-2-page-3"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0047",
+      "section": "3.1. Overall Architecture.",
+      "pageNumbers": [
+        3
+      ],
+      "text": "dom masks. These masks are applied to the self-attention module, affecting the correlation between queries and thus differentiating the assignments of positive queries. Each set of random masks is paired with a corresponding query, as depicted in the Figure 2 by OQo2o−1, ..., OQo2o−n. Furthermore, to ensure that there are more high-quality queries matching each ground truth, we incorporate an one-to-many label assignment branch within the decoder. The following sections provide a detailed description of the modules proposed in this work.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-2-page-3"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0048",
+      "section": "3.2. Overview of RT-DETR.",
+      "pageNumbers": [
+        3
+      ],
+      "text": "3.2. Overview of RT-DETR.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0049",
+      "section": "3.2. Overview of RT-DETR.",
+      "pageNumbers": [
+        3
+      ],
+      "text": "RT-DETR [32] is a real-time detection framework designed for object detection tasks. It integrates the advantages of end-to-end prediction from DETR [3] while optimizing inference speed and detection accuracy. To achieve real-time performance, the encoder module is replaced with a lightweight CNN backbone, and an Efficient Hybrid Encoder module which designed for efficient feature fusion. RT-DETR [32] proposed an Uncertaintyminimal query selection module to select high-confidence feature as object queries, reducing the difficulty of query optimization. Subsequently, multiple layers of the decoder enhance these queries through self-attention, cross-attention and feed-forward network (FFN) modules, with the prediction results produced by MLP layers. During the training optimization process, RT-DETR [32] employs Hungarian matching for one-to-one assignment. For loss calculation, it uses L1 loss and GIoU loss to supervise box regression, and variable focus loss (VFL) to supervise the learning of the classification task.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0050",
+      "section": "Mask Generator",
+      "pageNumbers": [
+        4
+      ],
+      "text": "Mask Generator",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0051",
+      "section": "Softmax",
+      "pageNumbers": [
+        4
+      ],
+      "text": "Softmax",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0052",
+      "section": "Softmax",
+      "pageNumbers": [
+        4
+      ],
+      "text": "Figure 3. Mask self-attention module. Mi represents the perturbation mask corresponding to the i-th set of object queries. ⊗ denotes matrix multiplication, and ⊙denotes element-wise multiplication.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-3-page-4"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0053",
+      "section": "3.3. One-to-Many Auxiliary Branch Based on CNN.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "3.3. One-to-Many Auxiliary Branch Based on CNN.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0054",
+      "section": "3.3. One-to-Many Auxiliary Branch Based on CNN.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "To alleviate the problem of sparse supervision in encoder output caused by the decoder’s one-to-one set matching scheme, we introduce an auxiliary detection head with one-to-many assignment, such as PP-YOLOE [28]. This strategy can effectively strengthen the supervision of the encoder, enabling it to have sufficient representation ability to accelerate the convergence of the model. Specifically, we directly integrate the output features {C3, C4, and C5} of the encoder into PP-YOLOE head, For the one-to-many matching algorithm, we follow the configuration of the PPYOLOE head and use the ATSS matching algorithm in the early stage of training, and then switch to the TaskAlign matching algorithm. For the learning of classification and localization tasks, VFL and distributed focus loss (DFL) were respectively selected. Among them, VFL uses IoU scores as the target for positive samples, which makes positive samples with high IoU contribute relatively more to the loss. This also makes the model focus more on high-quality samples rather than low-quality samples during training. Specifically, decoder head also use VFL loss to ensure consistency in task definition. We denote the overall loss of the CNN auxiliary branch as Laux, with the corresponding loss weight denoted as α.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0055",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0056",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "The decoder consists of a series of transformer blocks, with each block incorporating a self-attention, crossattention, and FFN (Feed-Forward Network) module. Initially, the queries interact with each other through the selfattention module to enhance or diminish their feature rep-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0057",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "resentations. Subsequently, each query updates itself by retrieving information from the encoder’s output features via the cross-attention module. Lastly, the FFN predicts the class and bounding box coordinates of the target corresponding to each query. However, the adoption of a oneto-one set matching in the RT-DETR leads to sparse supervision information, ultimately impairing the model’s performance.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0058",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "To ensure that multiple related queries associated with the same target have the opportunity to participate in positive sample learning, we propose multiple self-attention perturbation modules based on Mask Self-Attention. The implementation details of this perturbation module are shown in Figure 2. First, we generate multiple sets of object queries through the query selection module, denoted as OQi (i=1...N, where N is the number of sets). Correspondingly, we use a mask generator to generate a random perturbation mask Mi for each set of OQi. Both OQi and Mi are fed into the Mask Self-Attention module, resulting in the perturbed and fused features.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-2-page-3"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0059",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "The detailed implementation of the Mask Self-Attention module is shown in Figure 3, OQi is first linearly projected to obtain Qi, Ki, and Vi. Then, Qi and Ki are multiplied to compute the attention weight, which is further multiplied by Mi and passed through a softmax function to yield the perturbed attention weight. Finally, this perturbed attention weight is multiplied by Vi to obtain the fused result ˜Vi . The process can be represented as:",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-3-page-4"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0060",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "The introduction of multiple sets of random perturbations diversifies the features of the queries, allowing multiple related queries associated with the same target to have a chance of being assigned as positive sample queries, thereby enriching the supervision information. During training, multiple sets of object queries are concatenated and fed into a single decoder branch, enabling parameter sharing and enhancing training efficiency. The loss computation and label assignment scheme remain consistent with RT-DETR. We denote the loss of the i-th set as Lossi",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0061",
+      "section": "3.4. Multi-Group Self-Attention Perturbation Branches Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "o2o, and the total loss for N perturbation sets is calculated as follow:",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0062",
+      "section": "N X",
+      "pageNumbers": [
+        4
+      ],
+      "text": "N X",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0063",
+      "section": "1 Li",
+      "pageNumbers": [
+        4
+      ],
+      "text": "1 Li",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0064",
+      "section": "1 Li",
+      "pageNumbers": [
+        4
+      ],
+      "text": "with the corresponding loss weight denoted as β.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0065",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0066",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        4
+      ],
+      "text": "To maximize benefits of multi-group self-attention perturbation branches, we introduce an additional dense su-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0067",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "RT-DETRv2 [19] 39.8 44.9 46.7/47.9†",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0068",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "RT-DETRv3 (ours) 41.5 46.1 48.1/48.7†",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0069",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "RT-DETRv2 [19] 43.0 47.2 49.0/49.9†",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0070",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "RT-DETRv3 (ours) 44.7 48.6 49.9/50.1†",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0071",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "Table 1. Comparison of the RT-DETR series for object detection on COCO val2017. R18, R34, R50, and R101 refer to ResNet-18, ResNet-34, ResNet-50, and ResNet-101, respectively. 1x, 3x, and 6x respectively correspond to training for 12, 36, and 72 epochs. † denotes training for 120 epochs.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0072",
+      "section": "3.5. One-to-Many Dense Supervision Branch Based on Transformer.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "pervision branch with shared weights in the decoder. This ensures more high-quality queries matching each ground truth. Specifically, we employ a query selection module to generate a unique set of object queries. During the sample matching phase, an augmented target set is generated by replicating the training labels by a factor of m, with a default value of 4. This augmented set is subsequently matched against the prediction of the query. The loss computation remains consistent with the original detection loss, and we designate Lo2m as the loss function for this branch, with a loss weight of γ.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0073",
+      "section": "3.6. Total Loss.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "3.6. Total Loss.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0074",
+      "section": "3.6. Total Loss.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "In summary, the overall loss function of our proposed approach is as follows:",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0075",
+      "section": "3.6. Total Loss.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "where Laux is responsible for dense supervision of the encoder, Lo2o enriches the one-to-one supervision information for the decoder while preserving the end-to-end prediction characteristics, and Lo2m provides one-to-many dense supervision to the decoder. By default, the loss weights α, β, and γ are set to 1.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0076",
+      "section": "4. Experiments",
+      "pageNumbers": [
+        5
+      ],
+      "text": "4. Experiments",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0077",
+      "section": "4.1. Datasets and Evaluation Metrics.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "4.1. Datasets and Evaluation Metrics.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0078",
+      "section": "4.1. Datasets and Evaluation Metrics.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "We selected the MS COCO 2017 [15] object detection dataset as the evaluation benchmark for our approach. This dataset consists of 115k training images and 5k test images.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0079",
+      "section": "4.1. Datasets and Evaluation Metrics.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "We adopted the same evaluation metric, AP, as used in the RT-DETR [32] approach. We compared the performance of RT-DETRv3 with other real-time object detectors in terms of convergence efficiency, inference speed, and effectiveness, which include both transformer-based and CNN-based real-time object detectors. Additionally, we conducted ablation studies on the modules mentioned in this paper. All experimental details and results are elaborated in the following sections.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0080",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "4.2. Implementation Details.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0081",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        5
+      ],
+      "text": "We integrated proposed hierarchical dense supervision branches into the RT-DETR [32] framework. The CNNbased dense supervision auxiliary branch directly employed the PP-YOLOE head, with its sample matching strategy, loss calculation, and all other configurations consistent with those of PP-YOLOE [28]. We reused the RT-DETR [32] decoder structure as the main branch and additionally added three groups of parameter-shared self-attention perturbation branches. The sample matching method is consistent with the main branch, utilizing Hungarian matching algorithm. We also added a parameter-shared one-to-many matching branch, where each ground truth is matched with four object queries by default and set 300 object queries in total. The AdamW optimizer, integrated with a weight decay factor of 0.0001, was employed, ensuring that all other training configurations adhered strictly to the RT-DETR [32], encompassing both data augmentation and pre-training. We used a 10x (120 epochs) training schedule for smaller backbones (R18, R34) and a 6x (72 epochs) training schedule for larger backbones (R50, R101). We use four NVIDIA",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0082",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Model #Epochs #Params (M) GFLOPs Latency (ms) AP val",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0083",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv6-3.0-S [13] 300 18.5 45.3 3.4 44.3",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0084",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Gold-YOLO-S [23] 300 21.5 46.0 3.8 45.4",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0085",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLO-MS-S [5] 300 8.1 31.2 10.1 46.2",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0086",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv8-S [11] 500 11.2 28.6 7.1 46.2",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0087",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOV10-S [22] 500 7.2 21.6 2.5 46.3",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0088",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETRv3-R18 (ours) 120 20 60 4.6 48.7",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0089",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv6-3.0-M [13] 300 34.9 85.8 5.6 49.1",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0090",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Gold-YOLO-M [23] 300 41.3 87.5 6.4 49.8",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0091",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLO-MS [5] 300 22.2 80.2 12.4 51.0",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0092",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv8-M [11] 500 25.9 78.9 9.5 50.6",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0093",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOV10-M [22] 500 15.4 59.1 4.7 51.1",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0094",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETRv3-R34 (ours) 120 31 92 6.3 50.1",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0095",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETRv3-R50m (ours) 72 36 100 6.89 51.7",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0096",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Gold-YOLO-L [23] 300 75.1 151.7 9.0 51.8",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0097",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "PPYOLOE-L [28] 300 52 110 10.6 51.4",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0098",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv9-C [26] 500 25.3 102.1 10.57 52.5",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0099",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOV10-L [22] 500 24.4 120.3 7.28 53.2",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0100",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETRv3-R50 (ours) 72 42 136 9.2 53.4",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0101",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv8-X [11] 500 68.2 257.8 16.9 53.9",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0102",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "YOLOv10-X [22] 500 29.5 160.4 10.7 54.4",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0103",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETRv3-R101 (ours) 72 76 259 13.5 54.6",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0104",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Table 2. Compared to CNN-based real-time object detectors on COCO val2017.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0105",
+      "section": "4.2. Implementation Details.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "A100 GPUs to train our proposed method with a batch size of 64. Moreover, the latencies of all models are tested on T4 GPU with TensorRT FP16, following [32]. We have observed that, in comparison to most detectors employing longer training epochs, RT-DETRv3 only needs 72 epochs to achieve superior accuracy.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0106",
+      "section": "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0107",
+      "section": "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Inference speed and algorithm performance. The real-time object detectors based on transformer architecture are primarily represented by the RT-DETR series. Table 1 presents the comparison results between our approach and the RT-DETR series. Our approach outperforms both",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0108",
+      "section": "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "RT-DETR [32] and RT-DETRv2 [19] across various backbone. Specifically, compared to RT-DETR [32], with the 6x training schedule, our approach demonstrates improvements of 1.6%, 1.0%, 0.3%, and 0.3% with the R18, R34, R50, and R101 backbones, respectively. In comparison to RT-DETRv2 [19], we evaluated the R18 and R34 backbones under 6x/10x training schedules, where our approach improvements of 1.4%/0.8% and 0.9%/0.2%, respectively. Moreover, since the auxiliary dense supervision branches we proposed are training-only, our approach maintains the same inference speed as both RT-DETR [32] and RT-DETRv2 [19].",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0109",
+      "section": "4.3. Comparison with Transformer-based Realtime Object Detectors.",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Convergence speed. Our approach builds on the RTDETR [32] framework by incorporating CNN-based and",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0110",
+      "section": "Method Extra data Epochs AP val",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Method Extra data Epochs AP val",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0111",
+      "section": "RT-DETRv3-R50",
+      "pageNumbers": [
+        7
+      ],
+      "text": "RT-DETRv3-R50",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0112",
+      "section": "RT-DETRv3-R50",
+      "pageNumbers": [
+        7
+      ],
+      "text": "x 51 53.4 x 72 52.9 (-0.5) ✓ 51 54.2 ✓ 72 54.8 (+0.6)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0113",
+      "section": "RT-DETRv3-R101",
+      "pageNumbers": [
+        7
+      ],
+      "text": "RT-DETRv3-R101",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0114",
+      "section": "RT-DETRv3-R101",
+      "pageNumbers": [
+        7
+      ],
+      "text": "x 51 54.6 x 72 54.2 (-0.4) ✓ 51 54.7 ✓ 72 55.4 (+0.7)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0115",
+      "section": "RT-DETRv3-R101",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Table 3. Analysis of overfitting. Extra data represents the Object365 dataset [21].",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0116",
+      "section": "RT-DETRv3-R101",
+      "pageNumbers": [
+        7
+      ],
+      "text": "transformer-based one-to-many dense supervision, which not only boosts model performance but also speeds up convergence. We have conducted extensive experiments to validate the effectiveness of our approach. Table 1 presents a comparative analysis of RT-DETRv3, RT-DETR [32], and RT-DETRv2 [19] across various training schedules. It clearly demonstrates that our method outperforms them in terms of convergence speed in any schedule and only needs half of the training epochs to achieve the comparable performance.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0117",
+      "section": "RT-DETRv3-R101",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Analysis of overfitting. As illustrated in Figure 4, we noticed that as the model size increases, RT-DETRv3 tends to exhibit overfitting. We believe this may be due to a mismatch between the size of the training dataset and the model size. We conducted several experiments, as shown in Table 3, when we added additional training data, the performance of RT-DETRv3 continues to improve as the training epochs increase, and it performs better than the model without the additional data at the same epochs.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-4-page-7"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0118",
+      "section": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0119",
+      "section": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Inference speed and algorithm performance. We compared the end-to-end speed and accuracy of RTDETRv3 with current advanced CNN-based real-time object detection methods. We categorized the models into small, medium, and large scales based on their inference speed. Under similar inference performance conditions, we compared RT-DETRv3 with other stateof-the-art algorithms such as YOLOv6-3.0 [13], GoldYOLO [23], YOLO-MS [5], YOLOv8 [11], YOLOv9 [26], and YOLOv10 [22]. As shown in Table 2, for smallscale models, the RT-DETRv3-R18 approach outperforms YOLOv6-3.0-S, Gold-YOLO-S, YOLO-MS-S, YOLOv8S, YOLOv9-S, and YOLOv10-S by 4.4%, 3.3%, 2.5%, 2.5%, 2.0%, and 2.4%, respectively. For mediumscale models, RT-DETRv3 also demonstrates superior performance compared to YOLOv6-3.0-M, Gold-YOLO-M,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0120",
+      "section": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Figure 4. Convergence curves of RT-DETRv3 across different model sizes. ⋆represents the best AP.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [
+        "rt-detrv3-figure-4-page-7"
+      ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0121",
+      "section": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "YOLO-MS-M, YOLOv8-M, YOLOv9-M, and YOLOv10M. For large-scale models, our approach consistently outperforms CNN-based real-time object detectors. For example, our RT-DETRv3-R101 can achieve 54.6 AP, which is better than YOLOv10-X. However, since we have not yet optimized the overall framework of the RT-DETRv3 detector for lightweight deployment, there is still room for further improving the inference efficiency of RT-DETRv3.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0122",
+      "section": "4.4. Comparison with CNN-Based Real-time Object Detectors.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Convergence speed. As shown in Table 2, we are excited to find that our RT-DETRv3, while achieving superior performance, can reduce the training epochs to as little as 60% or even less compared to CNN-based real-time detectors.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0123",
+      "section": "4.5. Ablation Study.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "4.5. Ablation Study.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0124",
+      "section": "4.5. Ablation Study.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Settings. We conducted the ablation experiments using RT-DETR [32] as the baseline and then validated the impact of our proposed approach by sequentially integrating auxiliary CNN-based one-to-many label assignments branch, the auxiliary transformer-based one-to-many label assignments branch, and the multi-group self-attention perturbation modules. These experiments were performed with ResNet18 as the backbone, with a batch size of 64, and four NVIDIA A100 GPUs, while maintaining other configurations consistent with RT-DETR [32].",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0125",
+      "section": "4.5. Ablation Study.",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Ablation for components. We conducted ablation experiments to evaluate proposed modules in this paper. As shown in Table 4, each module significantly enhances the model’s performance. For instance, by adding O2M-T module to RT-DETR [32], we observed a 1.0% improvement in performance over the base model. When all proposed modules are integrated into RT-DETR for algorithm optimization, the model’s performance improves by 1.6%.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0126",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Method O2M-C O2M-T MGSA AP val",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0127",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "x x x 46.5 ✓ x x 47.4 RT-DETR x ✓ x 47.5 x x ✓ 47.5 ✓ ✓ ✓ 48.1",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0128",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Table 4. Ablation studies of key components. O2M-C represents the one-to-many auxiliary branch based on CNN, O2M-T refers to one-to-many dense supervision branch based on transformer, and MGSA stands for multi-group self-attention perturbation branch based on transformer.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0129",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "50 2 47.9 65.4 3 48.1 65.6 4 48.0 65.3",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0130",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Table 5. Ablation study on the number of self-attention perturbation branches.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0131",
+      "section": "Method O2M-C O2M-T MGSA AP val",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Number of self-attention perturbation branches. To verify the effect varying the number of self-attention perturbation branches on RT-DETRv3 performance, we conducted ablation experiments using RT-DETRv3-R18 with branch counts of 2, 3, and 4, while keeping all other configurations unchanged. As shown in Table 5, when the number of branches was set to 3, the model achieved its optimal performance with AP 48.1. Reducing the number of branches decreased the richness of the supervision signals, leading to lower performance. Conversely, increasing the number of branches excessively raised the model’s learning difficulty without yielding significant performance gains.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0132",
+      "section": "5. Conclusion",
+      "pageNumbers": [
+        8
+      ],
+      "text": "5. Conclusion",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0133",
+      "section": "5. Conclusion",
+      "pageNumbers": [
+        8
+      ],
+      "text": "In this paper, we propose a real-time object detection algorithm based on transformer, named RT-DETRv3. This algorithm builds upon RT-DETR by incorporating multiple dense positive sample auxiliary supervision modules. These modules apply one-to-many object supervision to specific features of both the encoder and decoder in RTDETR, thereby accelerating the algorithm’s convergence and improving its performance. It’s important to note that these modules are training-only. We validated the effectiveness of our algorithm on the COCO object detection benchmark, and the experiments demonstrate that our algorithm achieves better results compared to other real-time object detectors. We hope that our work can inspire researchers and developers working on real-time transformer-based object detection.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0134",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "References",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0135",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "[1] Alexey Bochkovskiy, Chien-Yao Wang, and HongYuan Mark Liao. Yolov4: Optimal speed and accuracy of object detection. arXiv preprint arXiv:2004.10934, 2020. 1, 2 [2] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0136",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-toend object detection with transformers. In European conference on computer vision, pages 213–229. Springer, 2020. 2 [3] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0137",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-toend object detection with transformers. In European conference on computer vision, pages 213–229. Springer, 2020. 3 [4] Qiang Chen, Xiaokang Chen, Jian Wang, Shan Zhang, Kun",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0138",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Yao, Haocheng Feng, Junyu Han, Errui Ding, Gang Zeng, and Jingdong Wang. Group detr: Fast detr training with group-wise one-to-many assignment. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 6633–6642, 2023. 2 [5] Yuming Chen, Xinbin Yuan, Ruiqi Wu, Jiabao Wang, Qibin",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0139",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Hou, and Ming-Ming Cheng. Yolo-ms: rethinking multiscale representation learning for real-time object detection. arXiv preprint arXiv:2308.05480, 2023. 6, 7 [6] Xiaohan Ding, Xiangyu Zhang, Ningning Ma, Jungong Han,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0140",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Guiguang Ding, and Jian Sun. Repvgg: Making vgg-style convnets great again. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 13733–13742, 2021. 2 [7] Zheng Ge, Songtao Liu, Feng Wang, Zeming Li, and Jian",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0141",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Sun. Yolox: Exceeding yolo series in 2021. arXiv preprint arXiv:2107.08430, 2021. 2 [8] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0142",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Deep residual learning for image recognition. In Proceedings of the IEEE conference on computer vision and pattern recognition, pages 770–778, 2016. 3 [9] Zhengdong Hu, Yifan Sun, Jingdong Wang, and Yi Yang.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0143",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Dac-detr: Divide the attention layers and conquer. Advances in Neural Information Processing Systems, 36, 2024. 2 [10] Xin Huang, Xinxin Wang, Wenyu Lv, Xiaying Bai, Xiang",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0144",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Long, Kaipeng Deng, Qingqing Dang, Shumin Han, Qiwen Liu, Xiaoguang Hu, et al. Pp-yolov2: A practical object detector. arXiv preprint arXiv:2104.10419, 2021. 2 [11] Glenn Jocher, Ayush Chaurasia, and Jing Qiu. Ultralytics",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0145",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "YOLO, Jan. 2023. 1, 2, 6, 7 [12] Glenn Jocher, Ayush Chaurasia, Alex Stoken, Jirka Borovec,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0146",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Yonghye Kwon, Kalen Michael, Jiacong Fang, Colin Wong, Zeng Yifu, Diego Montes, et al. ultralytics/yolov5: v6. 2-yolov5 classification models, apple m1, reproducibility, clearml and deci. ai integrations. Zenodo, 2022. 1, 2, 6 [13] Chuyi Li, Lulu Li, Hongliang Jiang, Kaiheng Weng, Yifei",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0147",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Geng, Liang Li, Zaidan Ke, Qingyuan Li, Meng Cheng, Weiqiang Nie, et al. Yolov6: A single-stage object detection framework for industrial applications. arXiv preprint arXiv:2209.02976, 2022. 1, 2, 6, 7 [14] Feng Li, Hao Zhang, Shilong Liu, Jian Guo, Lionel M Ni,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0148",
+      "section": "References",
+      "pageNumbers": [
+        8
+      ],
+      "text": "and Lei Zhang. Dn-detr: Accelerate detr training by introducing query denoising. In Proceedings of the IEEE/CVF",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0149",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "conference on computer vision and pattern recognition, pages 13619–13627, 2022. 2 [15] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0150",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Pietro Perona, Deva Ramanan, Piotr Doll´ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13, pages 740–755. Springer, 2014. 5 [16] Shilong Liu, Feng Li, Hao Zhang, Xiao Yang, Xianbiao Qi,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0151",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Hang Su, Jun Zhu, and Lei Zhang. Dab-detr: Dynamic anchor boxes are better queries for detr. arXiv preprint arXiv:2201.12329, 2022. 2 [17] Shu Liu, Lu Qi, Haifang Qin, Jianping Shi, and Jiaya Jia.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0152",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Path aggregation network for instance segmentation. In Proceedings of the IEEE conference on computer vision and pattern recognition, pages 8759–8768, 2018. 2 [18] Xiang Long, Kaipeng Deng, Guanzhong Wang, Yang Zhang,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0153",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Qingqing Dang, Yuan Gao, Hui Shen, Jianguo Ren, Shumin Han, Errui Ding, et al. Pp-yolo: An effective and efficient implementation of object detector. arXiv preprint arXiv:2007.12099, 2020. 2 [19] Wenyu Lv, Yian Zhao, Qinyao Chang, Kui Huang, Guanzhong Wang, and Yi Liu. Rt-detrv2: Improved baseline with bag-of-freebies for real-time detection transformer. arXiv preprint arXiv:2407.17140, 2024. 2, 5, 6, 7 [20] Shaoqing Ren, Kaiming He, Ross Girshick, and Jian Sun.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0154",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Faster r-cnn: Towards real-time object detection with region proposal networks. Advances in neural information processing systems, 28, 2015. 2 [21] Shuai Shao, Zeming Li, Tianyuan Zhang, Chao Peng, Gang",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0155",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Yu, Xiangyu Zhang, Jing Li, and Jian Sun. Objects365: A large-scale, high-quality dataset for object detection. In Proceedings of the IEEE/CVF international conference on computer vision, pages 8430–8439, 2019. 7 [22] Ao Wang, Hui Chen, Lihao Liu, Kai Chen, Zijia Lin, Jun-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0156",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "gong Han, and Guiguang Ding. Yolov10: Real-time endto-end object detection. arXiv preprint arXiv:2405.14458, 2024. 1, 6, 7 [23] Chengcheng Wang, Wei He, Ying Nie, Jianyuan Guo,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0157",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Chuanjian Liu, Yunhe Wang, and Kai Han. Gold-yolo: Efficient object detector via gather-and-distribute mechanism. Advances in Neural Information Processing Systems, 36, 2024. 6, 7 [24] Chien-Yao Wang, Alexey Bochkovskiy, and HongYuan Mark Liao. Yolov7: Trainable bag-of-freebies sets new state-of-the-art for real-time object detectors. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 7464–7475, 2023. 1, 2 [25] Chien-Yao Wang, Hong-Yuan Mark Liao, Yueh-Hua Wu,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0158",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Ping-Yang Chen, Jun-Wei Hsieh, and I-Hau Yeh. Cspnet: A new backbone that can enhance learning capability of cnn. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition workshops, pages 390–391, 2020. 2 [26] Chien-Yao Wang, I-Hau Yeh, and Hong-Yuan Mark Liao. Yolov9: Learning what you want to learn using programmable gradient information. arXiv preprint arXiv:2402.13616, 2024. 1, 2, 6, 7",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0159",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "[27] Chunlong Xia, Xinliang Wang, Feng Lv, Xin Hao, and",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0160",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Yifeng Shi. Vit-comer: Vision transformer with convolutional multi-scale feature interaction for dense predictions. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 5493–5502, 2024. 2 [28] Shangliang Xu, Xinxin Wang, Wenyu Lv, Qinyao Chang,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0161",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Cheng Cui, Kaipeng Deng, Guanzhong Wang, Qingqing Dang, Shengyu Wei, Yuning Du, et al. Pp-yoloe: An evolved version of yolo. arXiv preprint arXiv:2203.16250, 2022. 3, 4, 5, 6 [29] Hao Zhang, Feng Li, Shilong Liu, Lei Zhang, Hang Su, Jun",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0162",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Zhu, Lionel M Ni, and Heung-Yeung Shum. Dino: Detr with improved denoising anchor boxes for end-to-end object detection. arXiv preprint arXiv:2203.03605, 2022. 2 [30] Shifeng Zhang, Cheng Chi, Yongqiang Yao, Zhen Lei, and",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0163",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Stan Z Li. Bridging the gap between anchor-based and anchor-free detection via adaptive training sample selection. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 9759–9768, 2020. 2 [31] Chuyang Zhao, Yifan Sun, Wenhao Wang, Qiang Chen, Er-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0164",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "rui Ding, Yi Yang, and Jingdong Wang. Ms-detr: Efficient detr training with mixed supervision. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 17027–17036, 2024. 2 [32] Yian Zhao, Wenyu Lv, Shangliang Xu, Jinman Wei,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0165",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "Guanzhong Wang, Qingqing Dang, Yi Liu, and Jie Chen. Detrs beat yolos on real-time object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 16965–16974, 2024. 2, 3, 5, 6, 7 [33] Zhuofan Zong, Guanglu Song, and Yu Liu. Detrs with col-",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv3-p0166",
+      "section": "References",
+      "pageNumbers": [
+        9
+      ],
+      "text": "laborative hybrid assignments training. In Proceedings of the IEEE/CVF international conference on computer vision, pages 6748–6758, 2023. 2",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    }
+  ],
+  "figures": [
+    {
+      "id": "rt-detrv3-page-3-image-1",
+      "number": null,
+      "path": "/papers/demo/rt-detrv3/images/page-03-image-01.jpg",
+      "caption": {
+        "en": null,
+        "vi": null,
+        "ja": null
+      },
+      "analysis": {
+        "vi": null,
+        "ja": null
+      },
+      "section": null,
+      "pageNumber": 3,
+      "extractionType": "embedded-image",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv3-figure-1-page-1",
+      "number": 1,
+      "path": "/papers/demo/rt-detrv3/images/figure-01-page-01.png",
+      "caption": {
+        "en": "Figure 1. Compared to other real-time object detectors. Our method has better performance in the trade-off between speed and accuracy. ∗represents adding extra data.",
+        "vi": null,
+        "ja": null
+      },
+      "analysis": {
+        "vi": null,
+        "ja": null
+      },
+      "section": "Unsectioned",
+      "pageNumber": 1,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv3-figure-2-page-3",
+      "number": 2,
+      "path": "/papers/demo/rt-detrv3/images/figure-02-page-03.png",
+      "caption": {
+        "en": "Figure 2. Architecture of RT-DETRv3. We preserve the core architecture of RT-DETR(highlighted in yellow)and propose a novel hierarchical decoupled dense supervision method (emphasized in green). Firstly, we enhance the encoder’s representation capability by incorporating a CNN-based one-to-many label assignment auxiliary branch. Secondly, to enhance and strengthen supervision of the decoder, we generate multiple object queries (OQ) through the query selection module and apply random masking to perturb the selfattention mechanism, effectively diversifying the distribution of positive query samples. Additionally, to ensure that multiple relevant queries focus on the same target, we introduce a supplementary one-to-many matching branch. Notably, these auxiliary branches are discarded during evaluation.",
+        "vi": null,
+        "ja": null
+      },
+      "analysis": {
+        "vi": null,
+        "ja": null
+      },
+      "section": "Backbone",
+      "pageNumber": 3,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv3-figure-3-page-4",
+      "number": 3,
+      "path": "/papers/demo/rt-detrv3/images/figure-03-page-04.png",
+      "caption": {
+        "en": "Figure 3. Mask self-attention module. Mi represents the perturbation mask corresponding to the i-th set of object queries. ⊗ denotes matrix multiplication, and ⊙denotes element-wise multiplication.",
+        "vi": null,
+        "ja": null
+      },
+      "analysis": {
+        "vi": null,
+        "ja": null
+      },
+      "section": "Mask Generator",
+      "pageNumber": 4,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv3-figure-4-page-7",
+      "number": 4,
+      "path": "/papers/demo/rt-detrv3/images/figure-04-page-07.png",
+      "caption": {
+        "en": "Figure 4. Convergence curves of RT-DETRv3 across different model sizes. ⋆represents the best AP.",
+        "vi": null,
+        "ja": null
+      },
+      "analysis": {
+        "vi": null,
+        "ja": null
+      },
+      "section": "Method Extra data Epochs AP val",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
+  "tables": [],
+  "extraction": {
+    "status": "extracted_unreviewed",
+    "pageCount": 9,
+    "paragraphCount": 118,
+    "figureImageCount": 5,
+    "tableCount": 0,
+    "tableTextBlocksSkipped": 1,
+    "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
+    "twoColumnOrderReviewed": false,
+    "figureCaptionsReviewed": false,
+    "extractedAt": "2026-11-30T04:47:10.788387+00:00",
+    "tableImageCount": 0
+  },
+  "sourceMetadata": {
+    "title": "RT-DETRv3: Real-time End-to-End Object Detection with Hierarchical Dense Positive Supervision",
+    "abstract": "RT-DETR is the first real-time end-to-end transformer-based object detector. Its efficiency comes from the framework design and the Hungarian matching. However, compared to dense supervision detectors like the YOLO series, the Hungarian matching provides much sparser supervision, leading to insufficient model training and difficult to achieve optimal results. To address these issues, we proposed a hierarchical dense positive supervision method based on RT-DETR, named RT-DETRv3. Firstly, we introduce a CNN-based auxiliary branch that provides dense supervision that collaborates with the original decoder to enhance the encoder feature representation. Secondly, to address insufficient decoder training, we propose a novel learning strategy involving self-attention perturbation. This strategy diversifies label assignment for positive samples across multiple query groups, thereby enriching positive supervisions. Additionally, we introduce a shared-weight decoder branch for dense positive supervision to ensure more high-quality queries matching each ground truth. Notably, all aforementioned modules are training-only. We conduct extensive experiments to demonstrate the effectiveness of our approach on COCO val2017. RT-DETRv3 significantly outperforms existing real-time detectors, including the RT-DETR series and the YOLO series. For example, RT-DETRv3-R18 achieves 48.1% AP (+1.6%/+1.4%) compared to RT-DETR-R18/RT-DETRv2-R18, while maintaining the same latency. Furthermore, RT-DETRv3-R101 can attain an impressive 54.6% AP outperforming YOLOv10-X. The code will be released at https://github.com/clxia12/RT-DETRv3.",
+    "authors": [
+      "Shuo Wang",
+      "Chunlong Xia",
+      "Feng Lv",
+      "Yifeng Shi"
+    ],
+    "published": "2024-09-13T02:02:07Z",
+    "updated": "2024-12-19T02:42:45Z",
+    "categories": [
+      "cs.CV"
+    ],
+    "paperUrl": "https://arxiv.org/abs/2409.08475v3",
+    "pdfUrl": "https://arxiv.org/pdf/2409.08475v3",
+    "arxivId": "2409.08475"
+  }
+}
