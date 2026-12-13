@@ -36,7 +36,11 @@ export class ResearchTopicRepository {
   }
 
   public getTopicByKey(key?: string): ResearchTopicData {
-    return this.topics.get("pest-vision")!;
+    return this.topics.get(key || "pest-vision") || this.topics.get("pest-vision")!;
+  }
+
+  public setTopic(topic: ResearchTopicData): void {
+    this.topics.set(topic.key, topic);
   }
 
   public getAllTopics(): ResearchTopicData[] {
