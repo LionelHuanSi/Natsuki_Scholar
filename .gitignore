@@ -14,3 +14,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /Documentation
+
+# Dữ liệu người dùng tải lên khi chạy local
+Mock_Data/user-papers/
+scratch/user-uploads/

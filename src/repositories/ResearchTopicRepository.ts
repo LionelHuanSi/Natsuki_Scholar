@@ -1,5 +1,7 @@
 import { AcademicPaper } from "../models/AcademicPaper";
 import { KeywordNode } from "../models/KeywordNode";
+import { KEYWORD_INSIGHTS } from "../data/keywordInsights";
+import { PEST_PAPER_RELEVANCE } from "../data/pestRelevance";
 
 export interface ResearchTopicData {
   key: string;
@@ -26,6 +28,32 @@ export class ResearchTopicRepository {
 
   private constructor() {
     this.seedMockData();
+    this.attachRelevanceScores();
+  }
+
+  /** Gắn điểm liên quan (0–100) cho từ khóa và bài báo của chủ đề sâu bệnh. */
+  private attachRelevanceScores(): void {
+    const topic = this.topics.get("pest-vision");
+    if (!topic) return;
+    for (const keyword of topic.keywords) {
+      keyword.relevanceScore = KEYWORD_INSIGHTS[keyword.id]?.relevanceScore ?? 70;
+      keyword.paperRelevance = { ...(PEST_PAPER_RELEVANCE[keyword.id] ?? {}) };
+    }
+  }
+
+  /** Tìm bài báo đã nạp (kèm toàn văn) trong mọi chủ đề. */
+  public findPaper(paperId: string): AcademicPaper | undefined {
+    for (const topic of this.topics.values()) {
+      for (const keyword of topic.keywords) {
+        const paper = keyword.findPaperById(paperId);
+        if (paper) return paper;
+      }
+    }
+    return undefined;
+  }
+
+  public hasTopic(key: string): boolean {
+    return this.topics.has(key);
   }
 
   public static getInstance(): ResearchTopicRepository {

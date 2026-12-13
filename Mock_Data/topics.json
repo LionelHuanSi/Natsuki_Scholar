@@ -31,7 +31,8 @@
           "sourceUrl": "https://arxiv.org/abs/2004.10934v1",
           "pdfUrl": "https://arxiv.org/pdf/2004.10934v1",
           "arxivId": "2004.10934",
-          "storageSlug": "yolov4"
+          "storageSlug": "yolov4",
+          "relevanceScore": 78
         },
         {
           "id": "arxiv-2207.02696",
@@ -47,7 +48,8 @@
           "sourceUrl": "https://arxiv.org/abs/2207.02696v1",
           "pdfUrl": "https://arxiv.org/pdf/2207.02696v1",
           "arxivId": "2207.02696",
-          "storageSlug": "yolov7"
+          "storageSlug": "yolov7",
+          "relevanceScore": 80
         },
         {
           "id": "arxiv-2402.13616",
@@ -63,7 +65,8 @@
           "sourceUrl": "https://arxiv.org/abs/2402.13616v2",
           "pdfUrl": "https://arxiv.org/pdf/2402.13616v2",
           "arxivId": "2402.13616",
-          "storageSlug": "yolov9"
+          "storageSlug": "yolov9",
+          "relevanceScore": 74
         },
         {
           "id": "arxiv-2405.14458",
@@ -79,9 +82,11 @@
           "sourceUrl": "https://arxiv.org/abs/2405.14458v2",
           "pdfUrl": "https://arxiv.org/pdf/2405.14458v2",
           "arxivId": "2405.14458",
-          "storageSlug": "yolov10"
+          "storageSlug": "yolov10",
+          "relevanceScore": 76
         }
-      ]
+      ],
+      "relevanceScore": 77
     },
     {
       "id": "transformer-detection",
@@ -109,7 +114,8 @@
           "sourceUrl": "https://arxiv.org/abs/2005.12872v3",
           "pdfUrl": "https://arxiv.org/pdf/2005.12872v3",
           "arxivId": "2005.12872",
-          "storageSlug": "detr"
+          "storageSlug": "detr",
+          "relevanceScore": 83
         },
         {
           "id": "arxiv-2010.04159",
@@ -125,7 +131,8 @@
           "sourceUrl": "https://arxiv.org/abs/2010.04159v4",
           "pdfUrl": "https://arxiv.org/pdf/2010.04159v4",
           "arxivId": "2010.04159",
-          "storageSlug": "deformable-detr"
+          "storageSlug": "deformable-detr",
+          "relevanceScore": 80
         },
         {
           "id": "arxiv-2201.12329",
@@ -141,7 +148,8 @@
           "sourceUrl": "https://arxiv.org/abs/2201.12329v4",
           "pdfUrl": "https://arxiv.org/pdf/2201.12329v4",
           "arxivId": "2201.12329",
-          "storageSlug": "dab-detr"
+          "storageSlug": "dab-detr",
+          "relevanceScore": 80
         },
         {
           "id": "arxiv-2203.03605",
@@ -157,9 +165,11 @@
           "sourceUrl": "https://arxiv.org/abs/2203.03605v4",
           "pdfUrl": "https://arxiv.org/pdf/2203.03605v4",
           "arxivId": "2203.03605",
-          "storageSlug": "dino"
+          "storageSlug": "dino",
+          "relevanceScore": 72
         }
-      ]
+      ],
+      "relevanceScore": 79
     },
     {
       "id": "real-time-transformer",
@@ -187,7 +197,8 @@
           "sourceUrl": "https://arxiv.org/abs/2304.08069v3",
           "pdfUrl": "https://arxiv.org/pdf/2304.08069v3",
           "arxivId": "2304.08069",
-          "storageSlug": "rt-detr"
+          "storageSlug": "rt-detr",
+          "relevanceScore": 89
         },
         {
           "id": "arxiv-2407.17140",
@@ -203,7 +214,8 @@
           "sourceUrl": "https://arxiv.org/abs/2407.17140v1",
           "pdfUrl": "https://arxiv.org/pdf/2407.17140v1",
           "arxivId": "2407.17140",
-          "storageSlug": "rt-detrv2"
+          "storageSlug": "rt-detrv2",
+          "relevanceScore": 85
         },
         {
           "id": "arxiv-2409.08475",
@@ -219,7 +231,8 @@
           "sourceUrl": "https://arxiv.org/abs/2409.08475v3",
           "pdfUrl": "https://arxiv.org/pdf/2409.08475v3",
           "arxivId": "2409.08475",
-          "storageSlug": "rt-detrv3"
+          "storageSlug": "rt-detrv3",
+          "relevanceScore": 79
         },
         {
           "id": "arxiv-2410.13842",
@@ -235,9 +248,11 @@
           "sourceUrl": "https://arxiv.org/abs/2410.13842v1",
           "pdfUrl": "https://arxiv.org/pdf/2410.13842v1",
           "arxivId": "2410.13842",
-          "storageSlug": "d-fine"
+          "storageSlug": "d-fine",
+          "relevanceScore": 67
         }
-      ]
+      ],
+      "relevanceScore": 80
     },
     {
       "id": "multi-scale-detection",
@@ -265,7 +280,8 @@
           "sourceUrl": "https://arxiv.org/abs/1612.03144v2",
           "pdfUrl": "https://arxiv.org/pdf/1612.03144v2",
           "arxivId": "1612.03144",
-          "storageSlug": "fpn"
+          "storageSlug": "fpn",
+          "relevanceScore": 79
         },
         {
           "id": "arxiv-1711.08189",
@@ -281,7 +297,8 @@
           "sourceUrl": "https://arxiv.org/abs/1711.08189v2",
           "pdfUrl": "https://arxiv.org/pdf/1711.08189v2",
           "arxivId": "1711.08189",
-          "storageSlug": "snip"
+          "storageSlug": "snip",
+          "relevanceScore": 68
         },
         {
           "id": "arxiv-1911.09070",
@@ -297,7 +314,8 @@
           "sourceUrl": "https://arxiv.org/abs/1911.09070v7",
           "pdfUrl": "https://arxiv.org/pdf/1911.09070v7",
           "arxivId": "1911.09070",
-          "storageSlug": "efficientdet"
+          "storageSlug": "efficientdet",
+          "relevanceScore": 82
         },
         {
           "id": "arxiv-1901.01892",
@@ -313,9 +331,11 @@
           "sourceUrl": "https://arxiv.org/abs/1901.01892v2",
           "pdfUrl": "https://arxiv.org/pdf/1901.01892v2",
           "arxivId": "1901.01892",
-          "storageSlug": "tridentnet"
+          "storageSlug": "tridentnet",
+          "relevanceScore": 70
         }
-      ]
+      ],
+      "relevanceScore": 75
     }
   ],
   "dynamicTopics": {}

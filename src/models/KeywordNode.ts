@@ -23,6 +23,15 @@ export class KeywordNode {
     public readonly levelJa: string = ""
   ) {}
 
+  /** Mức độ liên quan của từ khóa với ý tưởng gốc (0–100). */
+  public relevanceScore = 0;
+  /** Mức độ liên quan của từng bài báo với từ khóa này (paperId → 0–100). */
+  public paperRelevance: Record<string, number> = {};
+
+  public getPaperRelevance(paperId: string): number {
+    return this.paperRelevance[paperId] ?? 0;
+  }
+
   public getLevel(lang: "vi" | "ja"): string {
     return lang === "ja" && this.levelJa ? this.levelJa : this.level;
   }

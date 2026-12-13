@@ -1,558 +1,382 @@
 "use client";
 
-import React, { useState, useRef, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KeywordNode } from "../models/KeywordNode";
 import { AcademicPaper } from "../models/AcademicPaper";
 import { ResearchTopicData } from "../repositories/ResearchTopicRepository";
-import { IconBookOpen, IconArrowRight, IconTree } from "./Icons";
+import type { FilteredKeyword } from "../services/FilterService";
+import type { UiStrings } from "../i18n/ui";
+import { IconArrowRight, IconBookOpen, IconMinus, IconPlus, IconTree } from "./Icons";
 
 interface InteractiveKeywordTreeProps {
   topic: ResearchTopicData;
+  items: FilteredKeyword[];
+  collapsed: Set<string>;
+  onToggleCollapse: (keywordId: string) => void;
   selectedKeywordId?: string;
   selectedPaperId?: string;
-  language?: "vi" | "ja";
+  language: "vi" | "ja";
+  s: UiStrings;
   onSelectKeyword: (keyword: KeywordNode) => void;
-  onSelectPaper?: (paper: AcademicPaper, keyword: KeywordNode) => void;
+  onSelectPaper: (paper: AcademicPaper, keyword: KeywordNode) => void;
+  height?: number;
 }
 
-interface PaperPosition {
+export const BRANCH_PALETTE = [
+  { accent: "border-l-sky-500", badge: "bg-sky-50 text-sky-700 border-sky-200", curve: "var(--c-sky-500)", dot: "bg-sky-500" },
+  { accent: "border-l-indigo-500", badge: "bg-indigo-50 text-indigo-700 border-indigo-200", curve: "var(--c-indigo-500)", dot: "bg-indigo-500" },
+  { accent: "border-l-purple-500", badge: "bg-purple-50 text-purple-700 border-purple-200", curve: "var(--c-purple-500)", dot: "bg-purple-500" },
+  { accent: "border-l-emerald-500", badge: "bg-emerald-50 text-emerald-700 border-emerald-200", curve: "var(--c-emerald-500)", dot: "bg-emerald-500" },
+];
+
+const ROOT = { x: 40, width: 270, height: 96 };
+const KW = { x: 420, width: 330, height: 92 };
+const PAPER = { x: 860, width: 420, height: 72, gap: 12 };
+const BLOCK_GAP = 36;
+const CANVAS_WIDTH = PAPER.x + PAPER.width + 40;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 2;
+
+interface PaperBox {
   paper: AcademicPaper;
-  parentKeyword: KeywordNode;
-  x: number;
   y: number;
-  centerY: number;
+}
+interface KeywordBox {
+  item: FilteredKeyword;
+  y: number;
+  papers: PaperBox[];
+  isCollapsed: boolean;
 }
 
-interface KeywordPosition {
-  node: KeywordNode;
-  x: number;
-  y: number;
-  centerY: number;
-  papers: PaperPosition[];
-}
+const curve = (x1: number, y1: number, x2: number, y2: number) => {
+  const dx = (x2 - x1) * 0.5;
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+};
 
 /**
- * Bản đồ từ khóa học thuật đa phân cấp tương tác (Hierarchical Branching Knowledge Tree)
- * Cấu trúc 3 tầng: Gốc đề tài -> Trụ cột từ khóa học thuật -> Các node bài báo nhánh lá thực thụ.
- * Hiển thị đầy đủ các chỉ số uy tín học thuật: Core A*, SCIE Q1, Impact Factor (IF).
+ * Bản đồ từ khóa dạng cây 3 cấp: Đề tài gốc → Từ khóa (cấp 1) → Bài báo nền tảng (cấp 2).
+ * Hỗ trợ zoom (cuộn chuột / nút, 50–200%), kéo thả, căn giữa, thu gọn từng nhánh
+ * và làm nổi bật đường dẫn từ gốc tới nút đang chọn.
  */
 export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
   topic,
+  items,
+  collapsed,
+  onToggleCollapse,
   selectedKeywordId,
   selectedPaperId,
-  language = "vi",
+  language,
+  s,
   onSelectKeyword,
   onSelectPaper,
+  height = 640,
 }) => {
-  const [scale, setScale] = useState<number>(0.85);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-
-  const [hoveredKeywordId, setHoveredKeywordId] = useState<string | null>(null);
-  const [hoveredPaperId, setHoveredPaperId] = useState<string | null>(null);
-
   const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.85);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [hoverKw, setHoverKw] = useState<string | null>(null);
+  const [hoverPaper, setHoverPaper] = useState<string | null>(null);
+  const viewRef = useRef({ scale, pan });
+  viewRef.current = { scale, pan };
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".tree-card")) return;
-    setIsDragging(true);
-    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y,
-    });
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  const handleZoom = (delta: number) => {
-    setScale((prev) => Math.min(Math.max(0.55, prev + delta), 1.5));
-  };
-
-  const handleResetView = () => {
-    setScale(0.85);
-    setPan({ x: 0, y: 0 });
-  };
-
-  // Màu sắc phân cấp cho từng từ khóa học thuật
-  const getKeywordStyle = (index: number) => {
-    const palette = [
-      {
-        borderAccent: "border-l-sky-500",
-        badgeBg: "bg-sky-50 text-sky-700 border-sky-200",
-        curveColor: "#0284c7",
-      },
-      {
-        borderAccent: "border-l-indigo-500",
-        badgeBg: "bg-indigo-50 text-indigo-700 border-indigo-200",
-        curveColor: "#6366f1",
-      },
-      {
-        borderAccent: "border-l-purple-500",
-        badgeBg: "bg-purple-50 text-purple-700 border-purple-200",
-        curveColor: "#9333ea",
-      },
-      {
-        borderAccent: "border-l-emerald-500",
-        badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        curveColor: "#059669",
-      },
-    ];
-    return palette[index % palette.length];
-  };
-
-  // Huy hiệu chỉ số học thuật uy tín (Core A*, SCIE Q1, IF)
-  const getRankingBadgeStyle = (ranking: string) => {
-    if (ranking.includes("Core A*") || ranking.includes("A*")) {
-      return "bg-rose-50 text-rose-700 border-rose-200 font-bold";
-    }
-    if (ranking.includes("IF: 24") || ranking.includes("IF: 12")) {
-      return "bg-indigo-50 text-indigo-700 border-indigo-200 font-bold";
-    }
-    if (ranking.includes("Q1")) {
-      return "bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold";
-    }
-    return "bg-amber-50 text-amber-800 border-amber-200";
-  };
-
-  // ========================================================
-  // TỌA ĐỘ ĐA PHÂN CẤP (GEOMETRY COMPUTATION)
-  // ========================================================
-  // Node Gốc: (50, 360), Rộng 270, Tâm trục xuất phát: (320, 407)
-  const rootPoint = {
-    x: 50,
-    y: 360,
-    width: 270,
-    height: 95,
-    outX: 320,
-    outY: 407,
-  };
-
-  // Cột 2: Từ khóa (X = 440, Rộng 330, Cao 90)
-  const keywordStartX = 440;
-  const keywordWidth = 330;
-  const keywordHeight = 90;
-
-  // Cột 3: Node bài báo thực thụ (X = 880, Rộng 410, Cao 72)
-  const paperStartX = 880;
-  const paperWidth = 410;
-  const paperHeight = 72;
-
-  // Tọa độ Y thủ công chuẩn xác phân bổ 9 bài báo không bao giờ chồng lấn
-  const treeLayout: KeywordPosition[] = useMemo(() => {
-    // 4 Từ khóa với Y tương ứng
-    const kwConfigs = [
-      {
-        kwY: 50,
-        paperYs: [15, 95, 175], // 3 bài báo
-      },
-      {
-        kwY: 285,
-        paperYs: [270, 350], // 2 bài báo
-      },
-      {
-        kwY: 485,
-        paperYs: [470, 550], // 2 bài báo
-      },
-      {
-        kwY: 685,
-        paperYs: [670, 750], // 2 bài báo
-      },
-    ];
-
-    return topic.keywords.map((kw, kwIdx) => {
-      const cfg = kwConfigs[kwIdx] ?? { kwY: 50 + kwIdx * 200, paperYs: [] };
-      const kwCenterY = cfg.kwY + keywordHeight / 2;
-
-      const paperPositions: PaperPosition[] = kw.papers.map((paper, pIdx) => {
-        const pY = cfg.paperYs[pIdx] ?? kwCenterY - paperHeight / 2 + pIdx * 80;
-        return {
-          paper,
-          parentKeyword: kw,
-          x: paperStartX,
-          y: pY,
-          centerY: pY + paperHeight / 2,
-        };
-      });
-
+  // ---- Bố cục động theo dữ liệu đã lọc ----
+  const layout = useMemo(() => {
+    let cursor = 24;
+    const boxes: KeywordBox[] = items.map((item) => {
+      const isCollapsed = collapsed.has(item.node.id);
+      const papersHeight = isCollapsed ? 0 : item.papers.length * PAPER.height + Math.max(0, item.papers.length - 1) * PAPER.gap;
+      const blockHeight = Math.max(KW.height, papersHeight);
+      const top = cursor;
+      const kwY = top + (blockHeight - KW.height) / 2;
+      const paperTop = top + (blockHeight - papersHeight) / 2;
+      cursor += blockHeight + BLOCK_GAP;
       return {
-        node: kw,
-        x: keywordStartX,
-        y: cfg.kwY,
-        centerY: kwCenterY,
-        papers: paperPositions,
+        item,
+        y: kwY,
+        isCollapsed,
+        papers: isCollapsed ? [] : item.papers.map((paper, index) => ({ paper, y: paperTop + index * (PAPER.height + PAPER.gap) })),
       };
     });
-  }, [topic.keywords]);
+    const totalHeight = Math.max(cursor - BLOCK_GAP + 24, ROOT.height + 48);
+    const rootY = totalHeight / 2 - ROOT.height / 2;
+    return { boxes, totalHeight, rootY };
+  }, [items, collapsed]);
 
-  // Kiểm tra liên kết kích hoạt (active path)
-  const isKwActive = (kwId: string) => {
-    if (hoveredKeywordId === kwId || selectedKeywordId === kwId) return true;
-    if (hoveredPaperId) {
-      for (const item of treeLayout) {
-        if (item.node.id === kwId && item.papers.some((p) => p.paper.id === hoveredPaperId)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
+  const fitToView = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const { clientWidth: cw, clientHeight: ch } = el;
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min((cw - 32) / CANVAS_WIDTH, (ch - 32) / layout.totalHeight, 1)));
+    setScale(next);
+    setPan({ x: (cw - CANVAS_WIDTH * next) / 2, y: Math.max(16, (ch - layout.totalHeight * next) / 2) });
+  }, [layout.totalHeight]);
 
-  const isPaperActive = (paperId: string) => {
-    return (
-      hoveredPaperId === paperId ||
-      selectedPaperId === paperId ||
-      (hoveredKeywordId !== null &&
-        treeLayout
-          .find((item) => item.node.id === hoveredKeywordId)
-          ?.papers.some((p) => p.paper.id === paperId))
-    );
-  };
+  // Lần đầu: vừa chiều ngang (chữ đủ lớn để đọc); người dùng cuộn/kéo để xem phần còn lại
+  const fitWidth = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const { clientWidth: cw, clientHeight: ch } = el;
+    const next = Math.min(1, Math.max(0.62, (cw - 24) / CANVAS_WIDTH));
+    const rootBottom = (layout.rootY + ROOT.height) * next;
+    // Bắt đầu từ trên cùng (nhánh liên quan nhất) nếu vẫn thấy được nút gốc; nếu không thì căn theo gốc
+    const y = rootBottom + 32 < ch ? 16 : Math.min(16, ch / 2 - (layout.rootY + ROOT.height / 2) * next);
+    setScale(next);
+    setPan({ x: Math.max(8, (cw - CANVAS_WIDTH * next) / 2), y });
+  }, [layout.rootY, layout.totalHeight]);
+
+  useEffect(() => {
+    fitWidth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topic.key]);
+
+  const zoomAt = useCallback((factor: number, cx?: number, cy?: number) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const { scale: current, pan: currentPan } = viewRef.current;
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, current * factor));
+    const px = cx ?? el.clientWidth / 2;
+    const py = cy ?? el.clientHeight / 2;
+    // Giữ điểm dưới con trỏ đứng yên khi phóng to/thu nhỏ
+    setPan({ x: px - (px - currentPan.x) * (next / current), y: py - (py - currentPan.y) * (next / current) });
+    setScale(next);
+  }, []);
+
+  // Cuộn chuột để zoom (cần listener non-passive để chặn cuộn trang)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, event.clientX - rect.left, event.clientY - rect.top);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt]);
+
+  const kwOf = (paperId: string) => layout.boxes.find((box) => box.papers.some((p) => p.paper.id === paperId))?.item.node.id;
+  const selectedPaperKw = selectedPaperId ? kwOf(selectedPaperId) : undefined;
+  const isKwActive = (id: string) =>
+    id === selectedKeywordId || id === hoverKw || id === selectedPaperKw || (hoverPaper !== null && kwOf(hoverPaper) === id);
+  const isPaperActive = (paperId: string, kwId: string) =>
+    paperId === selectedPaperId || paperId === hoverPaper || kwId === hoverKw;
+
+  const compactLabels = scale < 0.75;
+  const rootTitle = language === "ja" && topic.titleJa ? topic.titleJa : topic.title;
 
   return (
-    <div className="relative w-full h-[710px] bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm select-none">
-      {/* THANH ĐIỀU KHIỂN ZOOM & PAN (Floating Glassmorphism) */}
-      <div className="absolute top-4 right-4 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 px-2 py-1 rounded-xl shadow-sm text-xs">
-        <button
-          onClick={() => handleZoom(0.12)}
-          className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-700 font-bold transition text-sm"
-          title={language === "ja" ? "拡大" : "Phóng to"}
-        >
-          +
+    <div className="relative w-full bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm select-none" style={{ height }}>
+      {/* Điều khiển zoom */}
+      <div className="absolute top-3 right-3 z-20 flex items-center gap-1 bg-white/95 backdrop-blur border border-slate-200 px-1.5 py-1 rounded-xl shadow-sm text-xs">
+        <button type="button" onClick={() => zoomAt(1 / 1.2)} className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-700" title={language === "ja" ? "縮小" : "Thu nhỏ"} aria-label="zoom out">
+          <IconMinus size={13} />
         </button>
-        <span className="text-xs text-slate-600 w-12 text-center font-medium font-mono">
+        <span className="text-[11px] text-slate-600 w-11 text-center font-mono" aria-live="polite">
           {Math.round(scale * 100)}%
         </span>
-        <button
-          onClick={() => handleZoom(-0.12)}
-          className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-700 font-bold transition text-sm"
-          title={language === "ja" ? "縮小" : "Thu nhỏ"}
-        >
-          −
+        <button type="button" onClick={() => zoomAt(1.2)} className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-700" title={language === "ja" ? "拡大" : "Phóng to"} aria-label="zoom in">
+          <IconPlus size={13} />
         </button>
-        <div className="w-px h-4 bg-slate-200 mx-0.5"></div>
-        <button
-          onClick={handleResetView}
-          className="px-2.5 py-1 hover:bg-slate-100 rounded-lg text-xs text-slate-700 font-medium transition"
-          title={language === "ja" ? "初期位置に戻す" : "Đưa về mặc định"}
-        >
+        <div className="w-px h-4 bg-slate-200 mx-0.5" />
+        <button type="button" onClick={fitToView} className="px-2 py-1 hover:bg-slate-100 rounded-lg text-[11px] text-slate-700 font-medium">
           {language === "ja" ? "中央配置" : "Căn giữa"}
         </button>
       </div>
 
-      {/* CHÚ THÍCH TRỰC QUAN (LEGEND BAR Ở GÓC DƯỚI) */}
-      <div className="absolute bottom-4 left-4 z-20 hidden md:flex items-center gap-4 bg-white/90 backdrop-blur-md border border-slate-200/80 px-3.5 py-1.5 rounded-xl text-xs text-slate-600 shadow-xs">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block"></span>
-          <span>{language === "ja" ? "研究テーマ" : "Đề tài gốc"}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span>
-          <span>{language === "ja" ? "学術専門キーワード" : "Từ khóa học thuật chuyên ngành"}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>
-          <span>{language === "ja" ? "基盤論文ノード (Core A* / Q1)" : "Node bài báo nền tảng (Core A* / Q1)"}</span>
-        </div>
-        <span className="text-slate-400">|</span>
-        <span className="text-slate-500 italic">
-          {language === "ja" ? "論文カードをクリックして読解スペースを開く" : "Click vào thẻ bài báo để mở trực tiếp không gian đọc"}
+      {/* Chú thích cấp độ */}
+      <div className="absolute bottom-3 left-3 z-20 hidden md:flex items-center gap-3 bg-white/95 backdrop-blur border border-slate-200 px-3 py-1.5 rounded-xl text-[11px] text-slate-600 shadow-sm">
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-900" />
+          {s.map.legendLevel0}
         </span>
+        <span className="flex items-center gap-1.5">
+          <span className="flex gap-0.5">
+            {BRANCH_PALETTE.map((p) => (
+              <span key={p.dot} className={`w-1.5 h-2.5 rounded-sm ${p.dot}`} />
+            ))}
+          </span>
+          {s.map.legendLevel1}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-sm border-2 border-slate-400 bg-white" />
+          {s.map.legendLevel2}
+        </span>
+        <span className="text-slate-400">|</span>
+        <span className="italic text-slate-500">{s.map.wheelHint}</span>
       </div>
 
-      {/* CANVAS KHÔNG GIAN BẢN ĐỒ CÂY TƯƠNG TÁC */}
       <div
         ref={containerRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        className="w-full h-full cursor-grab active:cursor-grabbing relative overflow-hidden bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:24px_24px]"
+        onMouseDown={(e) => {
+          if ((e.target as HTMLElement).closest(".tree-card")) return;
+          setDrag({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+        }}
+        onMouseMove={(e) => drag && setPan({ x: e.clientX - drag.x, y: e.clientY - drag.y })}
+        onMouseUp={() => setDrag(null)}
+        onMouseLeave={() => setDrag(null)}
+        className={`w-full h-full relative overflow-hidden ${drag ? "cursor-grabbing" : "cursor-grab"}`}
+        style={{ backgroundImage: "radial-gradient(var(--tree-grid) 1px, transparent 1px)", backgroundSize: "24px 24px" }}
       >
         <div
           style={{
+            width: CANVAS_WIDTH,
+            height: layout.totalHeight,
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
-            transformOrigin: "center center",
-            transition: isDragging ? "none" : "transform 0.15s ease-out",
+            transformOrigin: "0 0",
+            transition: drag ? "none" : "transform 0.12s ease-out",
           }}
-          className="w-[1360px] h-[840px] relative pointer-events-auto"
+          className="relative"
         >
-          {/* LỚP SVG: VẼ CÁC ĐƯỜNG CONG BEZIER MƯỢT MÀ TỪ GỐC -> TỪ KHÓA -> BÀI BÁO */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
-            {/* 1. Các nhánh từ Node Gốc -> Node Từ khóa */}
-            {treeLayout.map((item, kwIdx) => {
-              const active = isKwActive(item.node.id);
-              const style = getKeywordStyle(kwIdx);
-
-              const startX = rootPoint.outX;
-              const startY = rootPoint.outY;
-              const endX = item.x;
-              const endY = item.centerY;
-
-              const deltaX = (endX - startX) * 0.5;
-              const pathData = `M ${startX} ${startY} C ${startX + deltaX} ${startY}, ${
-                endX - deltaX
-              } ${endY}, ${endX} ${endY}`;
-
+          {/* Đường nối */}
+          <svg className="absolute inset-0 pointer-events-none" width={CANVAS_WIDTH} height={layout.totalHeight}>
+            {layout.boxes.map((box) => {
+              const palette = BRANCH_PALETTE[box.item.colorIndex % BRANCH_PALETTE.length];
+              const active = isKwActive(box.item.node.id);
+              const color = `rgb(${palette.curve})`;
+              const kwCenter = box.y + KW.height / 2;
+              const rootOut = { x: ROOT.x + ROOT.width, y: layout.rootY + ROOT.height / 2 };
               return (
-                <g key={`root-to-kw-${item.node.id}`}>
-                  {active && (
-                    <path
-                      d={pathData}
-                      fill="none"
-                      stroke={style.curveColor}
-                      strokeWidth="6"
-                      strokeOpacity="0.25"
-                      strokeLinecap="round"
-                    />
-                  )}
+                <g key={box.item.node.id}>
+                  {active && <path d={curve(rootOut.x, rootOut.y, KW.x, kwCenter)} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={7} strokeLinecap="round" />}
                   <path
-                    d={pathData}
+                    d={curve(rootOut.x, rootOut.y, KW.x, kwCenter)}
                     fill="none"
-                    stroke={active ? style.curveColor : "#cbd5e1"}
-                    strokeWidth={active ? "2.5" : "1.75"}
+                    stroke={active ? color : "var(--tree-line)"}
+                    strokeWidth={active ? 2.75 : 1.75}
                     strokeLinecap="round"
-                    className="transition-all duration-200"
                   />
-                  <circle
-                    cx={endX}
-                    cy={endY}
-                    r={active ? "4.5" : "3"}
-                    fill={active ? style.curveColor : "#94a3b8"}
-                    className="transition-all duration-200"
-                  />
+                  <circle cx={KW.x} cy={kwCenter} r={active ? 4.5 : 3} fill={active ? color : "var(--tree-dot)"} />
+                  {box.papers.map(({ paper, y }) => {
+                    const paperActive = isPaperActive(paper.id, box.item.node.id);
+                    const end = y + PAPER.height / 2;
+                    const start = KW.x + KW.width + 18;
+                    return (
+                      <g key={paper.id}>
+                        {paperActive && <path d={curve(start, kwCenter, PAPER.x, end)} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={6} strokeLinecap="round" />}
+                        <path
+                          d={curve(start, kwCenter, PAPER.x, end)}
+                          fill="none"
+                          stroke={paperActive ? color : "var(--tree-line)"}
+                          strokeWidth={paperActive ? 2.5 : 1.4}
+                          strokeDasharray={paperActive ? undefined : "4 4"}
+                          strokeLinecap="round"
+                        />
+                        <circle cx={PAPER.x} cy={end} r={paperActive ? 4 : 2.5} fill={paperActive ? color : "var(--tree-dot)"} />
+                      </g>
+                    );
+                  })}
                 </g>
               );
             })}
-
-            {/* 2. Các nhánh từ Node Từ khóa -> Các Node Bài báo nền tảng */}
-            {treeLayout.map((item, kwIdx) => {
-              const style = getKeywordStyle(kwIdx);
-              const kwOutX = item.x + keywordWidth;
-              const kwOutY = item.centerY;
-
-              return item.papers.map((paperPos) => {
-                const paperActive = isPaperActive(paperPos.paper.id);
-                const endX = paperPos.x;
-                const endY = paperPos.centerY;
-
-                const deltaX = (endX - kwOutX) * 0.5;
-                const pathData = `M ${kwOutX} ${kwOutY} C ${kwOutX + deltaX} ${kwOutY}, ${
-                  endX - deltaX
-                } ${endY}, ${endX} ${endY}`;
-
-                return (
-                  <g key={`kw-to-paper-${paperPos.paper.id}`}>
-                    {paperActive && (
-                      <path
-                        d={pathData}
-                        fill="none"
-                        stroke={style.curveColor}
-                        strokeWidth="5"
-                        strokeOpacity="0.25"
-                        strokeLinecap="round"
-                      />
-                    )}
-                    <path
-                      d={pathData}
-                      fill="none"
-                      stroke={paperActive ? style.curveColor : "#e2e8f0"}
-                      strokeWidth={paperActive ? "2.5" : "1.5"}
-                      strokeDasharray={paperActive ? "none" : "3,3"}
-                      strokeLinecap="round"
-                      className="transition-all duration-200"
-                    />
-                    <circle
-                      cx={endX}
-                      cy={endY}
-                      r={paperActive ? "4" : "2.5"}
-                      fill={paperActive ? style.curveColor : "#cbd5e1"}
-                      className="transition-all duration-200"
-                    />
-                  </g>
-                );
-              });
-            })}
-
-            {/* Điểm neo xuất phát tại Node Gốc */}
-            <circle
-              cx={rootPoint.outX}
-              cy={rootPoint.outY}
-              r="6"
-              fill="#0F172A"
-              stroke="#FFFFFF"
-              strokeWidth="2.5"
-            />
           </svg>
 
-          {/* ======================================================== */}
-          {/* CỘT 1 (TRÁI): NODE GỐC ĐỀ TÀI (ĐÃ LOẠI BỎ CHỖ THỪA) */}
-          {/* ======================================================== */}
+          {/* Cấp 0: Đề tài gốc */}
           <div
-            style={{
-              position: "absolute",
-              left: rootPoint.x,
-              top: rootPoint.y,
-              width: rootPoint.width,
-            }}
-            className="tree-card z-10 bg-slate-900 text-white rounded-2xl p-4 shadow-xl border border-slate-800 transition hover:border-slate-700"
+            style={{ position: "absolute", left: ROOT.x, top: layout.rootY, width: ROOT.width, minHeight: ROOT.height }}
+            className="tree-card z-10 bg-slate-900 text-white rounded-2xl p-4 shadow-lg"
+            title={rootTitle}
           >
-            <div className="flex items-center gap-1.5 text-xs text-sky-400 font-medium mb-1.5">
-              <IconTree size={14} />
-              <span className="font-mono text-[11px] uppercase tracking-wider">
-                {language === "ja" && topic.subDomainJa ? topic.subDomainJa : topic.subDomain}
-              </span>
+            <div className="flex items-center gap-1.5 text-[11px] text-sky-300 font-mono uppercase tracking-wider mb-1.5">
+              <IconTree size={13} />
+              <span className="truncate">{language === "ja" && topic.subDomainJa ? topic.subDomainJa : topic.subDomain}</span>
             </div>
-            <h2 className="text-sm font-semibold leading-snug text-white">
-              {language === "ja" && topic.titleJa ? topic.titleJa : topic.title}
-            </h2>
+            <h2 className={`text-sm font-semibold leading-snug ${compactLabels ? "line-clamp-2" : ""}`}>{rootTitle}</h2>
           </div>
 
-          {/* ======================================================== */}
-          {/* CỘT 2 (GIỮA): CÁC TỪ KHÓA HỌC THUẬT ĐỀ XUẤT CHUẨN XÁC */}
-          {/* ======================================================== */}
-          {treeLayout.map((item, kwIdx) => {
-            const kw = item.node;
-            const isHovered = hoveredKeywordId === kw.id;
-            const isSelected = selectedKeywordId === kw.id;
+          {/* Cấp 1: Từ khóa */}
+          {layout.boxes.map((box) => {
+            const kw = box.item.node;
+            const palette = BRANCH_PALETTE[box.item.colorIndex % BRANCH_PALETTE.length];
+            const selected = kw.id === selectedKeywordId;
             const active = isKwActive(kw.id);
-            const style = getKeywordStyle(kwIdx);
-
             return (
-              <div
-                key={kw.id}
-                style={{
-                  position: "absolute",
-                  left: item.x,
-                  top: item.y,
-                  width: keywordWidth,
-                  height: keywordHeight,
-                }}
-                onMouseEnter={() => setHoveredKeywordId(kw.id)}
-                onMouseLeave={() => setHoveredKeywordId(null)}
-                onClick={() => onSelectKeyword(kw)}
-                className={`tree-card z-10 bg-white border ${
-                  isSelected
-                    ? "border-slate-900 shadow-md ring-2 ring-slate-900/10"
-                    : active
-                    ? "border-slate-800 shadow-md translate-x-0.5"
-                    : "border-slate-200 hover:border-slate-400 shadow-xs"
-                } ${style.borderAccent} border-l-4 rounded-xl px-4 py-2.5 cursor-pointer transition-all duration-200 group flex flex-col justify-between`}
-              >
-                {/* Header: Direction Tag & Paper Count */}
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${style.badgeBg}`}
-                  >
-                    {kw.getLevel(language)}
-                  </span>
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1 group-hover:text-slate-900 transition">
-                    <IconBookOpen size={12} className="text-slate-400" />
-                    <span>
-                      {language === "ja" ? `${kw.papers.length} 本の国際論文` : `${kw.papers.length} bài báo quốc tế`}
-                    </span>
-                    <IconArrowRight size={11} className="opacity-60 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
-                </div>
-
-                {/* Tiêu đề tiếng Anh & Tiếng Việt */}
-                <div>
-                  <h3 className="text-[13px] font-semibold text-slate-900 group-hover:text-black truncate leading-tight">
-                    {kw.labelEn}
-                  </h3>
-                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                    {kw.getLabel(language)}
+              <React.Fragment key={kw.id}>
+                <div
+                  style={{ position: "absolute", left: KW.x, top: box.y, width: KW.width, height: KW.height }}
+                  onMouseEnter={() => setHoverKw(kw.id)}
+                  onMouseLeave={() => setHoverKw(null)}
+                  onClick={() => onSelectKeyword(kw)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectKeyword(kw)}
+                  aria-pressed={selected}
+                  title={`${kw.labelEn} — ${kw.getLabel(language)}`}
+                  className={`tree-card z-10 bg-white border ${palette.accent} border-l-4 rounded-xl px-4 py-2.5 cursor-pointer transition-all duration-150 flex flex-col justify-between ${
+                    selected ? "border-slate-900 shadow-md ring-2 ring-slate-900/15" : active ? "border-slate-700 shadow-md" : "border-slate-200 hover:border-slate-400 shadow-sm"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border truncate ${palette.badge}`}>{kw.getLevel(language)}</span>
+                    <span className="text-[10px] font-mono font-semibold text-slate-600 shrink-0">{kw.relevanceScore}%</span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[13px] font-semibold text-slate-900 truncate leading-tight">{kw.labelEn}</h3>
+                    {!compactLabels && <p className="text-[11px] text-slate-500 truncate mt-0.5">{kw.getLabel(language)}</p>}
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                    <IconBookOpen size={11} className="text-slate-400" />
+                    <span>{language === "ja" ? `${box.item.papers.length} 本の論文` : `${box.item.papers.length} bài báo`}</span>
+                    <IconArrowRight size={10} className="opacity-60" />
                   </div>
                 </div>
-              </div>
+                {/* Nút thu gọn / mở rộng nhánh */}
+                <button
+                  type="button"
+                  style={{ position: "absolute", left: KW.x + KW.width + 6, top: box.y + KW.height / 2 - 11 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleCollapse(kw.id);
+                  }}
+                  className="tree-card z-20 w-[22px] h-[22px] rounded-full border border-slate-300 bg-white text-slate-700 hover:border-slate-600 hover:text-slate-900 flex items-center justify-center shadow-sm"
+                  title={box.isCollapsed ? s.map.expand : s.map.collapse}
+                  aria-label={box.isCollapsed ? s.map.expand : s.map.collapse}
+                  aria-expanded={!box.isCollapsed}
+                >
+                  {box.isCollapsed ? <IconPlus size={11} /> : <IconMinus size={11} />}
+                </button>
+              </React.Fragment>
             );
           })}
 
-          {/* ======================================================== */}
-          {/* CỘT 3 (PHẢI): CÁC NODE BÀI BÁO VỚI CHỈ SỐ UY TÍN (CORE A*, Q1, IF) */}
-          {/* ======================================================== */}
-          {treeLayout.map((item, kwIdx) => {
-            const style = getKeywordStyle(kwIdx);
-
-            return item.papers.map((paperPos) => {
-              const paper = paperPos.paper;
-              const isHovered = hoveredPaperId === paper.id;
-              const isSelected = selectedPaperId === paper.id;
-              const active = isPaperActive(paper.id);
-
+          {/* Cấp 2: Bài báo */}
+          {layout.boxes.map((box) => {
+            const palette = BRANCH_PALETTE[box.item.colorIndex % BRANCH_PALETTE.length];
+            return box.papers.map(({ paper, y }) => {
+              const selected = paper.id === selectedPaperId;
+              const active = isPaperActive(paper.id, box.item.node.id);
+              const score = box.item.node.getPaperRelevance(paper.id);
               return (
                 <div
-                  key={`paper-card-${paper.id}`}
-                  style={{
-                    position: "absolute",
-                    left: paperPos.x,
-                    top: paperPos.y,
-                    width: paperWidth,
-                    height: paperHeight,
-                  }}
-                  onMouseEnter={() => setHoveredPaperId(paper.id)}
-                  onMouseLeave={() => setHoveredPaperId(null)}
+                  key={`${box.item.node.id}-${paper.id}`}
+                  style={{ position: "absolute", left: PAPER.x, top: y, width: PAPER.width, height: PAPER.height }}
+                  onMouseEnter={() => setHoverPaper(paper.id)}
+                  onMouseLeave={() => setHoverPaper(null)}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (onSelectPaper) {
-                      onSelectPaper(paper, item.node);
-                    } else {
-                      onSelectKeyword(item.node);
-                    }
+                    onSelectPaper(paper, box.item.node);
                   }}
-                  title={language === "ja" ? `論文を開く: ${paper.title}` : `Click để mở bài báo: ${paper.title}`}
-                  className={`tree-card z-10 bg-white/95 backdrop-blur-xs border ${
-                    isSelected
-                      ? "border-slate-900 shadow-md ring-2 ring-slate-900/15"
-                      : active
-                      ? "border-slate-800 shadow-md translate-x-1"
-                      : "border-slate-200/90 hover:border-slate-400 shadow-xs"
-                  } ${style.borderAccent} border-l-[3px] rounded-xl px-3.5 py-2 cursor-pointer transition-all duration-200 group flex flex-col justify-between`}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === "Enter" && onSelectPaper(paper, box.item.node)}
+                  title={paper.title}
+                  className={`tree-card z-10 bg-white border ${palette.accent} border-l-[3px] rounded-xl px-3.5 py-2 cursor-pointer transition-all duration-150 flex flex-col justify-between ${
+                    selected ? "border-slate-900 shadow-md ring-2 ring-slate-900/15" : active ? "border-slate-700 shadow-md" : "border-slate-200 hover:border-slate-400 shadow-sm"
+                  }`}
                 >
-                  {/* Top row: Prestige Ranking Badge & Action Hint */}
-                  <div className="flex items-center justify-between text-[10px]">
-                    <div className="flex items-center gap-1.5 overflow-hidden">
-                      <span
-                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded border truncate ${getRankingBadgeStyle(
-                          paper.ranking
-                        )}`}
-                      >
-                        {paper.getRanking(language)}
-                      </span>
-                      <span className="font-mono text-slate-500 truncate text-[10px]">
-                        {paper.year}
-                      </span>
-                    </div>
-
-                    <span className="text-slate-500 font-medium group-hover:text-slate-900 transition flex items-center gap-1 font-mono shrink-0">
-                      <span>{language === "ja" ? "読む" : "Đọc ngay"}</span>
-                      <IconArrowRight size={10} className="group-hover:translate-x-0.5 transition-transform" />
+                  <div className="flex items-center justify-between text-[10px] font-mono gap-2">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-700 font-semibold shrink-0">{score}%</span>
+                      <span className="text-slate-500 shrink-0">{paper.year}</span>
+                      {!compactLabels && <span className="text-slate-400 truncate">{paper.getRanking(language)}</span>}
+                    </span>
+                    <span className="text-slate-500 flex items-center gap-1 shrink-0">
+                      {language === "ja" ? "読む" : "Đọc ngay"}
+                      <IconArrowRight size={10} />
                     </span>
                   </div>
-
-                  {/* Title & Venue / Author */}
-                  <div className="mt-0.5">
-                    <h4 className="text-xs font-semibold text-slate-900 group-hover:text-black line-clamp-1 leading-snug">
-                      {paper.title}
-                    </h4>
-                    <div className="text-[10px] text-slate-500 truncate mt-0.5 flex items-center justify-between">
-                      <span className="truncate max-w-[280px]">
-                        {paper.venue.split(",")[0]} · {paper.authors.split("(")[0]}
-                      </span>
-                      {paper.citations > 0 && (
-                        <span className="font-mono text-slate-400 shrink-0 ml-1">
-                          {language === "ja" ? "被引用数:" : "Trích dẫn:"} {paper.citations}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  <h4 className={`text-xs font-semibold text-slate-900 leading-snug ${compactLabels ? "truncate" : "line-clamp-1"}`}>{paper.title}</h4>
+                  {!compactLabels && <p className="text-[10px] text-slate-500 truncate">{paper.authors}</p>}
                 </div>
               );
             });

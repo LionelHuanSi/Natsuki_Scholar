@@ -2,6 +2,10 @@ import { buildMessages, PROMPT_VERSION, type ContextPayload } from "@/lib/prompt
 import { getLlmConfig, LlmError, streamCompletion } from "@/lib/llm";
 import { buildCacheKey, cacheGet, cacheSet } from "@/lib/context-cache";
 import { cleanModelOutput } from "@/lib/text";
+import { SELECTION_MAX_CHARS, SELECTION_MIN_CHARS, toInteger } from "@/lib/dataSchema";
+import { findPaperForContext } from "@/server/catalog";
+import { buildExplanation, buildTranslation } from "@/server/mockAi/contextEngine";
+import { jitter, mockFailure, ndjsonResponse, readMockOptions, sleep, streamText } from "@/server/mockRuntime";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,13 +95,22 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(400, "BAD_INPUT", "Thiếu đoạn văn bản được chọn hoặc tham số mode/lang không hợp lệ.");
   }
 
+  const rawBody = body as Record<string, unknown>;
+  const rawSelection = typeof rawBody.selectedText === "string" ? rawBody.selectedText.trim() : "";
+  if (rawSelection.length < SELECTION_MIN_CHARS || rawSelection.length > SELECTION_MAX_CHARS) {
+    return jsonError(
+      422,
+      "SELECTION_LENGTH",
+      payload.lang === "ja"
+        ? `選択範囲は${SELECTION_MIN_CHARS}〜${SELECTION_MAX_CHARS.toLocaleString()}文字にしてください（現在${rawSelection.length}文字）。`
+        : `Đoạn bôi đen cần dài ${SELECTION_MIN_CHARS}–${SELECTION_MAX_CHARS.toLocaleString("vi-VN")} ký tự (hiện tại ${rawSelection.length} ký tự).`
+    );
+  }
+
   const config = getLlmConfig();
   if (!config) {
-    return jsonError(
-      503,
-      "NO_KEY",
-      "Chưa cấu hình LLM_API_KEY trong .env. Xem .env.example để lấy key miễn phí (Groq/Gemini/Ollama)."
-    );
+    // Không có API key → dùng AI giả lập (mặc định của MVP, chạy hoàn toàn offline)
+    return mockContextResponse(request, payload, rawBody);
   }
 
   const cacheKey = buildCacheKey([
@@ -165,4 +178,49 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   return new Response(stream, { status: 200, headers: ndjsonHeaders("MISS") });
+}
+
+/** Trả lời bằng engine giả lập: event "meta" (nguyên văn + nguồn) → stream nội dung → "done". */
+async function mockContextResponse(
+  request: Request,
+  payload: ContextPayload,
+  raw: Record<string, unknown>
+): Promise<Response> {
+  const options = readMockOptions(request);
+  if (options.fail) {
+    await sleep(jitter(700, options), request.signal).catch(() => undefined);
+    return mockFailure();
+  }
+  const paperId = typeof raw.paperId === "string" ? raw.paperId : "";
+  const paper = paperId ? await findPaperForContext(paperId, payload.lang) : null;
+  const engineRequest = {
+    mode: payload.mode,
+    lang: payload.lang,
+    selectedText: payload.selectedText,
+    paragraph: payload.paragraph,
+    section: payload.section,
+    prevParagraph: payload.prevParagraph,
+    nextParagraph: payload.nextParagraph,
+    paragraphIndex: Math.max(0, toInteger(raw.paragraphIndex) ?? 0),
+    customPrompt: payload.customPrompt,
+  };
+  const answer = payload.mode === "translate" ? buildTranslation(engineRequest, paper) : buildExplanation(engineRequest, paper);
+
+  return ndjsonResponse(
+    async (send) => {
+      // "Thời gian suy nghĩ" trước token đầu tiên, tỉ lệ với độ dài đoạn chọn
+      await sleep(jitter(450 + Math.min(900, payload.selectedText.length * 2), options), request.signal);
+      send({
+        type: "meta",
+        quote: answer.quote,
+        quality: answer.quality,
+        terms: answer.terms,
+        source: { section: payload.section, paragraphIndex: engineRequest.paragraphIndex, paragraphId: payload.paragraphId },
+      });
+      await streamText(send, answer.text, options, request.signal);
+      if (!request.signal.aborted) send({ type: "done" });
+    },
+    request.signal,
+    { "X-Cache": "MISS" }
+  );
 }

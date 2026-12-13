@@ -11,6 +11,20 @@ export interface SelectionContext {
   section: string;
   prevParagraph: string;
   nextParagraph: string;
+  /** Số thứ tự đoạn (1-based) trong trình đọc — dùng cho nhãn trích dẫn "[Nguồn: Đoạn X]". */
+  paragraphIndex: number;
+}
+
+/** Thuộc tính đánh dấu vùng trình đọc bài báo để đếm số thứ tự đoạn. */
+export const READER_ROOT_ATTR = "data-reader-root";
+const PARAGRAPH_SELECTOR = "p, li, blockquote, figcaption";
+
+function paragraphIndexOf(block: HTMLElement): number {
+  const root = block.closest(`[${READER_ROOT_ATTR}]`);
+  if (!root) return 0;
+  const blocks = Array.from(root.querySelectorAll(PARAGRAPH_SELECTOR)).filter((el) => !el.closest("[data-no-count]"));
+  const index = blocks.findIndex((el) => el === block || el.contains(block) || block.contains(el));
+  return index >= 0 ? index + 1 : 0;
 }
 
 const BLOCK_TAGS = new Set([
@@ -178,6 +192,7 @@ export function buildContextFromText(text: string, paragraphs: string[] = []): S
       section: "",
       prevParagraph: "",
       nextParagraph: "",
+      paragraphIndex: 0,
     };
   }
 
@@ -213,17 +228,25 @@ export function buildContextFromText(text: string, paragraphs: string[] = []): S
     section,
     prevParagraph: findNeighbor(-1),
     nextParagraph: findNeighbor(1),
+    paragraphIndex: index + 1,
   };
 }
 
 /** Đọc selection hiện tại của trình duyệt và dựng ngữ cảnh đầy đủ. */
-export function extractSelectionContext(paragraphs: string[] = []): SelectionContext | null {
+export function extractSelectionContext(paragraphs: string[] = [], maxChars = Infinity): SelectionContext | null {
   if (typeof window === "undefined") return null;
 
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
+  // Chỉ nhận selection nằm trong trình đọc bài báo
+  const anchor = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  if (anchor && !anchor.closest(`[${READER_ROOT_ATTR}]`)) return null;
+  if (selection.toString().length > maxChars) {
+    const text = normalize(selection.toString());
+    return { selectedText: text, paragraph: "", paragraphId: shortHash(text), section: "", prevParagraph: "", nextParagraph: "", paragraphIndex: 0 };
+  }
   if (expandRangeToWordBoundaries(range)) {
     // Cập nhật luôn highlight để người dùng thấy đoạn đã được nới ra
     selection.removeAllRanges();
@@ -246,6 +269,7 @@ export function extractSelectionContext(paragraphs: string[] = []): SelectionCon
       section,
       prevParagraph: findNeighborParagraph(block, -1, boundary),
       nextParagraph: findNeighborParagraph(block, 1, boundary),
+      paragraphIndex: paragraphIndexOf(block),
     };
   }
 
