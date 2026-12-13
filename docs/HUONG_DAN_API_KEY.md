@@ -1,7 +1,10 @@
 # Hướng dẫn lấy API key cho tính năng Dịch / Chú giải ngữ cảnh
 （文脈翻訳・解説機能のための API キー設定ガイド）
 
-Tính năng bôi đen để **Dịch** (翻訳) và **Giải thích** (解説) gọi một LLM qua API tương thích OpenAI.
+> **Không bắt buộc.** Từ Phase 2, MVP mặc định dùng **AI giả lập chạy offline** (xem README). Chỉ làm theo hướng dẫn này
+> khi muốn so sánh với một LLM thật — để trống `LLM_API_KEY` thì app tự quay về AI giả lập.
+
+Tính năng bôi đen để **Dịch** (翻訳) và **Giải thích** (解説) có thể gọi một LLM qua API tương thích OpenAI.
 Key chỉ nằm ở server (file `.env`), **không bao giờ** lộ ra trình duyệt và **không được commit** lên GitHub.
 
 > Mỗi thành viên nên tự tạo key riêng: quota miễn phí tính theo key, dùng chung một key rất dễ bị giới hạn (429).

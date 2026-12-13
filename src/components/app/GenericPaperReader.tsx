@@ -46,12 +46,14 @@ export const GenericPaperReader: React.FC<GenericPaperReaderProps> = ({ paper, h
     const used = new Set<string>();
     const body: Block[] = [];
     const references: string[] = [];
-    let started = false;
+    // PDF tải lên có thể không có mục "Abstract" → hiển thị từ đầu tài liệu
+    const hasAbstract = paper.paragraphRecords.some((r) => r.section === "Abstract" || /^abstract\b/i.test(r.text.trim()));
+    let started = !hasAbstract;
     let inRefs = false;
 
     for (const record of paper.paragraphRecords) {
       const text = record.text.replace(/\s+/g, " ").trim();
-      if (!text) continue;
+      if (!text || text === paper.title) continue;
       const looksHeading = record.kind === "heading" && (KNOWN_HEADING.test(text) || NUMBERED_HEADING.test(text)) && text.length < 110;
       if (!started) {
         // Bỏ phần đầu trang (tiêu đề, tác giả, đơn vị) — đã hiển thị ở header

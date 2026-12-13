@@ -18,3 +18,4 @@ next-env.d.ts
 # Dữ liệu người dùng tải lên khi chạy local
 Mock_Data/user-papers/
 scratch/user-uploads/
+tests/e2e/screenshots/
