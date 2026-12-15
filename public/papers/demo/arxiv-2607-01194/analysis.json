@@ -1,0 +1,71 @@
+{
+  "id": "arxiv-2607.01194",
+  "title": "Detecting Adversarial Evasion Attacks Against Autoencoder-Based Network Intrusion Detection Systems",
+  "authors": "Niklas Bunzel, Ashim Siwakoti",
+  "year": 2026,
+  "venue": "arXiv preprint",
+  "relevance": "Hiện mới có metadata và abstract lấy trực tiếp từ arXiv. Mở PDF gốc hoặc tải PDF để trích xuất toàn văn.",
+  "paragraphs": [
+    "Abstract",
+    "Evasion attacks deliberately manipulate input to an ML-based system to produce an incorrect prediction while the manipulated input still appears benign. The PANDA framework has demonstrated that adversarial examples developed for the vision domain can be transferred to the network domain by converting packet sequences into invertible grayscale images, enabling gradient-based attacks such as masked FGSM against autoencoder-based network intrusion detection systems (NIDS). These attacks manipulate the NIDS anomaly score without altering the underlying attack semantics, leaving defenders without a straightforward way to distinguish between benign flows and carefully perturbed malicious traffic. In this paper, we propose two complementary detectors: the Residual Localisation Detector (RLD), which tracks the spatial concentration of reconstruction errors in the inter-arrival time feature region in image space; and the Feature-Space Perturbation Consistency (FPC) Detector, which operates directly on packet-level inter-arrival time features in packet-feature space. We evaluate both detectors on benign, malicious, and adversarial traffic from multiple IoT devices in the UQ-IoT dataset. Both detectors achieve near-perfect detection performance (TNR, TPR, precision, recall, and F1-score $\\geq 0.99$) against adversarial examples across the evaluated IoT traffic. Our results indicate that integrating reconstruction-based scoring with perturbation consistency checks, in both image space and packet-feature space, offers a practical defence against emerging PANDA-style adversarial attacks on NIDS."
+  ],
+  "dictionary": {},
+  "translations": {},
+  "ranking": "arXiv preprint",
+  "citations": 0,
+  "keyFindings": [],
+  "thesisValue": "",
+  "relevanceJa": "arXivから取得した書誌情報と要旨です。PDFを開くかアップロードして全文を抽出してください。",
+  "keyFindingsJa": [],
+  "dictionaryJa": {},
+  "translationsJa": {},
+  "rankingJa": "arXiv preprint",
+  "sourceUrl": "https://arxiv.org/abs/2607.01194",
+  "pdfUrl": "https://arxiv.org/pdf/2607.01194v1",
+  "abstract": "Evasion attacks deliberately manipulate input to an ML-based system to produce an incorrect prediction while the manipulated input still appears benign. The PANDA framework has demonstrated that adversarial examples developed for the vision domain can be transferred to the network domain by converting packet sequences into invertible grayscale images, enabling gradient-based attacks such as masked FGSM against autoencoder-based network intrusion detection systems (NIDS). These attacks manipulate the NIDS anomaly score without altering the underlying attack semantics, leaving defenders without a straightforward way to distinguish between benign flows and carefully perturbed malicious traffic. In this paper, we propose two complementary detectors: the Residual Localisation Detector (RLD), which tracks the spatial concentration of reconstruction errors in the inter-arrival time feature region in image space; and the Feature-Space Perturbation Consistency (FPC) Detector, which operates directly on packet-level inter-arrival time features in packet-feature space. We evaluate both detectors on benign, malicious, and adversarial traffic from multiple IoT devices in the UQ-IoT dataset. Both detectors achieve near-perfect detection performance (TNR, TPR, precision, recall, and F1-score $\\geq 0.99$) against adversarial examples across the evaluated IoT traffic. Our results indicate that integrating reconstruction-based scoring with perturbation consistency checks, in both image space and packet-feature space, offers a practical defence against emerging PANDA-style adversarial attacks on NIDS.",
+  "paragraphRecords": [
+    {
+      "id": "arxiv-2607.01194-abstract",
+      "section": "Abstract",
+      "pageNumbers": [],
+      "text": "Evasion attacks deliberately manipulate input to an ML-based system to produce an incorrect prediction while the manipulated input still appears benign. The PANDA framework has demonstrated that adversarial examples developed for the vision domain can be transferred to the network domain by converting packet sequences into invertible grayscale images, enabling gradient-based attacks such as masked FGSM against autoencoder-based network intrusion detection systems (NIDS). These attacks manipulate the NIDS anomaly score without altering the underlying attack semantics, leaving defenders without a straightforward way to distinguish between benign flows and carefully perturbed malicious traffic. In this paper, we propose two complementary detectors: the Residual Localisation Detector (RLD), which tracks the spatial concentration of reconstruction errors in the inter-arrival time feature region in image space; and the Feature-Space Perturbation Consistency (FPC) Detector, which operates directly on packet-level inter-arrival time features in packet-feature space. We evaluate both detectors on benign, malicious, and adversarial traffic from multiple IoT devices in the UQ-IoT dataset. Both detectors achieve near-perfect detection performance (TNR, TPR, precision, recall, and F1-score $\\geq 0.99$) against adversarial examples across the evaluated IoT traffic. Our results indicate that integrating reconstruction-based scoring with perturbation consistency checks, in both image space and packet-feature space, offers a practical defence against emerging PANDA-style adversarial attacks on NIDS.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    }
+  ],
+  "figures": [],
+  "arxivId": "2607.01194",
+  "license": null,
+  "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
+  "tables": [],
+  "extraction": {
+    "status": "metadata_only",
+    "pageCount": null,
+    "paragraphCount": 1,
+    "figureImageCount": 0,
+    "tableCount": null,
+    "twoColumnOrderReviewed": false,
+    "extractedAt": "2026-11-30T04:23:57.006Z"
+  },
+  "sourceMetadata": {
+    "arxivId": "2607.01194",
+    "title": "Detecting Adversarial Evasion Attacks Against Autoencoder-Based Network Intrusion Detection Systems",
+    "abstract": "Evasion attacks deliberately manipulate input to an ML-based system to produce an incorrect prediction while the manipulated input still appears benign. The PANDA framework has demonstrated that adversarial examples developed for the vision domain can be transferred to the network domain by converting packet sequences into invertible grayscale images, enabling gradient-based attacks such as masked FGSM against autoencoder-based network intrusion detection systems (NIDS). These attacks manipulate the NIDS anomaly score without altering the underlying attack semantics, leaving defenders without a straightforward way to distinguish between benign flows and carefully perturbed malicious traffic. In this paper, we propose two complementary detectors: the Residual Localisation Detector (RLD), which tracks the spatial concentration of reconstruction errors in the inter-arrival time feature region in image space; and the Feature-Space Perturbation Consistency (FPC) Detector, which operates directly on packet-level inter-arrival time features in packet-feature space. We evaluate both detectors on benign, malicious, and adversarial traffic from multiple IoT devices in the UQ-IoT dataset. Both detectors achieve near-perfect detection performance (TNR, TPR, precision, recall, and F1-score $\\geq 0.99$) against adversarial examples across the evaluated IoT traffic. Our results indicate that integrating reconstruction-based scoring with perturbation consistency checks, in both image space and packet-feature space, offers a practical defence against emerging PANDA-style adversarial attacks on NIDS.",
+    "authors": [
+      "Niklas Bunzel",
+      "Ashim Siwakoti"
+    ],
+    "published": "2026-07-01T17:26:24Z",
+    "sourceUrl": "https://arxiv.org/abs/2607.01194",
+    "pdfUrl": "https://arxiv.org/pdf/2607.01194v1"
+  }
+}

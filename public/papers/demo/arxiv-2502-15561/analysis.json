@@ -1,0 +1,71 @@
+{
+  "id": "arxiv-2502.15561",
+  "title": "A Defensive Framework Against Adversarial Attacks on Machine Learning-Based Network Intrusion Detection Systems",
+  "authors": "Benyamin Tafreshian, Shengzhi Zhang",
+  "year": 2025,
+  "venue": "arXiv preprint",
+  "relevance": "Hiện mới có metadata và abstract lấy trực tiếp từ arXiv. Mở PDF gốc hoặc tải PDF để trích xuất toàn văn.",
+  "paragraphs": [
+    "Abstract",
+    "As cyberattacks become increasingly sophisticated, advanced Network Intrusion Detection Systems (NIDS) are critical for modern network security. Traditional signature-based NIDS are inadequate against zero-day and evolving attacks. In response, machine learning (ML)-based NIDS have emerged as promising solutions; however, they are vulnerable to adversarial evasion attacks that subtly manipulate network traffic to bypass detection. To address this vulnerability, we propose a novel defensive framework that enhances the robustness of ML-based NIDS by simultaneously integrating adversarial training, dataset balancing techniques, advanced feature engineering, ensemble learning, and extensive model fine-tuning. We validate our framework using the NSL-KDD and UNSW-NB15 datasets. Experimental results show, on average, a 35% increase in detection accuracy and a 12.5% reduction in false positives compared to baseline models, particularly under adversarial conditions. The proposed defense against adversarial attacks significantly advances the practical deployment of robust ML-based NIDS in real-world networks."
+  ],
+  "dictionary": {},
+  "translations": {},
+  "ranking": "arXiv preprint",
+  "citations": 0,
+  "keyFindings": [],
+  "thesisValue": "",
+  "relevanceJa": "arXivから取得した書誌情報と要旨です。PDFを開くかアップロードして全文を抽出してください。",
+  "keyFindingsJa": [],
+  "dictionaryJa": {},
+  "translationsJa": {},
+  "rankingJa": "arXiv preprint",
+  "sourceUrl": "https://arxiv.org/abs/2502.15561",
+  "pdfUrl": "https://arxiv.org/pdf/2502.15561v1",
+  "abstract": "As cyberattacks become increasingly sophisticated, advanced Network Intrusion Detection Systems (NIDS) are critical for modern network security. Traditional signature-based NIDS are inadequate against zero-day and evolving attacks. In response, machine learning (ML)-based NIDS have emerged as promising solutions; however, they are vulnerable to adversarial evasion attacks that subtly manipulate network traffic to bypass detection. To address this vulnerability, we propose a novel defensive framework that enhances the robustness of ML-based NIDS by simultaneously integrating adversarial training, dataset balancing techniques, advanced feature engineering, ensemble learning, and extensive model fine-tuning. We validate our framework using the NSL-KDD and UNSW-NB15 datasets. Experimental results show, on average, a 35% increase in detection accuracy and a 12.5% reduction in false positives compared to baseline models, particularly under adversarial conditions. The proposed defense against adversarial attacks significantly advances the practical deployment of robust ML-based NIDS in real-world networks.",
+  "paragraphRecords": [
+    {
+      "id": "arxiv-2502.15561-abstract",
+      "section": "Abstract",
+      "pageNumbers": [],
+      "text": "As cyberattacks become increasingly sophisticated, advanced Network Intrusion Detection Systems (NIDS) are critical for modern network security. Traditional signature-based NIDS are inadequate against zero-day and evolving attacks. In response, machine learning (ML)-based NIDS have emerged as promising solutions; however, they are vulnerable to adversarial evasion attacks that subtly manipulate network traffic to bypass detection. To address this vulnerability, we propose a novel defensive framework that enhances the robustness of ML-based NIDS by simultaneously integrating adversarial training, dataset balancing techniques, advanced feature engineering, ensemble learning, and extensive model fine-tuning. We validate our framework using the NSL-KDD and UNSW-NB15 datasets. Experimental results show, on average, a 35% increase in detection accuracy and a 12.5% reduction in false positives compared to baseline models, particularly under adversarial conditions. The proposed defense against adversarial attacks significantly advances the practical deployment of robust ML-based NIDS in real-world networks.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    }
+  ],
+  "figures": [],
+  "arxivId": "2502.15561",
+  "license": null,
+  "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
+  "tables": [],
+  "extraction": {
+    "status": "metadata_only",
+    "pageCount": null,
+    "paragraphCount": 1,
+    "figureImageCount": 0,
+    "tableCount": null,
+    "twoColumnOrderReviewed": false,
+    "extractedAt": "2026-11-30T04:23:57.007Z"
+  },
+  "sourceMetadata": {
+    "arxivId": "2502.15561",
+    "title": "A Defensive Framework Against Adversarial Attacks on Machine Learning-Based Network Intrusion Detection Systems",
+    "abstract": "As cyberattacks become increasingly sophisticated, advanced Network Intrusion Detection Systems (NIDS) are critical for modern network security. Traditional signature-based NIDS are inadequate against zero-day and evolving attacks. In response, machine learning (ML)-based NIDS have emerged as promising solutions; however, they are vulnerable to adversarial evasion attacks that subtly manipulate network traffic to bypass detection. To address this vulnerability, we propose a novel defensive framework that enhances the robustness of ML-based NIDS by simultaneously integrating adversarial training, dataset balancing techniques, advanced feature engineering, ensemble learning, and extensive model fine-tuning. We validate our framework using the NSL-KDD and UNSW-NB15 datasets. Experimental results show, on average, a 35% increase in detection accuracy and a 12.5% reduction in false positives compared to baseline models, particularly under adversarial conditions. The proposed defense against adversarial attacks significantly advances the practical deployment of robust ML-based NIDS in real-world networks.",
+    "authors": [
+      "Benyamin Tafreshian",
+      "Shengzhi Zhang"
+    ],
+    "published": "2025-02-21T16:22:11Z",
+    "sourceUrl": "https://arxiv.org/abs/2502.15561",
+    "pdfUrl": "https://arxiv.org/pdf/2502.15561v1"
+  }
+}

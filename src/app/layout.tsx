@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
+import "./theme.css";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -16,21 +17,22 @@ export const metadata: Metadata = {
     icon: [
       { url: "/logos/natsuki-icon.png", sizes: "512x512", type: "image/png" },
       { url: "/icon.png", sizes: "512x512", type: "image/png" },
-      { url: "/favicon.ico", sizes: "any" },
     ],
     shortcut: "/logos/natsuki-icon.png",
     apple: "/logos/natsuki-icon.png",
   },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+// Khôi phục chế độ Sáng/Tối trước khi vẽ trang để tránh nháy màu (mặc định: Sáng)
+const THEME_BOOTSTRAP = `try{if(localStorage.getItem("natsuki_theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
-      <body className="font-sans bg-[#fafafa] text-slate-900 h-screen flex overflow-hidden antialiased selection:bg-amber-200 selection:text-slate-900">
+    <html lang="vi" className={beVietnamPro.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+      </head>
+      <body className="font-sans bg-slate-50 text-slate-900 h-screen flex overflow-hidden antialiased">
         {children}
       </body>
     </html>

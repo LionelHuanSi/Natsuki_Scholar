@@ -22,7 +22,7 @@ export const translations = {
       inputPlaceholder: "Nhập các từ khóa rời rạc hoặc mô tả ý tưởng ban đầu...",
       analyzeBtn: "Phân giải từ khóa",
       dropzoneTitle: "Kéo thả bài báo vào đây, hoặc click để chọn tệp",
-      dropzoneDesc: "Hỗ trợ định dạng PDF, TXT, DOCX · Mở trực tiếp trong không gian đọc",
+      dropzoneDesc: "Hỗ trợ PDF · Trích xuất văn bản để đọc trực tiếp trong Không gian đọc",
     },
     // Screen 2: Interactive Keyword Tree
     s2: {
@@ -78,6 +78,10 @@ export const translations = {
       customPromptPlaceholder: "Ví dụ: giải thích dễ hiểu cho người mới, so sánh với CNN...",
       sendPromptBtn: "Gửi yêu cầu giải thích",
       saveToKnowledgeBtn: "Lưu vào Kho tri thức",
+      loadingExplanation: "Đang phân tích ngữ cảnh…",
+      loadingTranslation: "Đang dịch…",
+      noApiKeyNotice:
+        "Chưa cấu hình API key AI — đang hiển thị bản dịch offline. Thêm LLM_API_KEY vào .env để bật dịch bằng AI.",
     },
     // Screen 6: Knowledge Repository
     s6: {
@@ -123,7 +127,7 @@ export const translations = {
       inputPlaceholder: "初期アイデアや断片的なキーワードを入力...",
       analyzeBtn: "キーワードを体系化",
       dropzoneTitle: "論文PDFをドラッグ＆ドロップ、またはファイルを選択",
-      dropzoneDesc: "PDF, TXT, DOCX形式に対応 · 読解スペースで直接閲覧",
+      dropzoneDesc: "PDFに対応 · テキストを抽出して読解スペースで閲覧",
     },
     // Screen 2: Interactive Keyword Tree
     s2: {
@@ -179,6 +183,10 @@ export const translations = {
       customPromptPlaceholder: "例: 初学者向けに分かりやすく解説、CNNとの比較...",
       sendPromptBtn: "質問を送信",
       saveToKnowledgeBtn: "ナレッジベースに保存",
+      loadingExplanation: "文脈を解析中…",
+      loadingTranslation: "翻訳中…",
+      noApiKeyNotice:
+        "AI APIキーが未設定のため、オフライン翻訳を表示しています。.env に LLM_API_KEY を設定するとAI翻訳が有効になります。",
     },
     // Screen 6: Knowledge Repository
     s6: {

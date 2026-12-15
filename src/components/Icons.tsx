@@ -399,3 +399,90 @@ export const IconRefresh: React.FC<IconProps> = ({
   </svg>
 );
 
+
+// ------------------------------------------------------------------
+// Icon bổ sung cho Phase 2 (theme, copy, bộ lọc, lịch sử, workspace)
+// ------------------------------------------------------------------
+const makeIcon = (paths: React.ReactNode): React.FC<IconProps> => {
+  const Icon: React.FC<IconProps> = ({ size = 18, className = "", ...props }) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+      {...props}
+    >
+      {paths}
+    </svg>
+  );
+  return Icon;
+};
+
+export const IconSun = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+  </>
+);
+export const IconMoon = makeIcon(<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />);
+export const IconCopy = makeIcon(
+  <>
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </>
+);
+export const IconFilter = makeIcon(<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />);
+export const IconPlus = makeIcon(<path d="M12 5v14M5 12h14" />);
+export const IconMinus = makeIcon(<path d="M5 12h14" />);
+export const IconEdit = makeIcon(
+  <>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </>
+);
+export const IconJump = makeIcon(
+  <>
+    <path d="M15 3h6v6" />
+    <path d="M10 14 21 3" />
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+  </>
+);
+export const IconPanelLeft = makeIcon(
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18" />
+  </>
+);
+export const IconPanelRight = makeIcon(
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M15 3v18" />
+  </>
+);
+export const IconAlert = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 8v4M12 16h.01" />
+  </>
+);
+export const IconSettings = makeIcon(
+  <>
+    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
+    <path d="M1 14h6M9 8h6M17 16h6" />
+  </>
+);
+export const IconSparkle = makeIcon(
+  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+);
+export const IconClock = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </>
+);

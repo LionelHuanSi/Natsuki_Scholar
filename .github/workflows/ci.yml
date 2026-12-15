@@ -24,5 +24,8 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Validate Mock Data
+        run: npm run validate:data
+
       - name: Run Next.js Build Check
         run: npm run build
