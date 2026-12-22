@@ -10,13 +10,11 @@ interface FilterBarProps {
   filters: KeywordFilters;
   onChange: (next: KeywordFilters) => void;
   s: UiStrings;
-  /** Dạng gọn cho cột trái của workspace. */
   compact?: boolean;
-  summary?: string;
 }
 
-/** Thanh bộ lọc năm công bố + độ liên quan + nút đặt lại (课题① task 4). */
-export const FilterBar: React.FC<FilterBarProps> = ({ filters, onChange, s, compact, summary }) => {
+/** Bộ lọc tối giản theo năm công bố (đã bỏ thanh trượt % độ khớp thừa). */
+export const FilterBar: React.FC<FilterBarProps> = ({ filters, onChange, s, compact }) => {
   const validation = validateFilters(filters);
   const active = isFilterActive(filters);
   const modes: Array<{ id: YearMode; label: string }> = [
@@ -31,16 +29,26 @@ export const FilterBar: React.FC<FilterBarProps> = ({ filters, onChange, s, comp
   };
 
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl ${compact ? "p-3 space-y-3" : "px-4 py-3"}`} role="group" aria-label={s.filter.title}>
+    <div className={`bg-white border border-slate-200 rounded-xl ${compact ? "p-3.5 space-y-3" : "px-4 py-3"}`} role="group" aria-label={s.filter.title}>
       <div className={compact ? "space-y-3" : "flex flex-wrap items-center gap-x-6 gap-y-3"}>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-          <IconFilter size={13} className="text-slate-500" />
-          <span>{s.filter.title}</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+            <IconFilter size={13} className="text-slate-500" />
+            <span>{s.filter.title}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange(DEFAULT_FILTERS)}
+            disabled={!active}
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          >
+            <IconRefresh size={11} />
+            <span>{s.filter.reset}</span>
+          </button>
         </div>
 
-        {/* Năm công bố */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-slate-500 font-medium">{s.filter.year}</span>
+        <div className="space-y-2">
+          <span className="block text-[11px] text-slate-500 font-medium">{s.filter.year}</span>
           <div className="inline-flex p-0.5 bg-slate-100 border border-slate-200 rounded-lg">
             {modes.map((mode) => (
               <button
@@ -57,7 +65,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({ filters, onChange, s, comp
             ))}
           </div>
           {filters.yearMode === "custom" && (
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
+            <div className="flex items-center gap-2 text-[11px] text-slate-600 pt-1">
               <label className="flex items-center gap-1">
                 <span>{s.filter.from}</span>
                 <input
@@ -87,46 +95,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({ filters, onChange, s, comp
             </div>
           )}
           {filters.yearMode === "recent5" && (
-            <span className="text-[11px] font-mono text-slate-500">
+            <p className="text-[11px] font-mono text-slate-500">
               {CURRENT_YEAR - 4}–{CURRENT_YEAR}
-            </span>
+            </p>
           )}
         </div>
-
-        {/* Độ liên quan */}
-        <label className="flex items-center gap-2 min-w-[220px]">
-          <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">{s.filter.relevance}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={filters.minRelevance}
-            onChange={(e) => onChange({ ...filters, minRelevance: Number(e.target.value) })}
-            className="flex-1 accent-slate-900 h-1.5"
-            aria-valuetext={`${filters.minRelevance}%`}
-          />
-          <span className="w-10 text-right text-[11px] font-mono font-semibold text-slate-800">≥{filters.minRelevance}%</span>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => onChange(DEFAULT_FILTERS)}
-          disabled={!active}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-slate-500 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition"
-        >
-          <IconRefresh size={12} />
-          <span>{s.filter.reset}</span>
-        </button>
-
-        {summary && !compact && <span className="ml-auto text-[11px] text-slate-500 font-mono">{summary}</span>}
       </div>
       {!validation.ok && (
         <p className="mt-2 text-[11px] text-rose-600" role="alert">
           {validation.error === "YEAR_ORDER" ? s.filter.yearOrder : s.filter.yearRange}
         </p>
       )}
-      {summary && compact && <p className="text-[10px] text-slate-500 font-mono">{summary}</p>}
     </div>
   );
 };

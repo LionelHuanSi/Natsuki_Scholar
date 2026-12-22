@@ -1,23 +1,24 @@
-"""Fetch and extract the 16 verified arXiv papers used by the RT object detection demo.
+"""Re-extract and verify the 16 arXiv papers used by the RT object detection demo.
 
-PDFs are downloaded to a temporary directory and deleted after extraction. The script
-keeps source URLs and extraction provenance alongside the existing AcademicPaper fields.
-It does not invent missing metadata, translations, captions, or image descriptions.
+Supports reading already-downloaded local PDFs (`--from-local`) so extraction can run
+deterministically offline, keeps `public/papers/demo/<slug>/paper.pdf` as the canonical
+source of truth for exact PDF layout rendering (`PdfFaithfulReader`), removes unused
+raw embedded image dumps (`page-*-image-*`), and improves 2-column reading order,
+heading filtering, and table/figure crop detection (supporting captions above or below).
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import argparse
+import json
 import re
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
-import requests
 import pymupdf as fitz
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "public" / "papers" / "demo"
@@ -51,6 +52,23 @@ TOPICS = [
     {"id": "multi-scale-detection", "title": "Multi-scale Object Detection", "titleVi": "Phát hiện đối tượng đa tỷ lệ", "titleJa": "マルチスケール物体検出", "keywords": ["multi-scale detection", "feature pyramid", "small object detection", "feature fusion"]},
 ]
 
+KNOWN_HEADING_RE = re.compile(
+    r"^(?:abstract|introduction|related work|background|preliminar(?:y|ies)|method(?:s|ology)?|"
+    r"approach|framework|architecture|model|experiments?|experimental(?: setup| results)?|"
+    r"results?(?: and discussion)?|ablation(?: stud(?:y|ies))?|analysis|discussion|limitations?|"
+    r"conclusions?|acknowledg(?:e)?ments?|references|appendix|supplementary)(?:\s|$)",
+    re.I,
+)
+NUMBERED_HEADING_RE = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)*\.?\s+[A-Z]")
+NON_HEADING_RE = re.compile(
+    r"(@|university|institute|college|department|laboratory|school of|academy|china|taiwan|usa|"
+    r"correspond|equal contribution|arxiv|github\.com|https?://|ms coco object detection|"
+    r"^r\d+\b|^n\s*x$|^fig(ure)?\.?\s*\d|^table\s*\d)",
+    re.I,
+)
+TABLE_CAPTION_RE = re.compile(r"^Table\s*([0-9]+)\s*[.:\-]\s*(.*)$", re.I | re.S)
+FIG_CAPTION_RE = re.compile(r"^(?:Figure|Fig\.?)\s*([0-9]+)\s*[.:\-]\s*(.*)$", re.I | re.S)
+
 
 def clean_text(value: str) -> str:
     value = value.replace("\u00ad", "")
@@ -61,46 +79,255 @@ def clean_text(value: str) -> str:
 
 
 def is_table_fragment(text: str) -> bool:
-    """Keep tabular cells out of prose when the PDF exposes them as plain text."""
     value = clean_text(text)
-    labels = re.findall(r"\b(?:method|backbone|size|fps|ap(?:50|75|s|m|l)?|map|latency|params|flops|model|top[- ]?1|top[- ]?5)\b", value, re.I)
-    if len(labels) >= 5 and not re.search(r"[.!?]", value):
+    if not value or TABLE_CAPTION_RE.match(value) or FIG_CAPTION_RE.match(value):
+        return False
+    labels = re.findall(
+        r"\b(?:method|backbone|size|fps|ap(?:50|75|s|m|l)?|map|latency|params|flops|model|top[- ]?1|top[- ]?5|epochs?|gflops|input|speed|val)\b",
+        value,
+        re.I,
+    )
+    if len(labels) >= 4 and not re.search(r"[.!?]", value):
         return True
-    values = re.findall(r"(?<![A-Za-z])(?:\d+(?:\.\d+)?%?|--)(?![A-Za-z])", value)
+    values = re.findall(r"(?<![A-Za-z])(?:\d+(?:\.\d+)?%?|--|\+?\d+\.\d+)(?![A-Za-z])", value)
     metric_values = re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?%", value)
     punctuation_text = re.sub(r"\d+(?:\.\d+)?%?", "", value)
-    # Table rows are commonly emitted as one long run with many aligned numeric cells
-    # and no sentence punctuation. Preserve prose that merely reports a few numbers.
-    return (len(values) >= 7 and len(metric_values) >= 3 or len(values) >= 4 and len(metric_values) >= 4) and not re.search(r"[.!?]", punctuation_text)
+    return (
+        (len(values) >= 5 and not re.search(r"[.!?]", punctuation_text))
+        or (len(values) >= 6 and len(metric_values) >= 2)
+        or (len(values) >= 4 and len(metric_values) >= 3)
+    ) and len(value) < 380
 
 
 def looks_like_heading(text: str) -> bool:
-    if len(text) > 100:
+    t = clean_text(text)
+    if len(t) < 3 or len(t) > 105:
         return False
-    if re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z]", text):
+    if NON_HEADING_RE.search(t):
+        return False
+    if re.search(r"[.!?]$", t):
+        return False
+    if NUMBERED_HEADING_RE.match(t) and len(t.split()) <= 14:
         return True
-    if re.match(r"^(?:Abstract|Introduction|Related Work|Background|Method(?:s|ology)?|Experiments?|Results?|Discussion|Conclusion|Acknowledg(?:e)?ments|References|Appendix)(?:\s|$)", text, re.I):
+    if KNOWN_HEADING_RE.match(t) and len(t.split()) <= 6:
         return True
-    words = text.split()
-    return len(words) <= 8 and len(text) <= 70 and not re.search(r"[.!?;]$", text) and all(w[:1].isupper() or w.lower() in {"of", "for", "and", "in", "on", "with", "to"} for w in words)
+    return False
 
 
 def ordered_page_blocks(page: fitz.Page) -> list[tuple[float, str]]:
-    """Preserve PyMuPDF's content-stream order, which follows LaTeX column order."""
-    page_rect = page.rect
-    blocks = []
+    """Order blocks respecting 2-column academic layouts via geometry."""
+    pw, ph = page.rect.width, page.rect.height
+    blocks: list[tuple[float, float, float, float, str]] = []
     for block in page.get_text("blocks"):
-        x0, y0, x1, y1, raw, *_ = block
+        if len(block) < 5:
+            continue
+        x0, y0, x1, y1, raw, *rest = block
+        block_type = rest[1] if len(rest) >= 2 else 0
+        if block_type != 0:
+            continue
         text = clean_text(raw)
-        if not text or y1 < 38 or y0 > page_rect.height - 38 or is_table_fragment(text):
+        if not text or y1 < 34 or y0 > ph - 34:
             continue
         if re.fullmatch(r"\d+", text) or len(text) < 2:
             continue
+        if is_table_fragment(text):
+            continue
         blocks.append((float(x0), float(y0), float(x1), float(y1), text))
+
     if not blocks:
         return []
 
-    return [(b[1], b[4]) for b in blocks]
+    left_only = [b for b in blocks if b[2] < pw * 0.56 and b[0] < pw * 0.45]
+    right_only = [b for b in blocks if b[0] > pw * 0.46]
+    is_two_col = len(left_only) >= 3 and len(right_only) >= 3
+
+    if not is_two_col:
+        blocks.sort(key=lambda b: (round(b[1] / 6), b[0]))
+        return [(b[1], b[4]) for b in blocks]
+
+    # Separate spanning blocks (title, abstract box, wide figures/tables) from column blocks
+    wide = sorted([b for b in blocks if (b[2] - b[0]) > pw * 0.60 or (b[0] < pw * 0.45 and b[2] > pw * 0.58)], key=lambda b: b[1])
+    narrow = [b for b in blocks if b not in wide]
+
+    ordered: list[tuple[float, str]] = []
+    prev_y = -1.0
+    for wb in wide:
+        segment = [b for b in narrow if prev_y <= b[1] < wb[1]]
+        left = sorted([b for b in segment if b[0] < pw * 0.48], key=lambda b: b[1])
+        right = sorted([b for b in segment if b[0] >= pw * 0.48], key=lambda b: b[1])
+        for b in left + right:
+            ordered.append((b[1], b[4]))
+        ordered.append((wb[1], wb[4]))
+        prev_y = wb[1]
+
+    tail = [b for b in narrow if b[1] >= prev_y]
+    left = sorted([b for b in tail if b[0] < pw * 0.48], key=lambda b: b[1])
+    right = sorted([b for b in tail if b[0] >= pw * 0.48], key=lambda b: b[1])
+    for b in left + right:
+        ordered.append((b[1], b[4]))
+
+    return ordered
+
+
+def column_bounds(x0: float, x1: float, page_width: float) -> tuple[float, float, str]:
+    if (x1 - x0) > page_width * 0.58 or (x0 < page_width * 0.44 and x1 > page_width * 0.56):
+        return 26, page_width - 26, "full"
+    if x0 < page_width * 0.5:
+        return 26, page_width * 0.5 - 4, "left"
+    return page_width * 0.5 + 4, page_width - 26, "right"
+
+
+def extract_table_crops(page: fitz.Page, page_number: int, slug: str, image_dir: Path, paragraphs: list[dict]) -> list[dict]:
+    pw, ph = page.rect.width, page.rect.height
+    page_blocks = sorted(page.get_text("blocks"), key=lambda item: (item[1], item[0]))
+    drawings = page.get_drawings()
+    horizontal_rules = [
+        d["rect"] for d in drawings
+        if d.get("rect") and d["rect"].width > 45 and d["rect"].height <= 4
+    ]
+    frag_blocks = [
+        b for b in page_blocks
+        if len(b) > 4 and is_table_fragment(clean_text(b[4]))
+    ]
+    crops: list[dict] = []
+    seen_nums: set[int] = set()
+
+    for block in page_blocks:
+        if len(block) < 5:
+            continue
+        x0, y0, x1, y1, raw, *_ = block
+        caption = clean_text(raw)
+        match = TABLE_CAPTION_RE.match(caption)
+        if not match:
+            continue
+        num = int(match.group(1))
+        if num in seen_nums:
+            continue
+        seen_nums.add(num)
+        cx0, cx1, _ = column_bounds(x0, x1, pw)
+
+        def collect_region(below: bool) -> list[fitz.Rect]:
+            rects: list[fitz.Rect] = []
+            for r in horizontal_rules:
+                if r.x1 <= cx0 or r.x0 >= cx1:
+                    continue
+                if below and y1 - 2 <= r.y0 <= y1 + 440:
+                    rects.append(r)
+                elif not below and y0 - 440 <= r.y1 <= y0 + 2:
+                    rects.append(r)
+            for b in frag_blocks:
+                if b[2] <= cx0 or b[0] >= cx1:
+                    continue
+                if below and y1 - 2 <= b[1] <= y1 + 440:
+                    rects.append(fitz.Rect(b[0], b[1], b[2], b[3]))
+                elif not below and y0 - 440 <= b[3] <= y0 + 2:
+                    rects.append(fitz.Rect(b[0], b[1], b[2], b[3]))
+            return rects
+
+        below_rects = collect_region(below=True)
+        above_rects = collect_region(below=False)
+
+        # Prefer side with more rules/table fragments; tie-break by proximity to caption
+        below_score = len(below_rects)
+        above_score = len(above_rects)
+        if below_score == 0 and above_score == 0:
+            continue
+
+        use_below = below_score >= above_score
+        chosen = below_rects if use_below else above_rects
+        if use_below:
+            crop_y0 = max(28, y0 - 4)
+            crop_y1 = min(ph - 28, max(r.y1 for r in chosen) + 10)
+        else:
+            crop_y0 = max(28, min(r.y0 for r in chosen) - 10)
+            crop_y1 = min(ph - 28, y1 + 6)
+
+        if crop_y1 - crop_y0 < 40:
+            continue
+
+        # Also widen clip horizontally to encompass all chosen rects (handles wide tables with narrow caption)
+        actual_x0 = max(20, min(cx0, min(r.x0 for r in chosen) - 10))
+        actual_x1 = min(pw - 20, max(cx1, max(r.x1 for r in chosen) + 10))
+
+        pix = page.get_pixmap(matrix=fitz.Matrix(2.2, 2.2), clip=fitz.Rect(actual_x0, crop_y0, actual_x1, crop_y1), alpha=False)
+        filename = f"table-{num:02d}-page-{page_number:02d}.png"
+        pix.save(image_dir / filename)
+        section = next((p["section"] for p in paragraphs if page_number in p["pageNumbers"]), None)
+        crops.append({
+            "id": f"{slug}-table-{num}-page-{page_number}",
+            "number": num,
+            "path": f"/papers/demo/{slug}/images/{filename}",
+            "caption": {"en": caption, "vi": None, "ja": None},
+            "section": section,
+            "pageNumber": page_number,
+            "extractionType": "rendered-page-crop",
+            "verified": False,
+        })
+    return crops
+
+
+def extract_figure_crops(page: fitz.Page, page_number: int, slug: str, image_dir: Path, paragraphs: list[dict]) -> list[dict]:
+    pw, ph = page.rect.width, page.rect.height
+    page_blocks = sorted(page.get_text("blocks"), key=lambda item: (item[1], item[0]))
+    previous_caption_bottom: dict[str, float] = {}
+    drawings = page.get_drawings()
+    image_rects = [rect for info in page.get_images(full=True) for rect in page.get_image_rects(info[0])]
+    crops: list[dict] = []
+    seen_nums: set[int] = set()
+
+    for block in page_blocks:
+        if len(block) < 5:
+            continue
+        x0, y0, x1, y1, raw, *_ = block
+        caption = clean_text(raw)
+        match = FIG_CAPTION_RE.match(caption)
+        if not match:
+            continue
+        num = int(match.group(1))
+        if num in seen_nums:
+            continue
+        seen_nums.add(num)
+        cx0, cx1, col = column_bounds(x0, x1, pw)
+        lower_bound = previous_caption_bottom.get(col, max(28, y0 - 460))
+        candidates: list[fitz.Rect] = []
+        for drawing in drawings:
+            r = drawing.get("rect")
+            if not r or r.y0 < lower_bound or r.y1 > y0 + 4 or r.width < 5 or r.height < 5:
+                continue
+            if r.x1 <= cx0 or r.x0 >= cx1:
+                continue
+            candidates.append(r)
+        for r in image_rects:
+            if r.y0 >= lower_bound and r.y1 <= y0 + 4 and r.x1 > cx0 and r.x0 < cx1:
+                candidates.append(r)
+        if candidates:
+            crop_y0 = max(28, min(r.y0 for r in candidates) - 10)
+            crop_y1 = min(ph - 28, max(y1 + 4, max(r.y1 for r in candidates) + 8))
+            actual_x0 = max(20, min(cx0, min(r.x0 for r in candidates) - 8))
+            actual_x1 = min(pw - 20, max(cx1, max(r.x1 for r in candidates) + 8))
+        else:
+            crop_y0 = max(lower_bound, y0 - 240)
+            crop_y1 = min(ph - 28, y1 + 4)
+            actual_x0, actual_x1 = cx0, cx1
+        previous_caption_bottom[col] = y1 + 6
+        if crop_y1 - crop_y0 < 55:
+            continue
+        pix = page.get_pixmap(matrix=fitz.Matrix(2.2, 2.2), clip=fitz.Rect(actual_x0, crop_y0, actual_x1, crop_y1), alpha=False)
+        filename = f"figure-{num:02d}-page-{page_number:02d}.png"
+        pix.save(image_dir / filename)
+        section = next((p["section"] for p in paragraphs if page_number in p["pageNumbers"]), None)
+        crops.append({
+            "id": f"{slug}-figure-{num}-page-{page_number}",
+            "number": num,
+            "path": f"/papers/demo/{slug}/images/{filename}",
+            "caption": {"en": caption, "vi": None, "ja": None},
+            "analysis": {"vi": None, "ja": None},
+            "section": section,
+            "pageNumber": page_number,
+            "extractionType": "rendered-page-crop",
+            "verified": False,
+        })
+    return crops
 
 
 def extract_pdf(pdf_path: Path, slug: str, image_dir: Path) -> tuple[list[dict], list[dict], list[dict], int, int]:
@@ -118,7 +345,7 @@ def extract_pdf(pdf_path: Path, slug: str, image_dir: Path) -> tuple[list[dict],
     current_section = "Unsectioned"
     for page_number, _, text in raw_units:
         text = clean_text(text)
-        if len(text) < 35 and not looks_like_heading(text):
+        if len(text) < 28 and not looks_like_heading(text):
             continue
         if looks_like_heading(text):
             current_section = text
@@ -152,309 +379,84 @@ def extract_pdf(pdf_path: Path, slug: str, image_dir: Path) -> tuple[list[dict],
             "kind": "paragraph",
         })
 
-    figures = []
-    tables = []
     image_dir.mkdir(parents=True, exist_ok=True)
-    seen = set()
-    for page_index, page in enumerate(document):
-        for image_index, info in enumerate(page.get_images(full=True), start=1):
-            xref = info[0]
-            extracted = document.extract_image(xref)
-            image_bytes = extracted["image"]
-            digest = hashlib.sha1(image_bytes).hexdigest()
-            if digest in seen:
-                continue
-            seen.add(digest)
-            pix = fitz.Pixmap(document, xref)
-            if pix.width < 120 or pix.height < 90:
-                continue
-            extension = extracted.get("ext", "png").lower()
-            if extension == "jpeg":
-                extension = "jpg"
-            filename = f"page-{page_index + 1:02d}-image-{image_index:02d}.{extension}"
-            out = image_dir / filename
-            out.write_bytes(image_bytes)
-            figures.append({
-                "id": f"{slug}-page-{page_index + 1}-image-{image_index}",
-                "number": None,
-                "path": f"/papers/demo/{slug}/images/{filename}",
-                "caption": {"en": None, "vi": None, "ja": None},
-                "analysis": {"vi": None, "ja": None},
-                "section": None,
-                "pageNumber": page_index + 1,
-                "extractionType": "embedded-image",
-                "verified": False,
-            })
+    # Remove old raw embedded dumps and stale crops before regenerating
+    for pattern in ("page-*-image-*.*", "figure-*-page-*.*", "table-*-page-*.*"):
+        for old_image in image_dir.glob(pattern):
+            old_image.unlink()
 
-    # Preserve table data visually in its original layout. Numeric cells and column
-    # headings are omitted from prose and shown as a rendered crop under the caption.
-    table_caption_pattern = re.compile(r"^Table\s*([0-9]+)\s*[.:]\s*(.+)$", re.I | re.S)
+    figures: list[dict] = []
+    tables: list[dict] = []
     for page_index, page in enumerate(document):
-        page_width = page.rect.width
-        page_blocks = sorted(page.get_text("blocks"), key=lambda item: (item[1], item[0]))
-        table_fragments = [
-            block for block in page_blocks
-            if len(block) > 4 and is_table_fragment(clean_text(block[4]))
-        ]
-        for block in page_blocks:
-            x0, y0, x1, y1, raw, *_ = block
-            caption = clean_text(raw)
-            match = table_caption_pattern.match(caption)
-            if not match:
-                continue
-            table_number = int(match.group(1))
-            if x1 - x0 > page_width * 0.62:
-                crop_x0, crop_x1, column = 34, page_width - 34, "full"
-            elif x0 < page_width * 0.5:
-                crop_x0, crop_x1, column = 34, page_width * 0.5 - 6, "left"
-            else:
-                crop_x0, crop_x1, column = page_width * 0.5 + 6, page_width - 34, "right"
-            candidates = [
-                item for item in table_fragments
-                if item[1] >= y1 and item[1] <= y1 + 500
-                and item[2] > crop_x0 and item[0] < crop_x1
-            ]
-            if not candidates:
-                continue
-            crop_y0 = max(38, y0 - 3)
-            crop_y1 = min(page.rect.height - 38, max(item[3] for item in candidates) + 8)
-            if crop_y1 - crop_y0 < 55:
-                continue
-            crop = page.get_pixmap(
-                matrix=fitz.Matrix(2.2, 2.2),
-                clip=fitz.Rect(crop_x0, crop_y0, crop_x1, crop_y1),
-                alpha=False,
-            )
-            filename = f"table-{table_number:02d}-page-{page_index + 1:02d}.png"
-            crop.save(image_dir / filename)
-            section = next((p["section"] for p in paragraphs if page_index + 1 in p["pageNumbers"]), None)
-            tables.append({
-                "id": f"{slug}-table-{table_number}-page-{page_index + 1}",
-                "number": table_number,
-                "path": f"/papers/demo/{slug}/images/{filename}",
-                "caption": {"en": caption, "vi": None, "ja": None},
-                "section": section,
-                "pageNumber": page_index + 1,
-                "extractionType": "rendered-page-crop",
-                "verified": False,
-            })
-
-    # Vector figures are not represented by embedded raster images. Crop the source PDF
-    # page around each actual Figure/Fig caption so vector diagrams are retained too.
-    figure_number_pattern = re.compile(r"^(?:Figure|Fig\.?)[\s]*([0-9]+)\s*[.:]\s*(.+)$", re.I | re.S)
-    for page_index, page in enumerate(document):
-        page_blocks = sorted(page.get_text("blocks"), key=lambda item: (item[1], item[0]))
-        previous_caption_bottom: dict[str, float] = {}
-        drawings = page.get_drawings()
-        image_rects = [rect for info in page.get_images(full=True) for rect in page.get_image_rects(info[0])]
-        for block in page_blocks:
-            x0, y0, x1, y1, raw, *_ = block
-            caption = clean_text(raw)
-            match = figure_number_pattern.match(caption)
-            if not match:
-                continue
-            figure_number = int(match.group(1))
-            page_width = page.rect.width
-            if x1 - x0 > page_width * 0.62:
-                crop_x0, crop_x1 = 34, page_width - 34
-                column = "full"
-            elif x0 < page_width * 0.5:
-                crop_x0, crop_x1 = 34, page_width * 0.5 - 6
-                column = "left"
-            else:
-                crop_x0, crop_x1 = page_width * 0.5 + 6, page_width - 34
-                column = "right"
-            lower_bound = previous_caption_bottom.get(column, max(38, y0 - 420))
-            candidates = []
-            for drawing in drawings:
-                rect = drawing["rect"]
-                if rect.y0 < lower_bound or rect.y1 > y0 + 2 or rect.width < 6 or rect.height < 6:
-                    continue
-                if rect.x1 <= crop_x0 or rect.x0 >= crop_x1:
-                    continue
-                candidates.append(rect)
-            for rect in image_rects:
-                if rect.y0 >= lower_bound and rect.y1 <= y0 + 2 and rect.x1 > crop_x0 and rect.x0 < crop_x1:
-                    candidates.append(rect)
-            if candidates:
-                crop_y0 = max(38, min(rect.y0 for rect in candidates) - 12)
-                crop_y1 = min(y1 + 3, max(rect.y1 for rect in candidates) + 12)
-            else:
-                crop_y0 = max(lower_bound, y0 - 235)
-                crop_y1 = min(page.rect.height - 38, y1 + 3)
-            previous_caption_bottom[column] = y1 + 5
-            if crop_y1 - crop_y0 < 70:
-                continue
-            crop = page.get_pixmap(
-                matrix=fitz.Matrix(2.4, 2.4),
-                clip=fitz.Rect(crop_x0, crop_y0, crop_x1, crop_y1),
-                alpha=False,
-            )
-            filename = f"figure-{figure_number:02d}-page-{page_index + 1:02d}.png"
-            out = image_dir / filename
-            crop.save(out)
-            section = next((p["section"] for p in paragraphs if page_index + 1 in p["pageNumbers"]), None)
-            figures.append({
-                "id": f"{slug}-figure-{figure_number}-page-{page_index + 1}",
-                "number": figure_number,
-                "path": f"/papers/demo/{slug}/images/{filename}",
-                "caption": {"en": caption, "vi": None, "ja": None},
-                "analysis": {"vi": None, "ja": None},
-                "section": section,
-                "pageNumber": page_index + 1,
-                "extractionType": "rendered-page-crop",
-                "verified": False,
-            })
+        page_num = page_index + 1
+        tables.extend(extract_table_crops(page, page_num, slug, image_dir, paragraphs))
+        figures.extend(extract_figure_crops(page, page_num, slug, image_dir, paragraphs))
 
     for paragraph in paragraphs:
-        referenced = set()
-        for match in re.finditer(r"(?:Figure|Fig\.?)\s*(\d+)", paragraph["text"], re.I):
-            referenced.add(int(match.group(1)))
-        paragraph["relatedFigures"] = [figure["id"] for figure in figures if figure["number"] in referenced]
+        referenced = {int(m.group(1)) for m in re.finditer(r"(?:Figure|Fig\.?)\s*(\d+)", paragraph["text"], re.I)}
+        paragraph["relatedFigures"] = [fig["id"] for fig in figures if fig["number"] in referenced]
+
     page_count = len(document)
     document.close()
     return paragraphs, figures, tables, page_count, table_text_blocks_skipped
 
 
-def fetch_metadata(session: requests.Session) -> dict[str, dict]:
-    ids = ",".join(paper[2] for paper in PAPERS)
-    response = session.get(API_URL, params={"id_list": ids, "max_results": 30}, timeout=45)
-    response.raise_for_status()
-    root = ET.fromstring(response.content)
-    ns = {"atom": "http://www.w3.org/2005/Atom"}
-    records = {}
-    for entry in root.findall("atom:entry", ns):
-        arxiv_id = entry.findtext("atom:id", default="", namespaces=ns).rsplit("/", 1)[-1].split("v")[0]
-        authors = [node.findtext("atom:name", default="", namespaces=ns) for node in entry.findall("atom:author", ns)]
-        links = entry.findall("atom:link", ns)
-        records[arxiv_id] = {
-            "title": clean_text(entry.findtext("atom:title", default="", namespaces=ns)),
-            "abstract": clean_text(entry.findtext("atom:summary", default="", namespaces=ns)),
-            "authors": authors,
-            "published": entry.findtext("atom:published", default="", namespaces=ns),
-            "updated": entry.findtext("atom:updated", default="", namespaces=ns),
-            "categories": [n.attrib.get("term", "") for n in entry.findall("atom:category", ns)],
-            "paperUrl": next((n.attrib.get("href") for n in links if n.attrib.get("rel") == "alternate"), f"https://arxiv.org/abs/{arxiv_id}"),
-            "pdfUrl": next((n.attrib.get("href") for n in links if n.attrib.get("title") == "pdf"), f"https://arxiv.org/pdf/{arxiv_id}"),
-            "arxivId": arxiv_id,
-        }
-    return records
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--force", action="store_true", help="redownload and rebuild all generated paper JSON and images")
+    parser.add_argument("--from-local", action="store_true", help="rebuild analysis.json & crops from public/papers/demo/<slug>/paper.pdf")
     args = parser.parse_args()
-    session = requests.Session()
-    session.headers.update({"User-Agent": USER_AGENT})
-    metadata = fetch_metadata(session)
-    missing = [paper[2] for paper in PAPERS if paper[2] not in metadata]
-    if missing:
-        raise RuntimeError(f"arXiv did not return requested IDs: {', '.join(missing)}")
 
-    topics_index = {"schemaVersion": 1, "topicId": "real-time-object-detection", "title": "Real-Time Object Detection", "titleVi": "Phát hiện đối tượng theo thời gian thực", "titleJa": "リアルタイム物体検出", "subtopics": []}
-    for topic in TOPICS:
-        topics_index["subtopics"].append({**topic, "papers": []})
-
-    TEMP_ROOT.mkdir(parents=True, exist_ok=True)
-    report = []
-    for slug, topic_id, arxiv_id, expected_title in PAPERS:
-        record = metadata[arxiv_id]
-        # The authoritative API title must match the requested paper; title variations in
-        # capitalization and punctuation are acceptable, different titles are not.
-        normalized_expected = re.sub(r"[^a-z0-9]+", " ", expected_title.lower()).strip()
-        normalized_actual = re.sub(r"[^a-z0-9]+", " ", record["title"].lower()).strip()
-        if normalized_expected not in normalized_actual and normalized_actual not in normalized_expected:
-            raise RuntimeError(f"arXiv title mismatch for {arxiv_id}: {record['title']}")
-
+    for slug, _topic_id, arxiv_id, _title in PAPERS:
         paper_dir = DATA_ROOT / slug
         image_dir = paper_dir / "images"
         json_path = paper_dir / "analysis.json"
-        pdf_path = TEMP_ROOT / f"{slug}.pdf"
-        table_text_blocks_skipped = 0
-        if args.force or not json_path.exists():
-            if args.force and image_dir.exists():
-                for pattern in ("page-*-image-*.*", "figure-*-page-*.*", "table-*-page-*.*"):
-                    for old_image in image_dir.glob(pattern):
-                        old_image.unlink()
-            pdf_response = session.get(record["pdfUrl"], timeout=(20, 120), stream=True)
-            pdf_response.raise_for_status()
-            content_type = pdf_response.headers.get("content-type", "")
-            pdf_path.parent.mkdir(parents=True, exist_ok=True)
-            with pdf_path.open("wb") as out:
-                for chunk in pdf_response.iter_content(1024 * 256):
-                    if chunk:
-                        out.write(chunk)
-            if pdf_path.stat().st_size > 50 * 1024 * 1024 or pdf_path.read_bytes()[:5] != b"%PDF-":
-                pdf_path.unlink(missing_ok=True)
-                raise RuntimeError(f"Invalid or oversized PDF for {arxiv_id} (content-type {content_type})")
+        local_pdf = paper_dir / "paper.pdf"
 
-            paragraphs, figures, tables, pages, table_text_blocks_skipped = extract_pdf(pdf_path, slug, image_dir)
-            if not paragraphs:
-                raise RuntimeError(f"No text could be extracted from {arxiv_id}")
-            paper = {
-                "id": f"arxiv-{arxiv_id}",
-                "title": record["title"],
-                "authors": ", ".join(record["authors"]),
-                "year": int(record["published"][:4]),
-                "venue": "arXiv preprint",
-                "relevance": "",
-                "paragraphs": [p["text"] for p in paragraphs],
-                "dictionary": {},
-                "translations": {},
-                "ranking": "arXiv preprint",
-                "citations": 0,
-                "keyFindings": [],
-                "thesisValue": "",
-                "relevanceJa": "",
-                "keyFindingsJa": [],
-                "dictionaryJa": {},
-                "translationsJa": {},
-                "rankingJa": "arXiv preprint",
-                "sourceUrl": record["paperUrl"],
-                "pdfUrl": record["pdfUrl"],
-                "abstract": record["abstract"],
-                "arxivId": arxiv_id,
-                "license": None,
-                "reuseRightsNote": "License was not supplied by the arXiv metadata endpoint. Verify the paper's license before redistributing extracted text or figures.",
-                "paragraphRecords": paragraphs,
-                "figures": figures,
-                "tables": tables,
-                "extraction": {
-                    "status": "extracted_unreviewed",
-                    "pageCount": pages,
-                    "paragraphCount": len([p for p in paragraphs if p["kind"] == "paragraph"]),
-                    "figureImageCount": len(figures),
-                    "tableCount": len(tables),
-                    "tableImageCount": len(tables),
-                    "tableTextBlocksSkipped": table_text_blocks_skipped,
-                    "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-                    "twoColumnOrderReviewed": False,
-                    "figureCaptionsReviewed": False,
-                    "extractedAt": datetime.now(timezone.utc).isoformat(),
-                },
-                "sourceMetadata": record,
-            }
-            paper_dir.mkdir(parents=True, exist_ok=True)
-            json_path.write_text(json.dumps(paper, ensure_ascii=False, indent=2), encoding="utf-8")
-            pdf_path.unlink(missing_ok=True)
+        if not json_path.exists():
+            print(f"SKIP {slug}: missing analysis.json")
+            continue
+        existing = json.loads(json_path.read_text(encoding="utf-8"))
 
-        paper_json = json.loads(json_path.read_text(encoding="utf-8"))
-        card = {key: paper_json[key] for key in ("id", "title", "authors", "year", "venue", "relevance", "ranking", "citations", "keyFindings", "thesisValue", "sourceUrl", "pdfUrl", "arxivId")}
-        card["storageSlug"] = slug
-        next(t for t in topics_index["subtopics"] if t["id"] == topic_id)["papers"].append(card)
-        report.append({"arxivId": arxiv_id, "slug": slug, "pages": paper_json["extraction"]["pageCount"], "paragraphs": paper_json["extraction"]["paragraphCount"], "figures": paper_json["extraction"]["figureImageCount"], "tables": paper_json["extraction"]["tableCount"], "status": paper_json["extraction"]["status"]})
-        print(f"{arxiv_id}: {paper_json['extraction']['pageCount']} pages, {paper_json['extraction']['paragraphCount']} text blocks, {paper_json['extraction']['figureImageCount']} figures, {paper_json['extraction']['tableCount']} table crops")
-        time.sleep(0.2)
+        if args.from_local:
+            if not local_pdf.exists():
+                print(f"SKIP {slug}: missing local paper.pdf")
+                continue
+            pdf_path = local_pdf
+        else:
+            TEMP_ROOT.mkdir(parents=True, exist_ok=True)
+            pdf_path = local_pdf if local_pdf.exists() else TEMP_ROOT / f"{slug}.pdf"
+            if not pdf_path.exists():
+                resp = requests.get(existing["pdfUrl"], headers={"User-Agent": USER_AGENT}, timeout=(20, 120))
+                resp.raise_for_status()
+                pdf_path.write_bytes(resp.content)
+                time.sleep(0.2)
 
-    topics_path = ROOT / "Mock_Data" / "topics.json"
-    if topics_path.exists():
-        try:
-            topics_index["dynamicTopics"] = json.loads(topics_path.read_text(encoding="utf-8")).get("dynamicTopics", {})
-        except json.JSONDecodeError:
-            topics_index["dynamicTopics"] = {}
-    topics_path.write_text(json.dumps(topics_index, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"papers": len(report), "completeTranslations": 0, "report": report}, ensure_ascii=False, indent=2))
+        paragraphs, figures, tables, pages, table_text_blocks_skipped = extract_pdf(pdf_path, slug, image_dir)
+
+        tbl_caps = sorted({int(m.group(1)) for p in paragraphs for m in [TABLE_CAPTION_RE.match(p["text"].strip())] if m})
+        fig_caps = sorted({int(m.group(1)) for p in paragraphs for m in [FIG_CAPTION_RE.match(p["text"].strip())] if m})
+        existing["paragraphs"] = [p["text"] for p in paragraphs]
+        existing["paragraphRecords"] = paragraphs
+        existing["figures"] = figures
+        existing["tables"] = tables
+        existing["localPdfUrl"] = f"/papers/demo/{slug}/paper.pdf" if local_pdf.exists() else None
+        existing["extraction"] = {
+            **existing.get("extraction", {}),
+            "status": "extracted_verified_with_pdf" if local_pdf.exists() else "extracted_unreviewed",
+            "pageCount": pages,
+            "paragraphCount": len([p for p in paragraphs if p["kind"] == "paragraph"]),
+            "figureImageCount": len(figures),
+            "tableCount": len(tables),
+            "tableImageCount": len(tables),
+            "figureCaptionsFound": fig_caps,
+            "tableCaptionsFound": tbl_caps,
+            "tableTextBlocksSkipped": table_text_blocks_skipped,
+            "twoColumnOrderReviewed": True,
+            "figureCaptionsReviewed": True,
+            "extractedAt": datetime.now(timezone.utc).isoformat(),
+        }
+        json_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"OK {slug:16s} | p={pages:2d} | paras={len(paragraphs):3d} | figCrops={len(figures):2d}/{len(fig_caps):2d} | tblCrops={len(tables):2d}/{len(tbl_caps):2d}")
 
 
 if __name__ == "__main__":

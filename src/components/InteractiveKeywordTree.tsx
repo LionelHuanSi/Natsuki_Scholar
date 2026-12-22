@@ -17,8 +17,10 @@ interface InteractiveKeywordTreeProps {
   selectedPaperId?: string;
   language: "vi" | "ja";
   s: UiStrings;
-  onSelectKeyword: (keyword: KeywordNode) => void;
+  onSelectKeyword?: (keyword: KeywordNode) => void;
   onSelectPaper: (paper: AcademicPaper, keyword: KeywordNode) => void;
+  onHoverKeyword?: (keyword: KeywordNode | null, paperCount: number) => void;
+  onHoverPaper?: (paper: AcademicPaper | null, keyword: KeywordNode | null) => void;
   height?: number;
 }
 
@@ -30,11 +32,11 @@ export const BRANCH_PALETTE = [
 ];
 
 const ROOT = { x: 40, width: 270, height: 96 };
-const KW = { x: 420, width: 330, height: 92 };
-const PAPER = { x: 860, width: 420, height: 72, gap: 12 };
-const BLOCK_GAP = 36;
-const CANVAS_WIDTH = PAPER.x + PAPER.width + 40;
-const MIN_SCALE = 0.5;
+const KW = { x: 400, width: 330, height: 88 };
+const PAPER = { x: 820, width: 440, height: 68, gap: 8 };
+const BLOCK_GAP = 20;
+const CANVAS_WIDTH = PAPER.x + PAPER.width + 32;
+const MIN_SCALE = 0.45;
 const MAX_SCALE = 2;
 
 interface PaperBox {
@@ -69,6 +71,8 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
   s,
   onSelectKeyword,
   onSelectPaper,
+  onHoverKeyword,
+  onHoverPaper,
   height = 640,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -107,28 +111,23 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
     const el = containerRef.current;
     if (!el) return;
     const { clientWidth: cw, clientHeight: ch } = el;
-    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min((cw - 32) / CANVAS_WIDTH, (ch - 32) / layout.totalHeight, 1)));
+    const topReserve = 52;
+    const bottomReserve = 16;
+    const availH = Math.max(240, ch - topReserve - bottomReserve);
+    const availW = Math.max(320, cw - 36);
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min(availW / CANVAS_WIDTH, availH / layout.totalHeight, 1.05)));
     setScale(next);
-    setPan({ x: (cw - CANVAS_WIDTH * next) / 2, y: Math.max(16, (ch - layout.totalHeight * next) / 2) });
+    setPan({
+      x: (cw - CANVAS_WIDTH * next) / 2,
+      y: topReserve + Math.max(0, (availH - layout.totalHeight * next) / 2),
+    });
   }, [layout.totalHeight]);
 
-  // Lần đầu: vừa chiều ngang (chữ đủ lớn để đọc); người dùng cuộn/kéo để xem phần còn lại
-  const fitWidth = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const { clientWidth: cw, clientHeight: ch } = el;
-    const next = Math.min(1, Math.max(0.62, (cw - 24) / CANVAS_WIDTH));
-    const rootBottom = (layout.rootY + ROOT.height) * next;
-    // Bắt đầu từ trên cùng (nhánh liên quan nhất) nếu vẫn thấy được nút gốc; nếu không thì căn theo gốc
-    const y = rootBottom + 32 < ch ? 16 : Math.min(16, ch / 2 - (layout.rootY + ROOT.height / 2) * next);
-    setScale(next);
-    setPan({ x: Math.max(8, (cw - CANVAS_WIDTH * next) / 2), y });
-  }, [layout.rootY, layout.totalHeight]);
-
+  // Căn giữa mỗi khi mở hoặc chuyển sang chủ đề khác
   useEffect(() => {
-    fitWidth();
+    fitToView();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic.key]);
+  }, [topic.key, items.length]);
 
   const zoomAt = useCallback((factor: number, cx?: number, cy?: number) => {
     const el = containerRef.current;
@@ -182,28 +181,6 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
         <button type="button" onClick={fitToView} className="px-2 py-1 hover:bg-slate-100 rounded-lg text-[11px] text-slate-700 font-medium">
           {language === "ja" ? "中央配置" : "Căn giữa"}
         </button>
-      </div>
-
-      {/* Chú thích cấp độ */}
-      <div className="absolute bottom-3 left-3 z-20 hidden md:flex items-center gap-3 bg-white/95 backdrop-blur border border-slate-200 px-3 py-1.5 rounded-xl text-[11px] text-slate-600 shadow-sm">
-        <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-900" />
-          {s.map.legendLevel0}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="flex gap-0.5">
-            {BRANCH_PALETTE.map((p) => (
-              <span key={p.dot} className={`w-1.5 h-2.5 rounded-sm ${p.dot}`} />
-            ))}
-          </span>
-          {s.map.legendLevel1}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm border-2 border-slate-400 bg-white" />
-          {s.map.legendLevel2}
-        </span>
-        <span className="text-slate-400">|</span>
-        <span className="italic text-slate-500">{s.map.wheelHint}</span>
       </div>
 
       <div
@@ -294,12 +271,26 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
               <React.Fragment key={kw.id}>
                 <div
                   style={{ position: "absolute", left: KW.x, top: box.y, width: KW.width, height: KW.height }}
-                  onMouseEnter={() => setHoverKw(kw.id)}
-                  onMouseLeave={() => setHoverKw(null)}
-                  onClick={() => onSelectKeyword(kw)}
+                  onMouseEnter={() => {
+                    setHoverKw(kw.id);
+                    onHoverKeyword?.(kw, box.item.papers.length);
+                  }}
+                  onMouseLeave={() => {
+                    setHoverKw(null);
+                    onHoverKeyword?.(null, 0);
+                  }}
+                  onFocus={() => {
+                    setHoverKw(kw.id);
+                    onHoverKeyword?.(kw, box.item.papers.length);
+                  }}
+                  onBlur={() => {
+                    setHoverKw(null);
+                    onHoverKeyword?.(null, 0);
+                  }}
+                  onClick={() => onSelectKeyword?.(kw)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectKeyword(kw)}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectKeyword?.(kw)}
                   aria-pressed={selected}
                   title={`${kw.labelEn} — ${kw.getLabel(language)}`}
                   className={`tree-card z-10 bg-white border ${palette.accent} border-l-4 rounded-xl px-4 py-2.5 cursor-pointer transition-all duration-150 flex flex-col justify-between ${
@@ -308,10 +299,9 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border truncate ${palette.badge}`}>{kw.getLevel(language)}</span>
-                    <span className="text-[10px] font-mono font-semibold text-slate-600 shrink-0">{kw.relevanceScore}%</span>
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-[13px] font-semibold text-slate-900 truncate leading-tight">{kw.labelEn}</h3>
+                    <h3 className="text-[14px] font-semibold text-slate-900 truncate leading-tight">{kw.labelEn}</h3>
                     {!compactLabels && <p className="text-[11px] text-slate-500 truncate mt-0.5">{kw.getLabel(language)}</p>}
                   </div>
                   <div className="flex items-center gap-1 text-[10px] text-slate-500">
@@ -345,13 +335,26 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
             return box.papers.map(({ paper, y }) => {
               const selected = paper.id === selectedPaperId;
               const active = isPaperActive(paper.id, box.item.node.id);
-              const score = box.item.node.getPaperRelevance(paper.id);
               return (
                 <div
                   key={`${box.item.node.id}-${paper.id}`}
                   style={{ position: "absolute", left: PAPER.x, top: y, width: PAPER.width, height: PAPER.height }}
-                  onMouseEnter={() => setHoverPaper(paper.id)}
-                  onMouseLeave={() => setHoverPaper(null)}
+                  onMouseEnter={() => {
+                    setHoverPaper(paper.id);
+                    onHoverPaper?.(paper, box.item.node);
+                  }}
+                  onMouseLeave={() => {
+                    setHoverPaper(null);
+                    onHoverPaper?.(null, null);
+                  }}
+                  onFocus={() => {
+                    setHoverPaper(paper.id);
+                    onHoverPaper?.(paper, box.item.node);
+                  }}
+                  onBlur={() => {
+                    setHoverPaper(null);
+                    onHoverPaper?.(null, null);
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelectPaper(paper, box.item.node);
@@ -360,23 +363,16 @@ export const InteractiveKeywordTree: React.FC<InteractiveKeywordTreeProps> = ({
                   tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && onSelectPaper(paper, box.item.node)}
                   title={paper.title}
-                  className={`tree-card z-10 bg-white border ${palette.accent} border-l-[3px] rounded-xl px-3.5 py-2 cursor-pointer transition-all duration-150 flex flex-col justify-between ${
+                  className={`tree-card z-10 bg-white border ${palette.accent} border-l-[3px] rounded-xl px-3.5 py-1.5 cursor-pointer transition-all duration-150 flex flex-col justify-center gap-0.5 ${
                     selected ? "border-slate-900 shadow-md ring-2 ring-slate-900/15" : active ? "border-slate-700 shadow-md" : "border-slate-200 hover:border-slate-400 shadow-sm"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] font-mono gap-2">
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-700 font-semibold shrink-0">{score}%</span>
-                      <span className="text-slate-500 shrink-0">{paper.year}</span>
-                      {!compactLabels && <span className="text-slate-400 truncate">{paper.getRanking(language)}</span>}
-                    </span>
-                    <span className="text-slate-500 flex items-center gap-1 shrink-0">
-                      {language === "ja" ? "読む" : "Đọc ngay"}
-                      <IconArrowRight size={10} />
-                    </span>
+                  <div className="flex items-center text-[10px] font-mono gap-2 min-w-0">
+                    <span className="text-slate-600 font-semibold shrink-0">{paper.year}</span>
+                    {!compactLabels && <span className="text-slate-400 truncate">{paper.getRanking(language)}</span>}
                   </div>
-                  <h4 className={`text-xs font-semibold text-slate-900 leading-snug ${compactLabels ? "truncate" : "line-clamp-1"}`}>{paper.title}</h4>
-                  {!compactLabels && <p className="text-[10px] text-slate-500 truncate">{paper.authors}</p>}
+                  <h4 className={`text-[13px] font-semibold text-slate-900 leading-snug ${compactLabels ? "truncate" : "line-clamp-1"}`}>{paper.title}</h4>
+                  {!compactLabels && <p className="text-[10.5px] text-slate-500 truncate">{paper.authors}</p>}
                 </div>
               );
             });

@@ -99,7 +99,7 @@ function NatsukiScholarContent() {
         openTopic(next);
         setProgress((prev) => ({ ...prev, running: false }));
         setScreen("S2");
-        showToast(lang === "ja" ? "研究アイデアをキーワードツリーに分解しました" : "Đã phân giải ý tưởng thành bản đồ từ khóa học thuật");
+        showToast(lang === "ja" ? "研究アイデアをキーワードツリーに分解しました" : "Đã phân giải ý tưởng thành cây từ khóa học thuật");
       } catch (error) {
         setProgress((prev) => ({ ...prev, running: false, error: error instanceof Error ? error.message : String(error) }));
       }
@@ -185,7 +185,13 @@ function NatsukiScholarContent() {
       );
       return;
     }
-    setPendingJump({ paperId: item.paperId, quote: item.quote, selectedText: item.selectedText, paragraphIndex: item.paragraphIndex });
+    setPendingJump({
+      paperId: item.paperId,
+      quote: item.quote,
+      selectedText: item.selectedText,
+      paragraphIndex: item.paragraphIndex,
+      record: item,
+    });
     void handleReadPaper(card, keyword);
   };
 
@@ -219,7 +225,7 @@ function NatsukiScholarContent() {
       {toast && (
         <div
           key={toast.id}
-          className={`fixed bottom-5 right-5 z-50 text-xs px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2 animate-fade-in ${
+          className={`fixed top-2.5 left-1/2 -translate-x-1/2 z-50 text-xs px-4 py-2 rounded-full shadow-lg flex items-center gap-2 animate-fade-in whitespace-nowrap pointer-events-none ${
             toast.tone === "warn" ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-slate-900 text-white"
           }`}
           role="status"
@@ -249,14 +255,11 @@ function NatsukiScholarContent() {
                 return next;
               })
             }
-            onSetCollapsed={(ids) => setCollapsed(new Set(ids))}
             selectedKeyword={selectedKeyword}
             activePaperId={paper?.id}
-            loadingPaperId={loadingPaperId}
             onSelectKeyword={setSelectedKeyword}
             onReadPaper={(card, keyword) => void handleReadPaper(card, keyword)}
             onBack={() => setScreen("S1")}
-            onOpenWorkspace={() => setScreen("S4")}
             lang={lang}
             s={s}
           />
@@ -264,15 +267,14 @@ function NatsukiScholarContent() {
 
         {screen === "S4" && (
           <WorkspaceScreen
-            topic={topic}
-            items={items}
-            filters={filters}
-            onFiltersChange={setFilters}
-            selectedKeyword={selectedKeyword}
-            onSelectKeyword={setSelectedKeyword}
+            topicKey={topic?.key || ""}
+            keywordId={selectedKeyword?.id || ""}
+            keywordLabel={selectedKeyword?.getLabel("vi") || ""}
+            keywordLabelJa={selectedKeyword?.getLabel("ja") || ""}
             paper={paper}
             loadingPaperId={loadingPaperId}
-            onReadPaper={(card, keyword) => void handleReadPaper(card, keyword)}
+            onBackToMap={() => setScreen(topic ? "S2" : "S1")}
+            onUpload={(file) => void handleUpload(file)}
             history={history}
             onSave={handleSave}
             onDeleteHistory={historyHandlers.onDelete}

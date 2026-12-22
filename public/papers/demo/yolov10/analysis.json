@@ -10,18 +10,15 @@
     "Ao Wang1 Hui Chen2∗ Lihao Liu1 Kai Chen1",
     "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
     "1School of Software, Tsinghua University 2BNRist, Tsinghua University 3Department of Automation, Tsinghua University wa22@mails.tsinghua.edu.cn huichen@mail.tsinghua.edu.cn linzijia07@tsinghua.org.cn",
+    "arXiv:2405.14458v2 [cs.CV] 30 Oct 2024",
     "{louisliu2048,chenkai2010.9,jungonghan77}@gmail.com dinggg@tsinghua.edu.cn",
-    "2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0 Latency (ms)",
     "YOLOv6-v3.0 YOLOv7 YOLOv8 YOLOv9 PPYOLOE RTMDet YOLO-MS Gold-YOLO RT-DETR YOLOv10 (Ours)",
-    "0 20 40 60 80 100 Number of Parameters (M)",
     "YOLOv6-v3.0 YOLOv7 YOLOv8 YOLOv9 PPYOLOE RTMDet YOLO-MS Gold-YOLO RT-DETR YOLOv10 (Ours)",
     "Figure 1: Comparisons with others in terms of latency-accuracy (left) and size-accuracy (right) trade-offs. We measure the end-to-end latency using the official pre-trained models.",
     "Abstract",
     "Over the past years, YOLOs have emerged as the predominant paradigm in the field of real-time object detection owing to their effective balance between computational cost and detection performance. Researchers have explored the architectural designs, optimization objectives, data augmentation strategies, and others for YOLOs, achieving notable progress. However, the reliance on the non-maximum suppression (NMS) for post-processing hampers the end-to-end deployment of YOLOs and adversely impacts the inference latency. Besides, the design of various",
     "components in YOLOs lacks the comprehensive and thorough inspection, resulting in noticeable computational redundancy and limiting the model’s capability. It renders the suboptimal efficiency, along with considerable potential for performance improvements. In this work, we aim to further advance the performance-efficiency boundary of YOLOs from both the post-processing and the model architecture. To this end, we first present the consistent dual assignments for NMS-free training of YOLOs, which brings the competitive performance and low inference latency simultaneously. Moreover, we introduce the holistic efficiency-accuracy driven model design strategy for YOLOs. We comprehensively optimize various components of YOLOs from both the efficiency and accuracy perspectives, which greatly reduces the computational overhead and enhances the capability. The outcome of our effort is a new generation of YOLO series for real-time end-to-end object detection, dubbed YOLOv10. Extensive experiments show that YOLOv10 achieves the state-of-the-art performance and efficiency across various model scales. For",
     "38th Conference on Neural Information Processing Systems (NeurIPS 2024).",
-    "arXiv:2405.14458v2 [cs.CV] 30 Oct 2024",
-    "example, our YOLOv10-S is 1.8× faster than RT-DETR-R18 under the similar AP on COCO, meanwhile enjoying 2.8× smaller number of parameters and FLOPs. Compared with YOLOv9-C, YOLOv10-B has 46% less latency and 25% fewer parameters for the same performance. Code and models are available at https://github.com/THU-MIG/yolov10.",
     "1 Introduction",
     "Real-time object detection has always been a focal point of research in the area of computer vision, which aims to accurately predict the categories and positions of objects in an image under low latency. It is widely adopted in various practical applications, including autonomous driving [3], robot navigation [12], and object tracking [72], etc. In recent years, researchers have concentrated on devising CNN-based object detectors to achieve real-time detection [19, 23, 48, 49, 50, 57, 13]. Among them, YOLOs have gained increasing popularity due to their adept balance between performance and efficiency [2, 20, 29, 20, 21, 65, 60, 70, 8, 71, 17, 29]. The detection pipeline of YOLOs consists of two parts: the model forward process and the NMS post-processing. However,",
     "both of them still have deficiencies, resulting in suboptimal accuracy-latency boundaries.",
@@ -38,14 +35,7 @@
     "3.1 Consistent Dual Assignments for NMS-free Training",
     "During training, YOLOs [21, 65, 29, 70] usually leverage TAL [15] to allocate multiple positive samples for each instance. The adoption of one-to-many assignment yields plentiful supervisory signals, facilitating the optimization and achieving superior performance. However, it necessitates YOLOs to rely on the NMS post-processing, which causes the suboptimal inference efficiency for deployment. While previous works [55, 66, 80, 6] explore one-to-one matching to suppress the redundant predictions, they usually introduce additional inference overhead or yield suboptimal performance. In this work, we present a NMS-free training strategy for YOLOs with dual label assignments and consistent matching metric, achieving both high efficiency and competitive performance.",
     "Dual label assignments. Unlike one-to-many assignment, one-to-one matching assigns only one prediction to each ground truth, avoiding the NMS post-processing. However, it leads to weak supervision, which causes suboptimal accuracy and convergence speed [82]. Fortunately, this deficiency can be compensated for by the one-to-many assignment [6]. To achieve this, we introduce",
-    "Backbone PAN",
-    "Regression",
-    "Classification",
     "One-to-many Head Dual Label Assignments Consistent Match. Metric",
-    "Regression",
-    "Classification",
-    "One-to-one Head",
-    "Input",
     "Figure 2: (a) Consistent dual assignments for NMS-free training. (b) Frequency of one-to-one assignments in Top-1/5/10 of one-to-many results for YOLOv8-S which employs αo2m=0.5 and βo2m=6 by default [21]. For consistency, αo2o=0.5; βo2o=6. For inconsistency, αo2o=0.5; βo2o =2.",
     "dual label assignments for YOLOs to combine the best of both strategies. Specifically, as shown in Fig. 2.(a), we incorporate another one-to-one head for YOLOs. It retains the identical structure and adopts the same optimization objectives as the original one-to-many branch but leverages the one-to-one matching to obtain label assignments. During training, two heads are jointly optimized with the model, allowing the backbone and neck to enjoy the rich supervision provided by the oneto-many assignment. During inference, we discard the one-to-many head and utilize the one-to-one head to make predictions. This enables YOLOs for the end-to-end deployment without incurring any additional inference cost. Besides, in the one-to-one matching, we adopt the top one selection, which achieves the same performance as Hungarian matching [4] with less extra training time.",
     "Consistent matching metric. During assignments, both one-to-one and one-to-many approaches leverage a metric to quantitatively assess the level of concordance between predictions and instances. To achieve prediction aware matching for both branches, we employ a uniform matching metric, i.e.,",
@@ -71,11 +61,6 @@
     "(3) Rank-guided block design. YOLOs usually employ the same basic building block for all stages [29,",
     "65], e.g., the bottleneck block in YOLOv8 [21]. To thoroughly examine such homogeneous design for YOLOs, we utilize the intrinsic rank [33, 16] to analyze the redundancy2 of each stage. Specifically, we calculate the numerical rank of the last convolution in the last basic block in each stage, which counts the number of singular values larger than a threshold. Fig. 3.(a) presents the results of",
     "2A lower rank implies greater redundancy, while a higher rank signifies more condensed information.",
-    "Split",
-    "CIB",
-    "CIB",
-    "MHSA",
-    "FFN",
     "Figure 3: (a) The intrinsic ranks across stages and models in YOLOv8. The stage in the backbone and neck is numbered in the order of model forward process. The numerical rank r is normalized to r/Co for y-axis and its threshold is set to λmax/2, by default, where Co denotes the number of output channels and λmax is the largest singular value. It can be observed that deep stages and large models exhibit lower intrinsic rank values. (b) The compact inverted block (CIB). (c) The partial self-attention module (PSA).",
     "YOLOv8, indicating that deep stages and large models are prone to exhibit more redundancy. This",
     "observation suggests that simply applying the same block design for all stages is suboptimal for the best capacity-efficiency trade-off. To tackle this, we propose a rank-guided block design scheme which aims to decrease the complexity of stages that are shown to be redundant using compact architecture design. We first present a compact inverted block (CIB) structure, which adopts the cheap depthwise convolutions for spatial mixing and cost-effective pointwise convolutions for channel mixing, as shown in Fig. 3.(b). It can serve as the efficient basic building block, e.g., embedded in the ELAN structure [64, 21] (Fig. 3.(b)). Then, we advocate a rank-guided block allocation strategy to achieve the best efficiency while maintaining competitive capacity. Specifically, given a model, we sort its all stages based on their intrinsic ranks in ascending order. We further inspect the performance variation of replacing the basic block in the leading stage with CIB. If there is no performance degradation compared with the given model, we proceed with the replacement of the next stage and halt the process otherwise. Consequently, we can implement adaptive compact block designs across stages and model scales, achieving higher efficiency without compromising performance. Due to the page limit, we provide the details of the algorithm in the appendix.",
@@ -95,13 +80,8 @@
     "As shown in Tab. 1, our YOLOv10 achieves the state-of-the-art performance and end-to-end latency across various model scales. We first compare YOLOv10 with our baseline models, i.e., YOLOv8. On N / S / M / L / X five variants, our YOLOv10 achieves 1.2% / 1.4% / 0.5% / 0.3% / 0.5% AP improvements, with 28% / 36% / 41% / 44% / 57% fewer parameters, 23% / 24% / 25% / 27% / 38% less calculations, and 70% / 65% / 50% / 41% / 37% lower latencies. Compared with other YOLOs,",
     "Table 2: Ablation study with YOLOv10-S and YOLOv10-M on COCO.",
     "# Model NMS-free. Efficiency. Accuracy. #Param.(M) FLOPs(G) APval(%) Latency(ms) 1",
-    "YOLOv10-S",
-    "11.2 28.6 44.9 7.07 2 ✓ 11.2 28.6 44.3 2.44 3 ✓ ✓ 6.2 20.8 44.5 2.31 4 ✓ ✓ ✓ 7.2 21.6 46.3 2.49 5",
-    "YOLOv10-M",
-    "25.9 78.9 50.6 9.50 6 ✓ 25.9 78.9 50.3 5.22 7 ✓ ✓ 14.1 58.1 50.4 4.57 8 ✓ ✓ ✓ 15.4 59.1 51.1 4.74",
-    "✓ 44.9 7.07 ✓43.4 2.44 ✓ ✓44.3 2.44",
-    "0.5 2.0 42.7 0.25 3.0 44.3 0.5 4.0 44.2 0.25 6.0 43.5 0.5 6.0 44.3 1.0 6.0 43.9 0.5 8.0 44.0 1.0 12.0 44.3",
     "Table 5: Efficiency. for YOLOv10-S/M.",
+    "αo2o βo2o APval αo2o βo2o APval",
     "# Model #Param FLOPs APval Latency 1 base. 11.2/25.9 28.6/78.9 44.3/50.3 2.44/5.22 2 +cls. 9.9/23.2 23.5/67.7 44.2/50.2 2.39/5.07 3 +downs. 8.0/19.7 22.2/65.0 44.4/50.4 2.36/4.97 4 +block. 6.2/14.1 20.8/58.1 44.5/50.4 2.31/4.57",
     "YOLOv10 also exhibits superior trade-offs between accuracy and computational cost. Specifically,",
     "for lightweight and small models, YOLOv10-N / S outperforms YOLOv6-3.0-N / S by 1.5 AP and 2.0 AP, with 51% / 61% fewer parameters and 41% / 52% less computations, respectively. For medium models, compared with YOLOv9-C / YOLO-MS, YOLOv10-B / M enjoys the 46% / 62% latency reduction under the same or better performance, respectively. For large models, compared with Gold-YOLO-L, our YOLOv10-L shows 68% fewer parameters and 32% lower latency, along with a significant improvement of 1.4% AP. Furthermore, compared with RT-DETR, YOLOv10 obtains significant performance and latency improvements. Notably, YOLOv10-S / X achieves 1.8× and 1.3× faster inference speed than RT-DETR-R18 / R101, respectively, under the similar performance. These results well demonstrate the superiority of YOLOv10 as the real-time end-to-end detector.",
@@ -109,20 +89,19 @@
     "4.3 Model Analyses",
     "Ablation study. We present the ablation results based on YOLOv10-S and YOLOv10-M in Tab. 2. It can be observed that our NMS-free training with consistent dual assignments significantly reduces the end-to-end latency of YOLOv10-S by 4.63ms, while maintaining competitive performance of 44.3% AP. Moreover, our efficiency driven model design leads to the reduction of 11.8 M parameters and 20.8 GFlOPs, with a considerable latency reduction of 0.65ms for YOLOv10-M, well showing its effectiveness. Furthermore, our accuracy driven model design achieves the notable improvements of 1.8 AP and 0.7 AP for YOLOv10-S and YOLOv10-M, alone with only 0.18ms and 0.17ms latency overhead, respectively, which well demonstrates its superiority.",
     "Analyses for NMS-free training. • Dual label assignments. We present dual label assignments for NMS-free YOLOs, which can bring both rich supervision of one-to-many (o2m) branch during training and high efficiency of one-to-one (o2o) branch during inference. We verify its benefit based on YOLOv8-S, i.e., #1 in Tab. 2. Specifically, we introduce baselines for training with only o2m branch and only o2o branch, respectively. As shown in Tab. 3, our dual label assignments achieve the best AP-latency trade-off. • Consistent matching metric. We introduce consistent matching metric to make the one-to-one head more harmonious with the one-to-many head. We verify its benefit based on YOLOv8-S, i.e., #1 in Tab. 2, under different αo2o and βo2o. As shown in Tab. 4, the proposed consistent matching metric, i.e., αo2o=r · αo2m and βo2o=r · βo2m, can achieve the optimal performance, where αo2m=0.5 and βo2m=6.0 in the one-to-many head [21]. Such an improvement can be attributed to the reduction of the supervision gap (Eq. (2)), which provides improved supervision alignment between two branches. Moreover, the proposed consistent matching metric eliminates the need for exhaustive hyper-parameter tuning, which is appealing in practical scenarios.",
-    "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
     "Figure 4: The average cosine similarity of each anchor point’s extracted features with all others.",
     "Model APval Latency base. 43.7 2.33 ours 44.4 2.36",
-    "Model APval Latency IRB 43.7 2.30 IRB-DW 44.2 2.30 ours 44.5 2.31",
-    "Stages with CIB APval",
-    "empty 44.4 8 44.5 8,4, 44.5 8,4,7 44.3",
+    "base. +cls. APval 44.3 44.2 APval",
     "• Performance gap compared with one-to-many training. Although achieving superior end-to-end performance under NMS-free training, we observe that there still exists the performance gap compared with the original one-to-many training using NMS, as shown in Tab. 3 and Tab. 1. Besides, we note that the gap diminishes as the model size increases. Therefore, we reasonably concludes that such a gap can be attributed to the limitations in the model capability. Notably, unlike the original one-to-many training using NMS, the NMS-free training necessitates more discriminative features for one-to-one matching. In the case of the YOLOv10-N model, its limited capacity results in extracted features that lack sufficient discriminability, leading to a more notable performance gap of 1.0% AP. In contrast, the YOLOv10-X model, which possesses stronger capability and more discriminative features, shows no performance gap between two training strategies. In Fig. 4, we visualize the average cosine similarity of each anchor point’s extracted features with those of all other anchor points on the COCO val set. We observe that as the model size increases, the feature similarity between anchor points exhibits a downward trend, which benefits the one-to-one matching. Based on this insight, we will explore approaches to further reduce the gap and achieve higher end-to-end performance in the future work. Analyses for efficiency driven model design. We conduct experiments to gradually incorporate the efficiency driven design elements based on YOLOv10-S/M. Our baseline is the YOLOv10-S/M model without efficiency-accuracy driven model design, i.e., #2/#6 in Tab. 2. As shown in Tab. 5, each design component, including lightweight classification head, spatial-channel decoupled downsampling, and rank-guided block design, contributes to the reduction of parameters count, FLOPs, and latency. Importantly, these improvements are achieved while maintaining competitive performance. • Lightweight classification head. We analyze the impact of category and localization errors of predictions on the performance, based on the YOLOv10-S of #1 and #2 in Tab. 5, like [7]. Specifically, we match the predictions to the instances by the one-to-one assignment. Then, we substitute the predicted category score with instance labels, resulting in APval",
     "w/o c with no classification errors. Similarly, we replace the predicted locations with those of instances, yielding APval",
     "w/o r with no regression errors. As shown in Tab. 6, APval",
+    "w/o r is much higher than APval",
     "w/o c, revealing that eliminating the regression errors achieves greater improvement. The performance bottleneck thus lies more in the regression task. Therefore, adopting the lightweight classification head can allow higher efficiency without compromising the performance. • Spatial-channel decoupled downsampling. We decouple the downsampling operations for efficiency, where the channel dimensions are first increased by pointwise convolution (PW) and the resolution is then reduced by depthwise convolution (DW) for maximal information retention. We compare it with the baseline way of spatial reduction by DW followed by channel modulation by PW, based on the YOLOv10-S of #3 in Tab. 5. As shown in Tab. 7, our downsampling strategy achieves the 0.7% AP improvement by enjoying less information loss during downsampling. • Compact inverted block (CIB). We introduce CIB as the compact basic building block. We verify its effectiveness based on the YOLOv10-S of #4 in the Tab. 5. Specifically, we introduce the inverted residual block [51] (IRB) as the baseline, which achieves the suboptimal 43.7% AP, as shown in Tab. 8. We then append a 3×3 depthwise convolution (DW) after it, denoted as “IRB-DW”, which",
-    "# Model APval Latency 1 base. 44.5/50.4 2.31/4.57 2 +L.k. 44.9/- 2.34/- 3 +PSA 46.3/51.1 2.49/4.74",
+    "Table 10: Accuracy. for S/M.",
     "Model APval Latency k.s.=5 44.7 2.32 k.s.=7 44.9 2.34 k.s.=9 44.9 2.37 w/o rep. 44.8 2.34",
-    "w/o L.k. w/ L.k. N 36.3 36.6 S 44.5 44.9 M 50.4 50.4",
+    "# Model APval Latency 1 base. 44.5/50.4 2.31/4.57 2 +L.k. 44.9/- 2.34/- 3 +PSA 46.3/51.1 2.49/4.74",
     "Model APval Latency PSA 46.3 2.49 Trans. 46.0 2.54 NPSA = 1 46.3 2.49 NPSA = 2 46.5 2.59",
+    "w/o L.k. w/ L.k. N 36.3 36.6 S 44.5 44.9 M 50.4 50.4",
     "brings 0.5% AP improvement. Compared with “IRB-DW”, our CIB further achieves 0.3% AP improvement by prepending another DW with minimal overhead, indicating its superiority. • Rank-guided block design. We introduce the rank-guided block design to adaptively integrate compact block design for improving the model efficiency. We verify its benefit based on the YOLOv10-S of #3 in the Tab. 5. The stages sorted in ascending order based on the intrinsic ranks",
     "are Stage 8-4-7-3-5-1-6-2, like in Fig. 3.(a). As shown in Tab. 9, when gradually replacing the bottleneck block in each stage with the efficient CIB, we observe the performance degradation starting from Stage 7. In the Stage 8 and 4 with lower intrinsic ranks and more redundancy, we can thus adopt the efficient block design without compromising the performance. These results indicate that rank-guided block design can serve as an effective strategy for higher model efficiency. Analyses for accuracy driven model design. We present the results of gradually integrating the accuracy driven design elements based on YOLOv10-S/M. Our baseline is the YOLOv10-S/M model after incorporating efficiency driven design, i.e., #3/#7 in Tab. 2. As shown in Tab. 10, the adoption of large-kernel convolution and PSA module leads to the considerable performance improvements of 0.4% AP and 1.4% AP for YOLOv10-S under minimal latency increase of 0.03ms and 0.15ms, respectively. Note that large-kernel convolution is not employed for YOLOv10-M (see Tab. 12). • Large-kernel convolution. We first investigate the effect of different kernel sizes based on the YOLOv10-S of #2 in Tab. 10. As shown in Tab. 11, the performance improves as the kernel size",
     "increases and stagnates around the kernel size of 7×7, indicating the benefit of large perception field. Besides, removing the reparameterization branch during training achieves 0.1% AP degradation, showing its effectiveness for optimization. Moreover, we inspect the benefit of large-kernel convolution across model scales based on YOLOv10-N / S / M. As shown in Tab. 12, it brings no improvements for large models, i.e., YOLOv10-M, due to its inherent extensive receptive field. We thus only adopt large-kernel convolutions for small models, i.e., YOLOv10-N / S. • Partial self-attention (PSA). We introduce PSA to enhance the performance by incorporating the global modeling ability under minimal cost. We first verify its effectiveness based on the YOLOv10S of #3 in Tab. 10. Specifically, we introduce the transformer block, i.e., MHSA followed by FFN, as the baseline, denoted as “Trans.”. As shown in Tab. 13, compared with it, PSA brings 0.3% AP improvement with 0.05ms latency reduction. The performance enhancement may be attributed to the alleviation of optimization problem [68, 10] in self-attention, by mitigating the redundancy in attention heads. Moreover, we investigate the impact of different NPSA. As shown in Tab. 13, increasing NPSA to 2 obtains 0.2% AP improvement but with 0.1ms latency overhead. Therefore, we set NPSA to 1, by default, to enhance the model capability while maintaining high efficiency.",
@@ -146,6 +125,7 @@
     "your trained detrs with box refinement. arXiv preprint arXiv:2307.11828, 2023.",
     "[8] Yuming Chen, Xinbin Yuan, Ruiqi Wu, Jiabao Wang, Qibin Hou, and Ming-Ming Cheng.",
     "Yolo-ms: rethinking multi-scale representation learning for real-time object detection. arXiv",
+    "preprint arXiv:2308.05480, 2023.",
     "[9] François Chollet. Xception: Deep learning with depthwise separable convolutions. In Proceed-",
     "ings of the IEEE conference on computer vision and pattern recognition, pages 1251–1258, 2017.",
     "[10] Xiaohan Ding, Xiangyu Zhang, Jungong Han, and Guiguang Ding. Scaling up your kernels to",
@@ -167,6 +147,7 @@
     "[18] Golnaz Ghiasi, Yin Cui, Aravind Srinivas, Rui Qian, Tsung-Yi Lin, Ekin D Cubuk, Quoc V",
     "Le, and Barret Zoph. Simple copy-paste is a strong data augmentation method for instance segmentation. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 2918–2928, 2021.",
     "[19] Ross Girshick. Fast r-cnn. In Proceedings of the IEEE international conference on computer",
+    "vision, pages 1440–1448, 2015.",
     "[20] Jocher Glenn. Yolov5 release v7.0. https: // github. com/ ultralytics/ yolov5/ tree/",
     "[21] Jocher Glenn. Yolov8. https: // github. com/ ultralytics/ ultralytics/ tree/ main , 2023.",
     "[22] Benjamin Graham, Alaaeldin El-Nouby, Hugo Touvron, Pierre Stock, Armand Joulin, Hervé",
@@ -294,24 +275,24 @@
     "Moreover, we follow [78] to establish the end-to-end speed benchmark. Since the execution time of NMS is affected by the input, we thus measure the latency on the COCO val set with the batch size of 1, like [78]. We adopt the same NMS hyperparameters used by the detectors during their validation. The TensorRT efficientNMSPlugin is appended for post-processing and the I/O overhead is omitted. We report the average latency across all images.",
     "Table 14: Hyper-parameters of YOLOv10.",
     "hyper-parameter YOLOv10-N/S/M/B/L/X",
-    "epochs 500 optimizer SGD momentum 0.937 weight decay 5×10−4",
-    "warm-up epochs 3 warm-up momentum 0.8 warm-up bias learning rate 0.1 initial learning rate 10−2",
     "learning rate schedule linear decay box loss gain 7.5 class loss gain 0.5 DFL loss gain 1.5 HSV saturation augmentation 0.7 HSV value augmentation 0.4 HSV hue augmentation 0.015 translation augmentation 0.1 scale augmentation 0.5/0.5/0.9/0.9/0.9/0.9 mosaic augmentation 1.0 Mixup augmentation 0.0/0.0/0.1/0.1/0.15/0.15 copy-paste augmentation 0.0/0.0/0.1/0.1/0.3/0.3 close mosaic epochs 10",
     "A.2 Details of Consistent Matching Metric",
     "We provide the detailed derivation of consistent matching metric here.",
     "As mentioned in the paper, we suppose that the one-to-many positive samples is Ωand the one-toone branch selects i-th prediction. We can then leverage the normalized metric [15] to obtain the classification target for task alignment learning [21, 15, 65, 29, 70], i.e., to2m,j = u∗· mo2m,j",
+    "for j ∈Ωand to2o,i = u∗· mo2o,i",
     "o2o = u∗. We can thus derive the supervision gap between two branches by the 1-Wasserstein distance [46] of the different classification targets, i.e.,",
     "A = |(1 −to2o,i) −(1 −I(i ∈Ω)to2m,i)| +",
     "where I(·) is the indicator function. We denote the classification targets of the predictions in Ωas {ˆt1, ˆt2, ..., ˆt|Ω|} in descending order, with ˆt1 ≥ˆt2 ≥... ≥ˆt|Ω|. We can then replace to2o,i with u∗ and obtain:",
-    "X|Ω|",
+    "k∈Ωto2m,k −2 · I(i ∈Ω)to2m,i",
     "We further discuss the supervision gap in two scenarios, i.e.,",
     "1. Supposing i̸ ∈Ω, we can obtain:",
-    "X|Ω|",
     "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
-    "X|Ω|",
     "Due to ˆtn ≥0, the second case can lead to smaller supervision gap. Besides, we can observe that A decreases as ˆtn increases, indicating that n decreases and the ranking of i within Ωimproves. Due to ˆtn ≤ˆt1, A thus achieves the minimum when ˆtn = ˆt1, i.e., i is the best positive sample in Ωwith mo2m,i = m∗",
     "Furthermore, we prove that we can achieve the minimized supervision gap by the consistent matching metric. We suppose αo2m > 0 and βo2m > 0, which are common in [21, 65, 29, 15, 70]. Similarly, we assume αo2o > 0 and βo2o > 0. We can obtain r1 = αo2o αo2m > 0 and r2 = βo2o βo2m > 0, and then derive mo2o by",
+    "mo2o = s · pαo2o · IoU(ˆb, b)βo2o",
+    "= s · pr1·αo2m · IoU(ˆb, b)r2·βo2m",
     "= s · (pαo2m · IoU(ˆb, b)βo2m)r1 · IoU(ˆb, b)(r2−r1)·βo2m",
+    "o2m · IoU(ˆb, b)(r2−r1)·βo2m",
     "o2o, we can make mo2o monotonically increase with mo2m by assigning (r2 −r1) = 0, i.e.,",
     "Supposing r1 = r2 = r, we can thus derive the consistent matching metric, i.e., αo2o = r · αo2m and βo2o = r · βo2m. By simply taking r = 1, we obtain αo2o = αo2m and βo2o = βo2m.",
     "A.3 Details of Rank-Guided Block Design",
@@ -322,10 +303,7 @@
     "3 ap0 ←AP(T(Θ0)) ; // T:training the network; AP:evaluating the AP performance.",
     "6 Θt+1 ←Replace(Θt, θcib, st) ; // Replace the block in Stage st of Θt with CIB θcib.",
     "Table 15: Training cost analyses on 8 NVIDIA 3090 GPUs.",
-    "Model Epoch Speed (epoch/hour) Time (hour)",
-    "YOLOv6-3.0-M 300 7.2 41.7 YOLOv8-M 500 18.3 27.3 YOLOv9-M 500 12.3 40.7 Gold-YOLO-M 300 4.7 63.8 YOLO-MS 300 7.1 42.3 YOLOv10-M-o2o 500 18.8 26.7 YOLOv10-M 500 17.2 29.1",
     "Model Latency",
-    "YOLOv10-N 6.19ms YOLOv10-S 7.15ms YOLOv10-M 9.03ms YOLOv10-B 10.04ms YOLOv10-L 11.52ms YOLOv10-X 14.67ms",
     "leads to a similar training time (29.3 vs. 29.1 hours) but still yields inferior performance (48.9% vs. 51.1% AP) compared with YOLOv10-M.",
     "A.5 More Results on COCO",
     "We measure the latency of YOLOv10 with the original one-to-many training using NMS and report the results on COCO in Tab. 16. Besides, we report the detailed performance of YOLOv10, including APval",
@@ -338,7 +316,6 @@
     "We note that reducing the latency of YOLOv10-S (#2 in Tab. 2) is particularly challenging due to its small model scale. However, as shown in Tab. 2, our efficiency driven model design still achieves a 5.3% reduction in latency without compromising performance. This provides substantial support for the further accuracy driven model design. YOLOv10-S achieves a better latency-accuracy trade-off",
     "Table 17: Detailed performance of YOLOv10 on COCO.",
     "Model APval(%) APval",
-    "YOLOv10-N 38.5 53.8 41.7 18.9 42.4 54.6 YOLOv10-S 46.3 63.0 50.4 26.8 51.0 63.8 YOLOv10-M 51.1 68.1 55.8 33.8 56.5 67.0 YOLOv10-B 52.5 69.6 57.2 35.1 57.8 68.5 YOLOv10-L 53.2 70.1 58.1 35.8 58.5 69.4 YOLOv10-X 54.4 71.3 59.3 37.0 59.8 70.9",
     "Table 18: Comparisons with more lightweight detectors.",
     "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
     "DEYO-tiny [45] 4.0 8.0 37.6 2.01 YOLOv10-N 2.3 6.7 38.5 1.84 DAMO-YOLO-T [71] 8.5 18.1 42.0 2.21 DAMO-YOLO-S [71] 16.3 37.8 46.0 3.18 DEYO-S [45] 14.0 26.0 45.8 3.34 YOLOv10-S 7.2 21.6 46.3 2.49 DAMO-YOLO-M [71] 28.2 61.8 49.2 4.57 DAMO-YOLO-L [71] 42.1 97.3 50.8 6.48 DEYO-M [45] 33.0 78.0 50.7 7.14 YOLOv10-M 15.4 59.1 51.1 4.74 YOLOv7 [62] 36.9 104.7 51.2 17.03 YOLOv10-B 19.1 92.0 52.5 5.74 YOLOv7-X [62] 71.3 189.9 52.9 21.45 DEYO-L [45] 51.0 155.0 52.7 10.00 YOLOv10-L 24.4 120.3 53.2 7.28 DEYO-X [45] 78.0 242.0 53.7 15.38 YOLOv10-X 29.5 160.4 54.4 10.70",
@@ -346,7 +323,6 @@
     "Table 19: Performance comparisons under 300 training epochs.",
     "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
     "YOLOv6-3.0-N [29] 4.7 11.4 37.0 2.69 Gold-YOLO-N [60] 5.6 12.1 39.6 2.92 YOLOv10-N (Ours) 2.3 6.7 37.7 1.84 YOLOv6-3.0-S [29] 18.5 45.3 44.3 3.42 Gold-YOLO-S [60] 21.5 46.0 45.4 3.82 YOLO-MS-XS [8] 4.5 17.4 43.4 8.23 YOLOv10-S (Ours) 7.2 21.6 45.6 2.49 YOLOv6-3.0-M [29] 34.9 85.8 49.1 5.63 Gold-YOLO-M [60] 41.3 87.5 49.8 6.38 YOLOv10-M (Ours) 15.4 59.1 50.3 4.74 YOLOv6-3.0-L [29] 59.6 150.7 51.8 9.02 Gold-YOLO-L [60] 75.1 151.7 51.8 10.65 YOLO-MS [8] 22.2 80.2 51.0 12.41 YOLOv10-B (Ours) 19.1 92.0 51.6 5.74 YOLOv10-L (Ours) 24.4 120.3 52.4 7.28 YOLOv10-X (Ours) 29.5 160.4 53.6 10.70",
-    "100 200 300 400 500 Latency on CPU (ms)",
     "YOLOv6-v3.0 YOLOv8 YOLOv9 YOLO-MS Gold-YOLO RT-DETR YOLOv10 (Ours)",
     "Figure 5: Performance and efficiency comparisons on CPU.",
     "Figure 6: Visualization results under complex and challenging scenarios.",
@@ -379,7 +355,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-yolov10-p0001",
-      "section": "YOLOv10: Real-Time End-to-End Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -394,11 +370,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-yolov10-p0002",
-      "section": "Ao Wang1 Hui Chen2∗ Lihao Liu1 Kai Chen1",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -413,11 +389,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-yolov10-p0003",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -432,11 +408,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-yolov10-p0004",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -455,7 +431,26 @@
     },
     {
       "id": "arxiv-yolov10-p0005",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:2405.14458v2 [cs.CV] 30 Oct 2024",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0006",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -473,27 +468,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0006",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
-      "pageNumbers": [
-        1
-      ],
-      "text": "2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0 Latency (ms)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-yolov10-p0007",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -512,26 +488,7 @@
     },
     {
       "id": "arxiv-yolov10-p0008",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
-      "pageNumbers": [
-        1
-      ],
-      "text": "0 20 40 60 80 100 Number of Parameters (M)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0009",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -549,8 +506,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0010",
-      "section": "Zijia Lin1 Jungong Han3 Guiguang Ding1∗",
+      "id": "arxiv-yolov10-p0009",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -570,7 +527,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0011",
+      "id": "arxiv-yolov10-p0010",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -589,15 +546,34 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0012",
+      "id": "arxiv-yolov10-p0011",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "Over the past years, YOLOs have emerged as the predominant paradigm in the field of real-time object detection owing to their effective balance between computational cost and detection performance. Researchers have explored the architectural designs, optimization objectives, data augmentation strategies, and others for YOLOs, achieving notable progress. However, the reliance on the non-maximum suppression (NMS) for post-processing hampers the end-to-end deployment of YOLOs and adversely impacts the inference latency. Besides, the design of various",
       "translations": {
+        "vi": "Trong những năm qua, dòng YOLO đã trở thành mô hình chủ đạo trong lĩnh vực phát hiện đối tượng thời gian thực nhờ sự cân bằng hiệu quả giữa chi phí tính toán và hiệu năng phát hiện. Các nhà nghiên cứu đã khảo sát nhiều thiết kế kiến trúc, hàm mục tiêu tối ưu hóa, chiến lược tăng cường dữ liệu và đạt được nhiều tiến bộ đáng chú ý. Tuy nhiên, việc phụ thuộc vào bước hậu xử lý loại bỏ phi cực đại (NMS) cản trở việc triển khai YOLO theo kiểu đầu-cuối (end-to-end) và ảnh hưởng xấu đến độ trễ suy luận.",
+        "ja": "近年、YOLOシリーズは計算コストと検出性能の効果的なバランスにより、リアルタイム物体検出分野の主流パラダイムとなっている。これまでアーキテクチャ設計や最適化目的、データ拡張戦略などが広く研究され大きな進展が見られた。しかし、後処理として非最大値抑制（NMS）に依存していることがエンドツーエンド展開を妨げ、推論遅延にも悪影響を与えている。"
+      },
+      "explanation": {
         "vi": null,
         "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0012",
+      "section": "Abstract",
+      "pageNumbers": [
+        1
+      ],
+      "text": "components in YOLOs lacks the comprehensive and thorough inspection, resulting in noticeable computational redundancy and limiting the model’s capability. It renders the suboptimal efficiency, along with considerable potential for performance improvements. In this work, we aim to further advance the performance-efficiency boundary of YOLOs from both the post-processing and the model architecture. To this end, we first present the consistent dual assignments for NMS-free training of YOLOs, which brings the competitive performance and low inference latency simultaneously. Moreover, we introduce the holistic efficiency-accuracy driven model design strategy for YOLOs. We comprehensively optimize various components of YOLOs from both the efficiency and accuracy perspectives, which greatly reduces the computational overhead and enhances the capability. The outcome of our effort is a new generation of YOLO series for real-time end-to-end object detection, dubbed YOLOv10. Extensive experiments show that YOLOv10 achieves the state-of-the-art performance and efficiency across various model scales. For",
+      "translations": {
+        "vi": "Việc thiết kế nhiều thành phần trong YOLO thiếu sự kiểm tra toàn diện và kỹ lưỡng, dẫn đến dư thừa tính toán đáng kể và hạn chế năng lực biểu diễn của mô hình. Trong công trình này, chúng tôi hướng tới mở rộng giới hạn hiệu năng–hiệu quả của YOLO ở cả khâu hậu xử lý lẫn kiến trúc mô hình. Trước hết, chúng tôi đề xuất chiến lược gán nhãn kép nhất quán (consistent dual assignments) để huấn luyện YOLO không cần NMS, đạt đồng thời hiệu năng cạnh tranh và độ trễ suy luận thấp. Bên cạnh đó, chúng tôi đề xuất chiến lược thiết kế mô hình toàn diện định hướng hiệu quả–độ chính xác, tối ưu hóa hàng loạt thành phần để giảm mạnh chi phí tính toán và nâng cao năng lực mô hình. Kết quả là thế hệ YOLO đầu-cuối thời gian thực mới mang tên YOLOv10, đạt hiệu năng và hiệu quả hàng đầu ở nhiều kích cỡ mô hình.",
+        "ja": "YOLOの各構成要素の設計には包括的な精査が不足しており、顕著な計算冗長性とモデル能力の制限を生んでいた。本研究では後処理とアーキテクチャの両面から性能・効率の限界を押し上げる。まず、NMS不要学習のための一貫したデュアル割り当てを提案し、高い性能と低い推論遅延を両立する。さらに効率と精度の両視点から各要素を体系的に最適化する包括的設計戦略を導入し、新世代リアルタイム・エンドツーエンド検出器YOLOv10を構築した。"
       },
       "explanation": {
         "vi": null,
@@ -609,25 +585,6 @@
     },
     {
       "id": "arxiv-yolov10-p0013",
-      "section": "Abstract",
-      "pageNumbers": [
-        1
-      ],
-      "text": "components in YOLOs lacks the comprehensive and thorough inspection, resulting in noticeable computational redundancy and limiting the model’s capability. It renders the suboptimal efficiency, along with considerable potential for performance improvements. In this work, we aim to further advance the performance-efficiency boundary of YOLOs from both the post-processing and the model architecture. To this end, we first present the consistent dual assignments for NMS-free training of YOLOs, which brings the competitive performance and low inference latency simultaneously. Moreover, we introduce the holistic efficiency-accuracy driven model design strategy for YOLOs. We comprehensively optimize various components of YOLOs from both the efficiency and accuracy perspectives, which greatly reduces the computational overhead and enhances the capability. The outcome of our effort is a new generation of YOLO series for real-time end-to-end object detection, dubbed YOLOv10. Extensive experiments show that YOLOv10 achieves the state-of-the-art performance and efficiency across various model scales. For",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0014",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -646,45 +603,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0015",
-      "section": "Abstract",
-      "pageNumbers": [
-        1
-      ],
-      "text": "arXiv:2405.14458v2 [cs.CV] 30 Oct 2024",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0016",
-      "section": "Abstract",
-      "pageNumbers": [
-        2
-      ],
-      "text": "example, our YOLOv10-S is 1.8× faster than RT-DETR-R18 under the similar AP on COCO, meanwhile enjoying 2.8× smaller number of parameters and FLOPs. Compared with YOLOv9-C, YOLOv10-B has 46% less latency and 25% fewer parameters for the same performance. Code and models are available at https://github.com/THU-MIG/yolov10.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0017",
+      "id": "arxiv-yolov10-p0014",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -703,15 +622,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0018",
+      "id": "arxiv-yolov10-p0015",
       "section": "1 Introduction",
       "pageNumbers": [
         2
       ],
       "text": "Real-time object detection has always been a focal point of research in the area of computer vision, which aims to accurately predict the categories and positions of objects in an image under low latency. It is widely adopted in various practical applications, including autonomous driving [3], robot navigation [12], and object tracking [72], etc. In recent years, researchers have concentrated on devising CNN-based object detectors to achieve real-time detection [19, 23, 48, 49, 50, 57, 13]. Among them, YOLOs have gained increasing popularity due to their adept balance between performance and efficiency [2, 20, 29, 20, 21, 65, 60, 70, 8, 71, 17, 29]. The detection pipeline of YOLOs consists of two parts: the model forward process and the NMS post-processing. However,",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Phát hiện đối tượng thời gian thực luôn là trọng tâm nghiên cứu của thị giác máy tính, nhằm dự đoán chính xác nhãn lớp và vị trí vật thể trong ảnh với độ trễ thấp. Bài toán được ứng dụng rộng rãi trong xe tự lái, điều hướng robot và theo dõi đối tượng. Gần đây, các nhà nghiên cứu tập trung vào bộ phát hiện dựa trên CNN, trong đó dòng YOLO nổi bật nhờ sự cân bằng khéo léo giữa hiệu năng và hiệu quả. Quy trình phát hiện của YOLO gồm hai phần: lan truyền tiến của mô hình và hậu xử lý NMS.",
+        "ja": "リアルタイム物体検出は、低遅延で画像内の物体の種類と位置を正確に予測することを目的とするコンピュータビジョンの中核課題であり、自動運転・ロボット航法・物体追跡などに広く応用されている。YOLO系は性能と効率の優れたバランスにより広く普及しており、推論パイプラインはモデルの順伝播処理とNMS後処理の2段階で構成される。"
       },
       "explanation": {
         "vi": null,
@@ -722,7 +641,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0019",
+      "id": "arxiv-yolov10-p0016",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -741,15 +660,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0020",
+      "id": "arxiv-yolov10-p0017",
       "section": "1 Introduction",
       "pageNumbers": [
         2
       ],
       "text": "Specifically, YOLOs usually employ one-to-many label assignment strategy during training, whereby one ground-truth object corresponds to multiple positive samples. Despite yielding superior performance, this approach necessitates NMS to select the best positive prediction during inference. This slows down the inference speed and renders the performance sensitive to the hyperparameters of NMS, thereby preventing YOLOs from achieving optimal end-to-end deployment [78]. One line to tackle this issue is to adopt the recently introduced end-to-end DETR architectures [4, 81, 73, 30, 36, 42, 67]. For example, RT-DETR [78] presents an efficient hybrid encoder and uncertainty-minimal query selection, propelling DETRs into the realm of real-time applications. Nevertheless, when considering only the forward process of model during deployment, the efficiency of the DETRs still has room for improvements compared with YOLOs. Another line is to explore end-to-end detection for CNNbased detectors, which typically leverages one-to-one assignment strategies to suppress the redundant predictions [6, 55, 66, 80, 17]. However, they usually introduce additional inference overhead or achieve suboptimal performance for YOLOs.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Cụ thể, YOLO thường dùng chiến lược gán nhãn một-cho-nhiều (one-to-many) khi huấn luyện, trong đó một vật thể thật ứng với nhiều mẫu dương. Dù cho độ chính xác tốt, cách này buộc phải dùng NMS để chọn dự đoán tốt nhất lúc suy luận, làm chậm tốc độ và nhạy cảm với siêu tham số NMS. Một hướng giải quyết là dùng kiến trúc DETR đầu-cuối như RT-DETR, song nếu chỉ tính pha lan truyền tiến thì hiệu quả của DETR vẫn còn dư địa cải thiện so với YOLO. Một hướng khác là gán nhãn một-cho-một (one-to-one) cho bộ phát hiện CNN, nhưng thường phát sinh chi phí suy luận phụ hoặc giảm độ chính xác.",
+        "ja": "具体的には、YOLOは学習時に1つの正解物体へ複数の正例を割り当てる一対多（one-to-many）戦略を用いるため、推論時に最適な枠を選ぶNMSが不可欠となり、遅延増大とNMS閾値への感度を生む。RT-DETR等のエンドツーエンドDETRはNMSを排除できるものの、順伝播単体の効率面ではYOLOに改善余地が残る。またCNN系の一対一割り当ては追加の推論負荷や精度低下を招きがちである。"
       },
       "explanation": {
         "vi": null,
@@ -760,7 +679,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0021",
+      "id": "arxiv-yolov10-p0018",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -779,15 +698,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0022",
+      "id": "arxiv-yolov10-p0019",
       "section": "1 Introduction",
       "pageNumbers": [
         2
       ],
       "text": "In this work, we aim to address these issues and further advance the accuracy-speed boundaries of YOLOs. We target both the post-processing and the model architecture throughout the detection",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Trong công trình này, chúng tôi giải quyết các vấn đề trên và đẩy xa hơn giới hạn độ chính xác–tốc độ của YOLO ở cả khâu hậu xử lý lẫn kiến trúc mô hình.",
+        "ja": "本研究ではこれらの課題を解決し、後処理とモデルアーキテクチャの両面からYOLOの精度・速度の限界をさらに押し上げることを目指す。"
       },
       "explanation": {
         "vi": null,
@@ -798,15 +717,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0023",
+      "id": "arxiv-yolov10-p0020",
       "section": "1 Introduction",
       "pageNumbers": [
         2
       ],
       "text": "pipeline. To this end, we first tackle the problem of redundant predictions in the post-processing by presenting a consistent dual assignments strategy for NMS-free YOLOs with the dual label assignments and consistent matching metric. It allows the model to enjoy rich and harmonious supervision during training while eliminating the need for NMS during inference, leading to competitive performance with high efficiency. Secondly, we propose the holistic efficiency-accuracy driven model design strategy for the model architecture by performing the comprehensive inspection for various components in YOLOs. For efficiency, we propose the lightweight classification head, spatial-channel decoupled downsampling, and rank-guided block design, to reduce the manifested computational redundancy and achieve more efficient architecture. For accuracy, we explore the large-kernel convolution and present the effective partial self-attention module to enhance the model capability, harnessing the potential for performance improvements under low cost.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Để đạt được điều đó, trước tiên chúng tôi xử lý vấn đề dự đoán dư thừa bằng chiến lược gán nhãn kép nhất quán (gồm gán nhãn kép và thước đo khớp nhất quán), giúp mô hình hưởng tín hiệu giám sát phong phú lúc huấn luyện nhưng bỏ hẳn NMS lúc suy luận. Thứ hai, chúng tôi đề xuất chiến lược thiết kế toàn diện định hướng hiệu quả–độ chính xác: về hiệu quả gồm đầu phân loại nhẹ, giảm mẫu tách biệt không gian–kênh và chọn khối theo hạng nội tại; về độ chính xác gồm tích chập kernel lớn và mô-đun tự chú ý cục bộ (PSA) giúp tăng năng lực biểu diễn với chi phí rất thấp.",
+        "ja": "まず一貫したデュアル割り当て（デュアルラベル割り当て＋一貫したマッチング指標）により、学習時は豊かな教師信号を得つつ推論時のNMSを完全排除する。次に包括的な効率・精度重視設計として、軽量分類ヘッド・空間チャネル分離ダウンサンプリング・ランク誘導ブロック設計で計算冗長性を削減し、大カーネル畳み込みと部分自己アテンション（PSA）により低コストでモデル表現力を強化する。"
       },
       "explanation": {
         "vi": null,
@@ -817,15 +736,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0024",
+      "id": "arxiv-yolov10-p0021",
       "section": "1 Introduction",
       "pageNumbers": [
         3
       ],
       "text": "Based on these approaches, we succeed in achieving a new family of real-time end-to-end detectors with different model scales, i.e., YOLOv10-N / S / M / B / L / X. Extensive experiments on standard benchmarks for object detection, i.e., COCO [35], demonstrate that our YOLOv10 can significantly outperform previous state-of-the-art models in terms of computation-accuracy trade-offs across various model scales. As shown in Fig. 1, our YOLOv10-S / X are 1.8× / 1.3× faster than RT-DETRR18 / R101, respectively, under the similar performance. Compared with YOLOv9-C, YOLOv10-B achieves a 46% reduction in latency with the same performance. Moreover, YOLOv10 exhibits highly efficient parameter utilization. Our YOLOv10-L / X outperforms YOLOv8-L / X by 0.3 AP and 0.5 AP, with 1.8× and 2.3× smaller number of parameters, respectively. YOLOv10-M achieves the similar AP compared with YOLOv9-M / YOLO-MS, with 23% / 31% fewer parameters, respectively. We hope that our work can inspire further studies and advancements in the field.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Nhờ các cải tiến trên, chúng tôi xây dựng thành công họ bộ phát hiện đầu-cuối thời gian thực mới gồm YOLOv10-N / S / M / B / L / X. Thực nghiệm rộng rãi trên COCO cho thấy YOLOv10 vượt xa các mô hình SOTA trước đó về đánh đổi tính toán–độ chính xác: YOLOv10-S / X nhanh hơn RT-DETR-R18 / R101 lần lượt 1.8× / 1.3× ở cùng hiệu năng; YOLOv10-B giảm 46% độ trễ so với YOLOv9-C ở cùng AP; YOLOv10-L / X cao hơn YOLOv8-L / X lần lượt 0.3 AP và 0.5 AP nhưng ít tham số hơn 1.8× và 2.3×.",
+        "ja": "これらの手法により、N/S/M/B/L/Xの各スケールを備えた新世代リアルタイム・エンドツーエンド検出器YOLOv10を構築した。COCOでの評価では、同等性能でYOLOv10-S/XがRT-DETR-R18/R101より1.8倍・1.3倍高速、YOLOv10-BがYOLOv9-C比で遅延46%削減、YOLOv10-L/XがYOLOv8-L/X比で+0.3/+0.5 APかつパラメータ数1.8分の1・2.3分の1を実現した。"
       },
       "explanation": {
         "vi": null,
@@ -838,7 +757,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0025",
+      "id": "arxiv-yolov10-p0022",
       "section": "2 Related Work",
       "pageNumbers": [
         3
@@ -857,7 +776,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0026",
+      "id": "arxiv-yolov10-p0023",
       "section": "2 Related Work",
       "pageNumbers": [
         3
@@ -876,7 +795,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0027",
+      "id": "arxiv-yolov10-p0024",
       "section": "2 Related Work",
       "pageNumbers": [
         3
@@ -895,7 +814,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0028",
+      "id": "arxiv-yolov10-p0025",
       "section": "2 Related Work",
       "pageNumbers": [
         3
@@ -914,7 +833,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0029",
+      "id": "arxiv-yolov10-p0026",
       "section": "3 Methodology",
       "pageNumbers": [
         3
@@ -933,7 +852,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0030",
+      "id": "arxiv-yolov10-p0027",
       "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         3
@@ -952,15 +871,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0031",
+      "id": "arxiv-yolov10-p0028",
       "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         3
       ],
       "text": "During training, YOLOs [21, 65, 29, 70] usually leverage TAL [15] to allocate multiple positive samples for each instance. The adoption of one-to-many assignment yields plentiful supervisory signals, facilitating the optimization and achieving superior performance. However, it necessitates YOLOs to rely on the NMS post-processing, which causes the suboptimal inference efficiency for deployment. While previous works [55, 66, 80, 6] explore one-to-one matching to suppress the redundant predictions, they usually introduce additional inference overhead or yield suboptimal performance. In this work, we present a NMS-free training strategy for YOLOs with dual label assignments and consistent matching metric, achieving both high efficiency and competitive performance.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Trong quá trình huấn luyện, các mô hình YOLO thường sử dụng TAL để gán nhiều mẫu dương cho mỗi đối tượng. Chiến lược gán nhãn một-cho-nhiều tạo ra tín hiệu giám sát dồi dào giúp tối ưu thuận lợi và đạt hiệu năng cao, nhưng lại buộc YOLO phụ thuộc vào hậu xử lý NMS làm giảm hiệu quả suy luận khi triển khai thực tế. Trong bài báo này, chúng tôi đề xuất chiến lược huấn luyện không cần NMS với gán nhãn kép và thước đo khớp nhất quán.",
+        "ja": "学習時、YOLOは通常TALを用いて各物体に複数の正例を割り当てる一対多戦略を採用し、豊富な教師信号で高精度を達成する一方、推論時のNMS依存が展開効率を低下させる。本研究ではデュアルラベル割り当てと一貫したマッチング指標を組み合わせ、高効率かつ競争力のあるNMS不要学習戦略を提案する。"
       },
       "explanation": {
         "vi": null,
@@ -971,15 +890,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0032",
+      "id": "arxiv-yolov10-p0029",
       "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         3
       ],
       "text": "Dual label assignments. Unlike one-to-many assignment, one-to-one matching assigns only one prediction to each ground truth, avoiding the NMS post-processing. However, it leads to weak supervision, which causes suboptimal accuracy and convergence speed [82]. Fortunately, this deficiency can be compensated for by the one-to-many assignment [6]. To achieve this, we introduce",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Gán nhãn kép. Khác với gán một-cho-nhiều, khớp một-cho-một chỉ gán duy nhất một dự đoán cho mỗi nhãn thật, nhờ đó loại bỏ bước hậu xử lý NMS. Tuy nhiên, nó khiến tín hiệu giám sát yếu hơn, làm giảm độ chính xác và tốc độ hội tụ. May mắn thay, hạn chế này có thể được bù đắp nhờ nhánh gán một-cho-nhiều.",
+        "ja": "デュアルラベル割り当て。一対多とは異なり、一対一マッチングは各正解物体に予測枠を1つだけ割り当てるためNMSを回避できる。しかし教師信号が弱くなり精度や収束速度が低下するが、これは一対多割り当てによって補うことができる。"
       },
       "explanation": {
         "vi": null,
@@ -990,65 +909,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0033",
-      "section": "Backbone PAN",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Backbone PAN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0034",
-      "section": "Regression",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Regression",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0035",
-      "section": "Classification",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Classification",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0036",
-      "section": "One-to-many Head Dual Label Assignments Consistent Match. Metric",
+      "id": "arxiv-yolov10-p0030",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
@@ -1063,87 +925,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0037",
-      "section": "Regression",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Regression",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0038",
-      "section": "Classification",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Classification",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0039",
-      "section": "One-to-one Head",
-      "pageNumbers": [
-        4
-      ],
-      "text": "One-to-one Head",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0040",
-      "section": "Input",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Input",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0041",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0031",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
@@ -1163,15 +949,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0042",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0032",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "dual label assignments for YOLOs to combine the best of both strategies. Specifically, as shown in Fig. 2.(a), we incorporate another one-to-one head for YOLOs. It retains the identical structure and adopts the same optimization objectives as the original one-to-many branch but leverages the one-to-one matching to obtain label assignments. During training, two heads are jointly optimized with the model, allowing the backbone and neck to enjoy the rich supervision provided by the oneto-many assignment. During inference, we discard the one-to-many head and utilize the one-to-one head to make predictions. This enables YOLOs for the end-to-end deployment without incurring any additional inference cost. Besides, in the one-to-one matching, we adopt the top one selection, which achieves the same performance as Hungarian matching [4] with less extra training time.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Chúng tôi tích hợp thêm một đầu (head) một-cho-một cho YOLO với cấu trúc và hàm mục tiêu giống hệt nhánh một-cho-nhiều gốc, nhưng dùng phép khớp một-cho-một để gán nhãn. Khi huấn luyện, cả hai đầu cùng được tối ưu chung để backbone và neck hưởng nguồn giám sát dồi dào từ nhánh một-cho-nhiều. Khi suy luận, chúng tôi loại bỏ hoàn toàn đầu một-cho-nhiều và chỉ dùng đầu một-cho-một để dự đoán — cho phép triển khai đầu-cuối mà không tốn thêm bất kỳ chi phí suy luận nào. Ngoài ra, ở phép khớp một-cho-một, chúng tôi dùng cách chọn top-1 (đạt hiệu năng tương đương Hungarian matching nhưng giảm thời gian huấn luyện).",
+        "ja": "YOLOに同一構造・同一最適化目的の一対一ヘッドを追加し、学習時は一対多ヘッドと同時に最適化することでバックボーンとネックに豊かな教師信号を供給する。推論時は一対多ヘッドを破棄して一対一ヘッドのみを使用するため、追加推論コストゼロでエンドツーエンド展開が可能となる。また一対一マッチングにはHungarian法と同等性能で学習負荷が低いTop-1選択を採用している。"
       },
       "explanation": {
         "vi": null,
@@ -1184,15 +970,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0043",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0033",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "Consistent matching metric. During assignments, both one-to-one and one-to-many approaches leverage a metric to quantitatively assess the level of concordance between predictions and instances. To achieve prediction aware matching for both branches, we employ a uniform matching metric, i.e.,",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Thước đo khớp nhất quán. Trong quá trình gán nhãn, cả hai nhánh một-cho-một và một-cho-nhiều đều dùng chung một thước đo để định lượng mức độ tương khớp giữa dự đoán và đối tượng thật, thông qua công thức thống nhất sau:",
+        "ja": "一貫したマッチング指標。一対一・一対多の両手法はいずれも予測と正解物体の一致度を定量評価する指標を用いる。本研究では予測認識型の割り当てを両分岐で統一するため、以下の共通指標を採用する："
       },
       "explanation": {
         "vi": null,
@@ -1203,15 +989,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0044",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0034",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "m(α, β) = s · pα · IoU(ˆb, b)β, (1) where p is the classification score, ˆb and b denote the bounding box of prediction and instance, respectively. s represents the spatial prior indicating whether the anchor point of prediction is within the instance [21, 65, 29, 70]. α and β are two important hyperparameters that balance the impact of the semantic prediction task and the location regression task. We denote the one-to-many and one-to-one metrics as mo2m=m(αo2m, βo2m) and mo2o=m(αo2o, βo2o), respectively. These metrics influence the label assignments and supervision information for the two heads.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Công thức (1): m(α, β) = s · p^α · IoU(b̂, b)^β, trong đó p là điểm xác suất phân loại, b̂ và b lần lượt là khung bao dự đoán và khung bao thật. s là tiên nghiệm không gian biểu thị điểm neo (anchor point) có nằm bên trong đối tượng hay không. α và β là hai siêu tham số cân bằng tầm ảnh hưởng giữa tác vụ phân loại ngữ nghĩa và hồi quy vị trí. Hai thước đo tương ứng được ký hiệu là m_o2m = m(α_o2m, β_o2m) và m_o2o = m(α_o2o, β_o2o).",
+        "ja": "式(1): m(α, β) = s · p^α · IoU(b̂, b)^β。pは分類スコア、b̂とbは予測枠と正解枠、sはアンカー点が物体内部にあるかを示す空間事前分布、αとβは分類と位置回帰のバランスを決めるハイパーパラメータである。一対多および一対一の指標をそれぞれ m_o2m、m_o2o と表記する。"
       },
       "explanation": {
         "vi": null,
@@ -1222,15 +1008,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0045",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0035",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "In dual label assignments, the one-to-many branch provides much richer supervisory signals than one-to-one branch. Intuitively, if we can harmonize the supervision of the one-to-one head with that of one-to-many head, we can optimize the one-to-one head towards the direction of one-to-many head’s optimization. As a result, the one-to-one head can provide improved quality of samples during inference, leading to better performance. To this end, we first analyze the supervision gap between the two heads. Due to the randomness during training, we initiate our examination in the beginning with two heads initialized with the same values and producing the same predictions, i.e., one-to-one head and one-to-many head generate the same p and IoU for each prediction-instance pair. We note that the regression targets of two branches do not conflict, as matched predictions share the same targets and unmatched predictions are ignored. The supervision gap thus lies in the different classification targets. Given an instance, we denote its largest IoU with predictions as u∗, and the largest one-to-many and one-to-one matching scores as m∗",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Trong cơ chế gán nhãn kép, nhánh một-cho-nhiều cung cấp tín hiệu giám sát phong phú hơn nhiều so với nhánh một-cho-một. Về mặt trực giác, nếu có thể hài hòa hóa tín hiệu giám sát của đầu một-cho-một với đầu một-cho-nhiều, ta có thể định hướng tối ưu đầu một-cho-một theo đúng chiều tối ưu của đầu một-cho-nhiều. Nhờ đó, đầu một-cho-một tạo ra các mẫu dự đoán chất lượng cao hơn khi suy luận, giúp cải thiện độ chính xác tổng thể. Để thực hiện điều này, chúng tôi trước hết phân tích khoảng cách giám sát giữa hai đầu. Do tính ngẫu nhiên khi huấn luyện, ta bắt đầu xét hai đầu có cùng khởi tạo và sinh cùng dự đoán (cùng p và IoU cho mỗi cặp dự đoán–vật thể). Nhận thấy mục tiêu hồi quy của hai nhánh không xung đột (các dự đoán khớp dùng chung đích còn dự đoán không khớp bị bỏ qua), nên khoảng cách giám sát chỉ nằm ở mục tiêu phân loại. Với mỗi đối tượng, ta ký hiệu IoU lớn nhất với các dự đoán là u*, còn điểm khớp lớn nhất của nhánh một-cho-nhiều và một-cho-một là m*.",
+        "ja": "デュアルラベル割り当てでは、一対多分岐は一対一分岐に比べてはるかに豊かな教師信号を提供する。直感的には、一対一ヘッドの教師信号を一対多ヘッドの教師信号と調和させることができれば、一対一ヘッドを一対多ヘッドの最適化方向へ導くことができる。その結果、推論時に一対一ヘッドがより高品質なサンプルを出力でき、検出性能が向上する。この目的で、まず両ヘッド間の教師ギャップ（supervision gap）を解析する。同じ初期値・同じ予測（同一のpとIoU）から出発すると、回帰ターゲットは両分岐間で競合しないため、教師ギャップは分類ターゲットの相違に集約される。各物体の最大IoUをu*、両分岐の最大マッチングスコアをm*と表記する。"
       },
       "explanation": {
         "vi": null,
@@ -1241,8 +1027,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0046",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0036",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
@@ -1260,8 +1046,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0047",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0037",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
@@ -1279,8 +1065,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0048",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0038",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
@@ -1298,15 +1084,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0049",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0039",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "for task aligned loss as in [21, 65, 29, 70, 15]. The supervision gap between two branches can thus be derived by the 1-Wasserstein distance [46] of different classification objectives, i.e.,",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "đối với hàm mất mát căn chỉnh tác vụ (task aligned loss). Từ đó, khoảng cách giám sát giữa hai nhánh được suy ra thông qua khoảng cách 1-Wasserstein giữa hai mục tiêu phân loại khác nhau.",
+        "ja": "（task aligned loss）。したがって、2つの分岐間の教師ギャップは異なる分類目標間の1-Wasserstein距離として導出できる。"
       },
       "explanation": {
         "vi": null,
@@ -1317,15 +1103,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0050",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0040",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4
       ],
       "text": "We can observe that the gap decreases as to2m,i increases, i.e., i ranks higher within Ω. It reaches the minimum when to2m,i=u∗, i.e., i is the best positive sample in Ω, as shown in Fig. 2.(a). To achieve this, we present the consistent matching metric, i.e., αo2o=r · αo2m and βo2o=r · βo2m, which implies mo2o=mr",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Có thể thấy khoảng cách giám sát giảm dần khi t_o2m,i tăng (tức dự đoán i xếp hạng càng cao trong Ω) và đạt cực tiểu khi t_o2m,i = u* (i là mẫu dương tốt nhất của nhánh một-cho-nhiều). Để đảm bảo điều này, chúng tôi đề xuất thước đo khớp nhất quán α_o2o = r · α_o2m và β_o2o = r · β_o2m, suy ra m_o2o = m_o2m^r.",
+        "ja": "t_o2m,iが増加する（すなわちiがΩ内で上位に順位付けされる）ほどギャップは縮小し、iが最良の正例（t_o2m,i = u*）のときに最小となる。これを実現するため、α_o2o = r·α_o2m および β_o2o = r·β_o2m（すなわち m_o2o = m_o2m^r）という一貫したマッチング指標を提案する。"
       },
       "explanation": {
         "vi": null,
@@ -1338,16 +1124,16 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0051",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0041",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         4,
         5
       ],
       "text": "o2m. Therefore, the best positive sample for one-to-many head is also the best for one-to-one head. Consequently, both heads can be optimized consistently and harmoniously. For simplicity, we take r=1, by default, i.e., αo2o=αo2m and βo2o=βo2m. To verify the improved supervision alignment, we count the number of one-to-one matching pairs within the top-1 / 5 / 10 of the one-to-many results after training. As shown in Fig. 2.(b), the alignment is improved under the consistent matching metric. For a more comprehensive understanding of the mathematical proof, please refer to the appendix.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Do đó, mẫu dương tốt nhất của đầu một-cho-nhiều cũng chính là mẫu tốt nhất của đầu một-cho-một, giúp cả hai đầu được tối ưu nhất quán và hài hòa. Mặc định, chúng tôi chọn r = 1 (tức α_o2o = α_o2m và β_o2o = β_o2m). Kết quả thống kê trên Hình 2(b) xác nhận tỷ lệ cặp khớp một-cho-một nằm trong top-1/5/10 của nhánh một-cho-nhiều tăng rõ rệt khi dùng thước đo nhất quán.",
+        "ja": "これにより一対多ヘッドにとって最良の正例が一対一ヘッドにとっても最良となり、両ヘッドを調和的に最適化できる。簡便のためデフォルトでは r = 1 とする。図2(b)の通り、一貫したマッチング指標を用いることで一対一と一対多の整合性が明確に向上する。"
       },
       "explanation": {
         "vi": null,
@@ -1360,8 +1146,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0052",
-      "section": "Input",
+      "id": "arxiv-yolov10-p0042",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumbers": [
         5
       ],
@@ -1379,7 +1165,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0053",
+      "id": "arxiv-yolov10-p0043",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1398,15 +1184,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0054",
+      "id": "arxiv-yolov10-p0044",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
       ],
       "text": "In addition to the post-processing, the model architectures of YOLOs also pose great challenges to the efficiency-accuracy trade-offs [50, 8, 29]. Although previous works explore various design strategies, the comprehensive inspection for various components in YOLOs is still lacking. Consequently, the model architecture exhibits non-negligible computational redundancy and constrained capability, which impedes its potential for achieving high efficiency and performance. Here, we aim to holistically perform model designs for YOLOs from both efficiency and accuracy perspectives.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Bên cạnh khâu hậu xử lý, thiết kế kiến trúc của YOLO cũng tạo thách thức lớn trong cân bằng hiệu quả–độ chính xác. Do thiếu sự kiểm tra toàn diện các thành phần, mô hình vẫn tồn tại dư thừa tính toán đáng kể. Vì vậy, chúng tôi thực hiện thiết kế mô hình toàn diện trên cả hai góc độ hiệu quả và độ chính xác.",
+        "ja": "後処理に加え、YOLOのモデルアーキテクチャ自体も効率と精度のトレードオフにおける大きな課題である。本研究では効率と精度の両視点から構成要素を包括的に見直し設計を行う。"
       },
       "explanation": {
         "vi": null,
@@ -1417,7 +1203,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0055",
+      "id": "arxiv-yolov10-p0045",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1436,7 +1222,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0056",
+      "id": "arxiv-yolov10-p0046",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1455,15 +1241,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0057",
+      "id": "arxiv-yolov10-p0047",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
       ],
       "text": "architecture in YOLOs. However, they exhibit notable disparities in computational overhead. For example, the FLOPs and parameter count of the classification head (5.95G/1.51M) are 2.5× and 2.4× those of the regression head (2.34G/0.64M) in YOLOv8-S, respectively. However, after analyzing the impact of classification error and the regression error (seeing Tab. 6), we find that the regression head undertakes more significance for the performance of YOLOs. Consequently, we can reduce the overhead of classification head without worrying about hurting the performance greatly. Therefore, we simply adopt a lightweight architecture for the classification head, which consists of two depthwise separable convolutions [25, 9] with the kernel size of 3×3 followed by a 1×1 convolution.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Đầu phân loại và đầu hồi quy của YOLO có sự chênh lệch chi phí rất lớn: trong YOLOv8-S, FLOPs và số tham số của đầu phân loại (5.95G / 1.51M) gấp 2.5× và 2.4× đầu hồi quy (2.34G / 0.64M). Tuy nhiên, phân tích lỗi cho thấy đầu hồi quy mới mang ý nghĩa quyết định hơn. Vì vậy, chúng tôi dùng đầu phân loại nhẹ gồm 2 lớp tích chập tách biệt theo chiều sâu (depthwise separable conv 3×3) nối với 1 lớp 1×1.",
+        "ja": "YOLOv8-Sでは分類ヘッドの計算量・パラメータ数（5.95G/1.51M）が回帰ヘッド（2.34G/0.64M）の2.5倍・2.4倍を占めるが、精度への寄与は回帰ヘッドの方が大きい。そこで分類ヘッドを3×3のDepthwise Separable畳み込み2層＋1×1畳み込み1層に軽量化する。"
       },
       "explanation": {
         "vi": null,
@@ -1474,7 +1260,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0058",
+      "id": "arxiv-yolov10-p0048",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1493,7 +1279,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0059",
+      "id": "arxiv-yolov10-p0049",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1512,7 +1298,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0060",
+      "id": "arxiv-yolov10-p0050",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1531,15 +1317,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0061",
+      "id": "arxiv-yolov10-p0051",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
       ],
       "text": "2HWC2) and parameter count of O(18C2). Instead, we propose to decouple the spatial reduction and channel increase operations, enabling more efficient downsampling. Specifically, we firstly leverage the pointwise convolution to modulate the channel dimension and then utilize the depthwise convolution to perform spatial downsampling. This reduces the computational cost to O(2HWC2 +",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Để giảm chi phí ở tầng giảm mẫu (downsampling), chúng tôi tách rời hai phép toán giảm kích thước không gian và tăng số kênh: trước tiên dùng tích chập pointwise (1×1) điều chỉnh số kênh, sau đó dùng depthwise (3×3) để giảm độ phân giải không gian. Cách này giảm mạnh số phép tính và tham số đồng thời bảo toàn thông tin tốt hơn.",
+        "ja": "ダウンサンプリング層では空間縮小とチャネル増加を分離し、先にPointwise畳み込み（1×1）でチャネル数を変換してからDepthwise畳み込み（3×3）で空間解像度を下げる。これにより計算量とパラメータ数を大幅削減しつつ情報損失を抑える。"
       },
       "explanation": {
         "vi": null,
@@ -1550,7 +1336,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0062",
+      "id": "arxiv-yolov10-p0052",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1569,7 +1355,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0063",
+      "id": "arxiv-yolov10-p0053",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1588,7 +1374,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0064",
+      "id": "arxiv-yolov10-p0054",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1609,7 +1395,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0065",
+      "id": "arxiv-yolov10-p0055",
       "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         5
@@ -1628,103 +1414,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0066",
-      "section": "Split",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Split",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0067",
-      "section": "CIB",
-      "pageNumbers": [
-        6
-      ],
-      "text": "CIB",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0068",
-      "section": "CIB",
-      "pageNumbers": [
-        6
-      ],
-      "text": "CIB",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0069",
-      "section": "MHSA",
-      "pageNumbers": [
-        6
-      ],
-      "text": "MHSA",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0070",
-      "section": "FFN",
-      "pageNumbers": [
-        6
-      ],
-      "text": "FFN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0071",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0056",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
@@ -1744,8 +1435,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0072",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0057",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
@@ -1763,15 +1454,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0073",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0058",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
       "text": "observation suggests that simply applying the same block design for all stages is suboptimal for the best capacity-efficiency trade-off. To tackle this, we propose a rank-guided block design scheme which aims to decrease the complexity of stages that are shown to be redundant using compact architecture design. We first present a compact inverted block (CIB) structure, which adopts the cheap depthwise convolutions for spatial mixing and cost-effective pointwise convolutions for channel mixing, as shown in Fig. 3.(b). It can serve as the efficient basic building block, e.g., embedded in the ELAN structure [64, 21] (Fig. 3.(b)). Then, we advocate a rank-guided block allocation strategy to achieve the best efficiency while maintaining competitive capacity. Specifically, given a model, we sort its all stages based on their intrinsic ranks in ascending order. We further inspect the performance variation of replacing the basic block in the leading stage with CIB. If there is no performance degradation compared with the given model, we proceed with the replacement of the next stage and halt the process otherwise. Consequently, we can implement adaptive compact block designs across stages and model scales, achieving higher efficiency without compromising performance. Due to the page limit, we provide the details of the algorithm in the appendix.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Việc áp dụng cùng một khối kiến trúc giống hệt cho mọi tầng là chưa tối ưu. Chúng tôi đề xuất cơ chế thiết kế khối theo hạng nội tại (rank-guided block design), sử dụng khối nghịch đảo gọn nhẹ CIB (Compact Inverted Block) cho các tầng dư thừa được xác định dựa trên hạng số học từ thấp đến cao mà không làm suy giảm độ chính xác.",
+        "ja": "全ステージに同一ブロックを使う設計は最適ではない。固有ランクに基づくランク誘導ブロック設計を導入し、冗長性の高いステージを安価なDepthwise/Pointwise畳み込みで構成されたCIB（Compact Inverted Block）へ適応的に置換することで精度を維持しつつ効率を高める。"
       },
       "explanation": {
         "vi": null,
@@ -1784,8 +1475,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0074",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0059",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
@@ -1803,8 +1494,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0075",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0060",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
@@ -1822,15 +1513,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0076",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0061",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
       "text": "to enlarge the receptive field and enhance the model’s capability [10, 40, 39]. However, simply leveraging them in all stages may introduce contamination in shallow features used for detecting small objects, while also introducing significant I/O overhead and latency in high-resolution stages [8]. Therefore, we propose to leverage the large-kernel depthwise convolutions in CIB within the deep stages. Specifically, we increase the kernel size of the second 3×3 depthwise convolution in the CIB to 7×7, following [39]. Additionally, we employ the structural reparameterization technique [11, 10, 59] to bring another 3×3 depthwise convolution branch to alleviate the optimization issue without inference overhead. Furthermore, as the model size increases, its receptive field naturally expands, with the benefit of using large-kernel convolutions diminishing. Therefore, we only adopt large-kernel convolution for small model scales.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Tích chập chiều sâu kernel lớn (7×7) giúp mở rộng vùng tiếp nhận nhưng có thể gây nhiễu tầng nông phát hiện vật thể nhỏ. Do đó, chúng tôi chỉ đặt kernel 7×7 trong khối CIB ở các tầng sâu của các phiên bản mô hình nhỏ, kèm nhánh tái tham số hóa 3×3 để tối ưu mượt mà không tăng chi phí suy luận.",
+        "ja": "大カーネルDepthwise畳み込み（7×7）は受容野を拡大するが浅層に適用すると小物体検出を阻害し遅延を増やす。そのため小規模モデルの深層ステージのCIBにのみ7×7を採用し、推論負荷ゼロの構造再パラメータ化（3×3並列分岐）で学習安定性を確保する。"
       },
       "explanation": {
         "vi": null,
@@ -1841,8 +1532,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0077",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0062",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
@@ -1860,15 +1551,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0078",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0063",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         6
       ],
       "text": "to its remarkable global modeling capability [38, 14, 76]. However, it exhibits high computational complexity and memory footprint. To address this, in light of the prevalent attention head redundancy [69], we present an efficient partial self-attention (PSA) module design, as shown in Fig. 3.(c). Specifically, we evenly partition the features across channels into two parts after the 1×1 convolution. We only feed one part into the NPSA blocks comprised of multi-head self-attention module (MHSA) and feed-forward network (FFN). Two parts are then concatenated and fused by a 1×1 convolution. Besides, we follow [22] to assign the dimensions of the query and key to half of that of the value in MHSA and replace the LayerNorm [1] with BatchNorm [27] for fast inference. Furthermore, PSA is only placed after the Stage 4 with the lowest resolution, avoiding the excessive overhead from the",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Nhằm đưa khả năng mô hình hóa toàn cục của self-attention vào YOLO với chi phí thấp, chúng tôi đề xuất mô-đun Tự chú ý cục bộ (PSA — Partial Self-Attention). Đặc trưng sau lớp 1×1 được chia đôi theo kênh; chỉ một nửa đi qua các khối MHSA + FFN, sau đó ghép nối lại và hợp nhất bằng tích chập 1×1. PSA chỉ đặt sau Stage 4 (độ phân giải thấp nhất) để tránh độ phức tạp bậc hai.",
+        "ja": "自己アテンションの優れた大域モデリング能力を低コストで導入するため、部分自己アテンション（PSA）を提案する。特徴をチャネル方向に2分割し、片側のみMHSA＋FFNを通して結合・融合する。さらに解像度最小のStage 4直後に限定配置することで計算爆発を回避する。"
       },
       "explanation": {
         "vi": null,
@@ -1881,8 +1572,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0079",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0064",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         7
       ],
@@ -1900,8 +1591,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0080",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0065",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         7
       ],
@@ -1919,8 +1610,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0081",
-      "section": "FFN",
+      "id": "arxiv-yolov10-p0066",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         7
       ],
@@ -1938,7 +1629,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0082",
+      "id": "arxiv-yolov10-p0067",
       "section": "4 Experiments",
       "pageNumbers": [
         7
@@ -1957,7 +1648,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0083",
+      "id": "arxiv-yolov10-p0068",
       "section": "4.1 Implementation Details",
       "pageNumbers": [
         7
@@ -1976,7 +1667,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0084",
+      "id": "arxiv-yolov10-p0069",
       "section": "4.1 Implementation Details",
       "pageNumbers": [
         7
@@ -1995,7 +1686,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0085",
+      "id": "arxiv-yolov10-p0070",
       "section": "4.1 Implementation Details",
       "pageNumbers": [
         7
@@ -2014,7 +1705,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0086",
+      "id": "arxiv-yolov10-p0071",
       "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         7
@@ -2033,15 +1724,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0087",
+      "id": "arxiv-yolov10-p0072",
       "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         7
       ],
       "text": "As shown in Tab. 1, our YOLOv10 achieves the state-of-the-art performance and end-to-end latency across various model scales. We first compare YOLOv10 with our baseline models, i.e., YOLOv8. On N / S / M / L / X five variants, our YOLOv10 achieves 1.2% / 1.4% / 0.5% / 0.3% / 0.5% AP improvements, with 28% / 36% / 41% / 44% / 57% fewer parameters, 23% / 24% / 25% / 27% / 38% less calculations, and 70% / 65% / 50% / 41% / 37% lower latencies. Compared with other YOLOs,",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Như thể hiện trong Bảng 1, YOLOv10 đạt độ chính xác và độ trễ đầu-cuối dẫn đầu trên toàn bộ dải kích thước. So với baseline YOLOv8 ở 5 phiên bản N/S/M/L/X, YOLOv10 tăng 1.2% / 1.4% / 0.5% / 0.3% / 0.5% AP, đồng thời giảm 28–57% tham số, 23–38% FLOPs và 37–70% độ trễ suy luận.",
+        "ja": "表1に示す通り、YOLOv10は全モデルスケールで最先端の精度・エンドツーエンド遅延を達成した。YOLOv8比でN/S/M/L/XのAPが+0.3〜+1.4%向上しつつ、パラメータ数28〜57%削減・計算量23〜38%削減・レイテンシ37〜70%短縮を実現した。"
       },
       "explanation": {
         "vi": null,
@@ -2052,7 +1743,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0088",
+      "id": "arxiv-yolov10-p0073",
       "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
@@ -2071,7 +1762,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0089",
+      "id": "arxiv-yolov10-p0074",
       "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
@@ -2090,122 +1781,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0090",
-      "section": "YOLOv10-S",
-      "pageNumbers": [
-        8
-      ],
-      "text": "YOLOv10-S",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0091",
-      "section": "YOLOv10-S",
-      "pageNumbers": [
-        8
-      ],
-      "text": "11.2 28.6 44.9 7.07 2 ✓ 11.2 28.6 44.3 2.44 3 ✓ ✓ 6.2 20.8 44.5 2.31 4 ✓ ✓ ✓ 7.2 21.6 46.3 2.49 5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0092",
-      "section": "YOLOv10-M",
-      "pageNumbers": [
-        8
-      ],
-      "text": "YOLOv10-M",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0093",
-      "section": "YOLOv10-M",
-      "pageNumbers": [
-        8
-      ],
-      "text": "25.9 78.9 50.6 9.50 6 ✓ 25.9 78.9 50.3 5.22 7 ✓ ✓ 14.1 58.1 50.4 4.57 8 ✓ ✓ ✓ 15.4 59.1 51.1 4.74",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0094",
-      "section": "YOLOv10-M",
-      "pageNumbers": [
-        8
-      ],
-      "text": "✓ 44.9 7.07 ✓43.4 2.44 ✓ ✓44.3 2.44",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0095",
-      "section": "YOLOv10-M",
-      "pageNumbers": [
-        8
-      ],
-      "text": "0.5 2.0 42.7 0.25 3.0 44.3 0.5 4.0 44.2 0.25 6.0 43.5 0.5 6.0 44.3 1.0 6.0 43.9 0.5 8.0 44.0 1.0 12.0 44.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0096",
-      "section": "YOLOv10-M",
+      "id": "arxiv-yolov10-p0075",
+      "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
       ],
@@ -2223,8 +1800,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0097",
-      "section": "YOLOv10-M",
+      "id": "arxiv-yolov10-p0076",
+      "section": "4.2 Comparison with state-of-the-arts",
+      "pageNumbers": [
+        8
+      ],
+      "text": "αo2o βo2o APval αo2o βo2o APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0077",
+      "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
       ],
@@ -2242,8 +1838,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0098",
-      "section": "YOLOv10-M",
+      "id": "arxiv-yolov10-p0078",
+      "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
       ],
@@ -2261,8 +1857,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0099",
-      "section": "YOLOv10-M",
+      "id": "arxiv-yolov10-p0079",
+      "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
       ],
@@ -2280,8 +1876,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0100",
-      "section": "YOLOv10-M",
+      "id": "arxiv-yolov10-p0080",
+      "section": "4.2 Comparison with state-of-the-arts",
       "pageNumbers": [
         8
       ],
@@ -2299,7 +1895,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0101",
+      "id": "arxiv-yolov10-p0081",
       "section": "4.3 Model Analyses",
       "pageNumbers": [
         8
@@ -2318,15 +1914,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0102",
+      "id": "arxiv-yolov10-p0082",
       "section": "4.3 Model Analyses",
       "pageNumbers": [
         8
       ],
       "text": "Ablation study. We present the ablation results based on YOLOv10-S and YOLOv10-M in Tab. 2. It can be observed that our NMS-free training with consistent dual assignments significantly reduces the end-to-end latency of YOLOv10-S by 4.63ms, while maintaining competitive performance of 44.3% AP. Moreover, our efficiency driven model design leads to the reduction of 11.8 M parameters and 20.8 GFlOPs, with a considerable latency reduction of 0.65ms for YOLOv10-M, well showing its effectiveness. Furthermore, our accuracy driven model design achieves the notable improvements of 1.8 AP and 0.7 AP for YOLOv10-S and YOLOv10-M, alone with only 0.18ms and 0.17ms latency overhead, respectively, which well demonstrates its superiority.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Thực nghiệm loại bỏ (ablation) trên YOLOv10-S và YOLOv10-M cho thấy: huấn luyện không NMS với gán nhãn kép nhất quán giảm trực tiếp 4.63 ms độ trễ đầu-cuối của YOLOv10-S mà vẫn giữ 44.3% AP; thiết kế hướng hiệu quả giảm 11.8M tham số và 20.8 GFLOPs (giảm 0.65 ms trên bản M); thiết kế hướng độ chính xác tăng thêm 1.8 AP (bản S) và 0.7 AP (bản M) với phụ phí chỉ 0.17–0.18 ms.",
+        "ja": "アブレーション実験（表2）では、一貫したデュアル割り当てによるNMS不要学習がYOLOv10-Sのエンドツーエンド遅延を4.63ms削減しつつ44.3% APを維持。効率設計によりM版で11.8Mパラメータ・20.8 GFLOPs削減（-0.65ms）、精度設計によりわずか0.17〜0.18msの増加でS版+1.8 AP・M版+0.7 APの向上を確認した。"
       },
       "explanation": {
         "vi": null,
@@ -2337,7 +1933,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0103",
+      "id": "arxiv-yolov10-p0083",
       "section": "4.3 Model Analyses",
       "pageNumbers": [
         8
@@ -2356,27 +1952,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0104",
-      "section": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
-      "pageNumbers": [
-        9
-      ],
-      "text": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0105",
-      "section": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
+      "id": "arxiv-yolov10-p0084",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2396,8 +1973,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0106",
-      "section": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
+      "id": "arxiv-yolov10-p0085",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2415,12 +1992,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0107",
-      "section": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
+      "id": "arxiv-yolov10-p0086",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
-      "text": "Model APval Latency IRB 43.7 2.30 IRB-DW 44.2 2.30 ours 44.5 2.31",
+      "text": "base. +cls. APval 44.3 44.2 APval",
       "translations": {
         "vi": null,
         "ja": null
@@ -2434,46 +2011,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0108",
-      "section": "Stages with CIB APval",
-      "pageNumbers": [
-        9
-      ],
-      "text": "Stages with CIB APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0109",
-      "section": "Stages with CIB APval",
-      "pageNumbers": [
-        9
-      ],
-      "text": "empty 44.4 8 44.5 8,4, 44.5 8,4,7 44.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0110",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0087",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2493,8 +2032,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0111",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0088",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2512,8 +2051,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0112",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0089",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2531,8 +2070,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0113",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0090",
+      "section": "4.3 Model Analyses",
+      "pageNumbers": [
+        9
+      ],
+      "text": "w/o r is much higher than APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0091",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         9
       ],
@@ -2550,12 +2108,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0114",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0092",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
-      "text": "# Model APval Latency 1 base. 44.5/50.4 2.31/4.57 2 +L.k. 44.9/- 2.34/- 3 +PSA 46.3/51.1 2.49/4.74",
+      "text": "Table 10: Accuracy. for S/M.",
       "translations": {
         "vi": null,
         "ja": null
@@ -2569,8 +2127,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0115",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0093",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
@@ -2588,12 +2146,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0116",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0094",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
-      "text": "w/o L.k. w/ L.k. N 36.3 36.6 S 44.5 44.9 M 50.4 50.4",
+      "text": "# Model APval Latency 1 base. 44.5/50.4 2.31/4.57 2 +L.k. 44.9/- 2.34/- 3 +PSA 46.3/51.1 2.49/4.74",
       "translations": {
         "vi": null,
         "ja": null
@@ -2607,8 +2165,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0117",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0095",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
@@ -2626,8 +2184,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0118",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0096",
+      "section": "4.3 Model Analyses",
+      "pageNumbers": [
+        10
+      ],
+      "text": "w/o L.k. w/ L.k. N 36.3 36.6 S 44.5 44.9 M 50.4 50.4",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0097",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
@@ -2645,8 +2222,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0119",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0098",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
@@ -2666,8 +2243,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0120",
-      "section": "Stages with CIB APval",
+      "id": "arxiv-yolov10-p0099",
+      "section": "4.3 Model Analyses",
       "pageNumbers": [
         10
       ],
@@ -2685,7 +2262,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0121",
+      "id": "arxiv-yolov10-p0100",
       "section": "5 Conclusion",
       "pageNumbers": [
         10
@@ -2704,7 +2281,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0122",
+      "id": "arxiv-yolov10-p0101",
       "section": "5 Conclusion",
       "pageNumbers": [
         10
@@ -2723,7 +2300,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0123",
+      "id": "arxiv-yolov10-p0102",
       "section": "6 Acknowledgments",
       "pageNumbers": [
         10
@@ -2742,7 +2319,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0124",
+      "id": "arxiv-yolov10-p0103",
       "section": "6 Acknowledgments",
       "pageNumbers": [
         10
@@ -2761,7 +2338,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0125",
+      "id": "arxiv-yolov10-p0104",
       "section": "References",
       "pageNumbers": [
         11
@@ -2780,7 +2357,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0126",
+      "id": "arxiv-yolov10-p0105",
       "section": "References",
       "pageNumbers": [
         11
@@ -2799,7 +2376,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0127",
+      "id": "arxiv-yolov10-p0106",
       "section": "References",
       "pageNumbers": [
         11
@@ -2818,7 +2395,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0128",
+      "id": "arxiv-yolov10-p0107",
       "section": "References",
       "pageNumbers": [
         11
@@ -2837,7 +2414,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0129",
+      "id": "arxiv-yolov10-p0108",
       "section": "References",
       "pageNumbers": [
         11
@@ -2856,7 +2433,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0130",
+      "id": "arxiv-yolov10-p0109",
       "section": "References",
       "pageNumbers": [
         11
@@ -2875,7 +2452,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0131",
+      "id": "arxiv-yolov10-p0110",
       "section": "References",
       "pageNumbers": [
         11
@@ -2894,7 +2471,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0132",
+      "id": "arxiv-yolov10-p0111",
       "section": "References",
       "pageNumbers": [
         11
@@ -2913,7 +2490,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0133",
+      "id": "arxiv-yolov10-p0112",
       "section": "References",
       "pageNumbers": [
         11
@@ -2932,7 +2509,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0134",
+      "id": "arxiv-yolov10-p0113",
       "section": "References",
       "pageNumbers": [
         11
@@ -2951,7 +2528,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0135",
+      "id": "arxiv-yolov10-p0114",
       "section": "References",
       "pageNumbers": [
         11
@@ -2970,7 +2547,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0136",
+      "id": "arxiv-yolov10-p0115",
       "section": "References",
       "pageNumbers": [
         11
@@ -2989,7 +2566,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0137",
+      "id": "arxiv-yolov10-p0116",
       "section": "References",
       "pageNumbers": [
         11
@@ -3008,7 +2585,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0138",
+      "id": "arxiv-yolov10-p0117",
       "section": "References",
       "pageNumbers": [
         11
@@ -3027,7 +2604,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0139",
+      "id": "arxiv-yolov10-p0118",
       "section": "References",
       "pageNumbers": [
         11
@@ -3046,7 +2623,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0140",
+      "id": "arxiv-yolov10-p0119",
       "section": "References",
       "pageNumbers": [
         11
@@ -3065,7 +2642,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0141",
+      "id": "arxiv-yolov10-p0120",
+      "section": "References",
+      "pageNumbers": [
+        11
+      ],
+      "text": "preprint arXiv:2308.05480, 2023.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0121",
       "section": "References",
       "pageNumbers": [
         11
@@ -3084,7 +2680,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0142",
+      "id": "arxiv-yolov10-p0122",
       "section": "References",
       "pageNumbers": [
         11
@@ -3103,7 +2699,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0143",
+      "id": "arxiv-yolov10-p0123",
       "section": "References",
       "pageNumbers": [
         11
@@ -3122,7 +2718,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0144",
+      "id": "arxiv-yolov10-p0124",
       "section": "References",
       "pageNumbers": [
         11
@@ -3141,7 +2737,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0145",
+      "id": "arxiv-yolov10-p0125",
       "section": "References",
       "pageNumbers": [
         11
@@ -3160,7 +2756,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0146",
+      "id": "arxiv-yolov10-p0126",
       "section": "References",
       "pageNumbers": [
         11
@@ -3179,7 +2775,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0147",
+      "id": "arxiv-yolov10-p0127",
       "section": "References",
       "pageNumbers": [
         11
@@ -3198,7 +2794,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0148",
+      "id": "arxiv-yolov10-p0128",
       "section": "References",
       "pageNumbers": [
         11
@@ -3217,7 +2813,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0149",
+      "id": "arxiv-yolov10-p0129",
       "section": "References",
       "pageNumbers": [
         11
@@ -3236,7 +2832,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0150",
+      "id": "arxiv-yolov10-p0130",
       "section": "References",
       "pageNumbers": [
         11
@@ -3255,7 +2851,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0151",
+      "id": "arxiv-yolov10-p0131",
       "section": "References",
       "pageNumbers": [
         11
@@ -3274,7 +2870,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0152",
+      "id": "arxiv-yolov10-p0132",
       "section": "References",
       "pageNumbers": [
         11
@@ -3293,7 +2889,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0153",
+      "id": "arxiv-yolov10-p0133",
       "section": "References",
       "pageNumbers": [
         11
@@ -3312,7 +2908,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0154",
+      "id": "arxiv-yolov10-p0134",
       "section": "References",
       "pageNumbers": [
         11
@@ -3331,7 +2927,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0155",
+      "id": "arxiv-yolov10-p0135",
       "section": "References",
       "pageNumbers": [
         11
@@ -3350,7 +2946,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0156",
+      "id": "arxiv-yolov10-p0136",
       "section": "References",
       "pageNumbers": [
         11
@@ -3369,7 +2965,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0157",
+      "id": "arxiv-yolov10-p0137",
       "section": "References",
       "pageNumbers": [
         11
@@ -3388,7 +2984,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0158",
+      "id": "arxiv-yolov10-p0138",
       "section": "References",
       "pageNumbers": [
         11
@@ -3407,7 +3003,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0159",
+      "id": "arxiv-yolov10-p0139",
       "section": "References",
       "pageNumbers": [
         12
@@ -3426,7 +3022,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0160",
+      "id": "arxiv-yolov10-p0140",
       "section": "References",
       "pageNumbers": [
         12
@@ -3445,7 +3041,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0161",
+      "id": "arxiv-yolov10-p0141",
       "section": "References",
       "pageNumbers": [
         12
@@ -3464,7 +3060,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0162",
+      "id": "arxiv-yolov10-p0142",
+      "section": "References",
+      "pageNumbers": [
+        12
+      ],
+      "text": "vision, pages 1440–1448, 2015.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0143",
       "section": "References",
       "pageNumbers": [
         12
@@ -3483,7 +3098,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0163",
+      "id": "arxiv-yolov10-p0144",
       "section": "References",
       "pageNumbers": [
         12
@@ -3502,7 +3117,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0164",
+      "id": "arxiv-yolov10-p0145",
       "section": "References",
       "pageNumbers": [
         12
@@ -3521,7 +3136,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0165",
+      "id": "arxiv-yolov10-p0146",
       "section": "References",
       "pageNumbers": [
         12
@@ -3540,7 +3155,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0166",
+      "id": "arxiv-yolov10-p0147",
       "section": "References",
       "pageNumbers": [
         12
@@ -3559,7 +3174,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0167",
+      "id": "arxiv-yolov10-p0148",
       "section": "References",
       "pageNumbers": [
         12
@@ -3578,7 +3193,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0168",
+      "id": "arxiv-yolov10-p0149",
       "section": "References",
       "pageNumbers": [
         12
@@ -3597,7 +3212,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0169",
+      "id": "arxiv-yolov10-p0150",
       "section": "References",
       "pageNumbers": [
         12
@@ -3616,7 +3231,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0170",
+      "id": "arxiv-yolov10-p0151",
       "section": "References",
       "pageNumbers": [
         12
@@ -3635,7 +3250,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0171",
+      "id": "arxiv-yolov10-p0152",
       "section": "References",
       "pageNumbers": [
         12
@@ -3654,7 +3269,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0172",
+      "id": "arxiv-yolov10-p0153",
       "section": "References",
       "pageNumbers": [
         12
@@ -3673,7 +3288,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0173",
+      "id": "arxiv-yolov10-p0154",
       "section": "References",
       "pageNumbers": [
         12
@@ -3692,7 +3307,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0174",
+      "id": "arxiv-yolov10-p0155",
       "section": "References",
       "pageNumbers": [
         12
@@ -3711,7 +3326,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0175",
+      "id": "arxiv-yolov10-p0156",
       "section": "References",
       "pageNumbers": [
         12
@@ -3730,7 +3345,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0176",
+      "id": "arxiv-yolov10-p0157",
       "section": "References",
       "pageNumbers": [
         12
@@ -3749,7 +3364,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0177",
+      "id": "arxiv-yolov10-p0158",
       "section": "References",
       "pageNumbers": [
         12
@@ -3768,7 +3383,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0178",
+      "id": "arxiv-yolov10-p0159",
       "section": "References",
       "pageNumbers": [
         12
@@ -3787,7 +3402,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0179",
+      "id": "arxiv-yolov10-p0160",
       "section": "References",
       "pageNumbers": [
         12
@@ -3806,7 +3421,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0180",
+      "id": "arxiv-yolov10-p0161",
       "section": "References",
       "pageNumbers": [
         12
@@ -3825,7 +3440,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0181",
+      "id": "arxiv-yolov10-p0162",
       "section": "References",
       "pageNumbers": [
         12
@@ -3844,7 +3459,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0182",
+      "id": "arxiv-yolov10-p0163",
       "section": "References",
       "pageNumbers": [
         12
@@ -3863,7 +3478,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0183",
+      "id": "arxiv-yolov10-p0164",
       "section": "References",
       "pageNumbers": [
         12
@@ -3882,7 +3497,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0184",
+      "id": "arxiv-yolov10-p0165",
       "section": "References",
       "pageNumbers": [
         12
@@ -3901,7 +3516,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0185",
+      "id": "arxiv-yolov10-p0166",
       "section": "References",
       "pageNumbers": [
         12
@@ -3920,7 +3535,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0186",
+      "id": "arxiv-yolov10-p0167",
       "section": "References",
       "pageNumbers": [
         12
@@ -3939,7 +3554,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0187",
+      "id": "arxiv-yolov10-p0168",
       "section": "References",
       "pageNumbers": [
         12
@@ -3958,7 +3573,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0188",
+      "id": "arxiv-yolov10-p0169",
       "section": "References",
       "pageNumbers": [
         12
@@ -3977,7 +3592,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0189",
+      "id": "arxiv-yolov10-p0170",
       "section": "References",
       "pageNumbers": [
         12
@@ -3996,7 +3611,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0190",
+      "id": "arxiv-yolov10-p0171",
       "section": "References",
       "pageNumbers": [
         13
@@ -4015,7 +3630,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0191",
+      "id": "arxiv-yolov10-p0172",
       "section": "References",
       "pageNumbers": [
         13
@@ -4034,7 +3649,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0192",
+      "id": "arxiv-yolov10-p0173",
       "section": "References",
       "pageNumbers": [
         13
@@ -4053,7 +3668,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0193",
+      "id": "arxiv-yolov10-p0174",
       "section": "References",
       "pageNumbers": [
         13
@@ -4072,7 +3687,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0194",
+      "id": "arxiv-yolov10-p0175",
       "section": "References",
       "pageNumbers": [
         13
@@ -4091,7 +3706,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0195",
+      "id": "arxiv-yolov10-p0176",
       "section": "References",
       "pageNumbers": [
         13
@@ -4110,7 +3725,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0196",
+      "id": "arxiv-yolov10-p0177",
       "section": "References",
       "pageNumbers": [
         13
@@ -4129,7 +3744,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0197",
+      "id": "arxiv-yolov10-p0178",
       "section": "References",
       "pageNumbers": [
         13
@@ -4148,7 +3763,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0198",
+      "id": "arxiv-yolov10-p0179",
       "section": "References",
       "pageNumbers": [
         13
@@ -4167,7 +3782,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0199",
+      "id": "arxiv-yolov10-p0180",
       "section": "References",
       "pageNumbers": [
         13
@@ -4186,7 +3801,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0200",
+      "id": "arxiv-yolov10-p0181",
       "section": "References",
       "pageNumbers": [
         13
@@ -4205,7 +3820,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0201",
+      "id": "arxiv-yolov10-p0182",
       "section": "References",
       "pageNumbers": [
         13
@@ -4224,7 +3839,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0202",
+      "id": "arxiv-yolov10-p0183",
       "section": "References",
       "pageNumbers": [
         13
@@ -4243,7 +3858,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0203",
+      "id": "arxiv-yolov10-p0184",
       "section": "References",
       "pageNumbers": [
         13
@@ -4262,7 +3877,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0204",
+      "id": "arxiv-yolov10-p0185",
       "section": "References",
       "pageNumbers": [
         13
@@ -4281,7 +3896,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0205",
+      "id": "arxiv-yolov10-p0186",
       "section": "References",
       "pageNumbers": [
         13
@@ -4300,7 +3915,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0206",
+      "id": "arxiv-yolov10-p0187",
       "section": "References",
       "pageNumbers": [
         13
@@ -4319,7 +3934,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0207",
+      "id": "arxiv-yolov10-p0188",
       "section": "References",
       "pageNumbers": [
         13
@@ -4338,7 +3953,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0208",
+      "id": "arxiv-yolov10-p0189",
       "section": "References",
       "pageNumbers": [
         13
@@ -4357,7 +3972,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0209",
+      "id": "arxiv-yolov10-p0190",
       "section": "References",
       "pageNumbers": [
         13
@@ -4376,7 +3991,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0210",
+      "id": "arxiv-yolov10-p0191",
       "section": "References",
       "pageNumbers": [
         13
@@ -4395,7 +4010,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0211",
+      "id": "arxiv-yolov10-p0192",
       "section": "References",
       "pageNumbers": [
         13
@@ -4414,7 +4029,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0212",
+      "id": "arxiv-yolov10-p0193",
       "section": "References",
       "pageNumbers": [
         13
@@ -4433,7 +4048,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0213",
+      "id": "arxiv-yolov10-p0194",
       "section": "References",
       "pageNumbers": [
         13
@@ -4452,7 +4067,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0214",
+      "id": "arxiv-yolov10-p0195",
       "section": "References",
       "pageNumbers": [
         13
@@ -4471,7 +4086,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0215",
+      "id": "arxiv-yolov10-p0196",
       "section": "References",
       "pageNumbers": [
         13
@@ -4490,7 +4105,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0216",
+      "id": "arxiv-yolov10-p0197",
       "section": "References",
       "pageNumbers": [
         13
@@ -4509,7 +4124,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0217",
+      "id": "arxiv-yolov10-p0198",
       "section": "References",
       "pageNumbers": [
         13
@@ -4528,7 +4143,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0218",
+      "id": "arxiv-yolov10-p0199",
       "section": "References",
       "pageNumbers": [
         13
@@ -4547,7 +4162,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0219",
+      "id": "arxiv-yolov10-p0200",
       "section": "References",
       "pageNumbers": [
         13
@@ -4566,7 +4181,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0220",
+      "id": "arxiv-yolov10-p0201",
       "section": "References",
       "pageNumbers": [
         13
@@ -4585,7 +4200,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0221",
+      "id": "arxiv-yolov10-p0202",
       "section": "References",
       "pageNumbers": [
         13
@@ -4604,7 +4219,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0222",
+      "id": "arxiv-yolov10-p0203",
       "section": "References",
       "pageNumbers": [
         14
@@ -4623,7 +4238,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0223",
+      "id": "arxiv-yolov10-p0204",
       "section": "References",
       "pageNumbers": [
         14
@@ -4642,7 +4257,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0224",
+      "id": "arxiv-yolov10-p0205",
       "section": "References",
       "pageNumbers": [
         14
@@ -4661,7 +4276,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0225",
+      "id": "arxiv-yolov10-p0206",
       "section": "References",
       "pageNumbers": [
         14
@@ -4680,7 +4295,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0226",
+      "id": "arxiv-yolov10-p0207",
       "section": "References",
       "pageNumbers": [
         14
@@ -4699,7 +4314,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0227",
+      "id": "arxiv-yolov10-p0208",
       "section": "References",
       "pageNumbers": [
         14
@@ -4718,7 +4333,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0228",
+      "id": "arxiv-yolov10-p0209",
       "section": "References",
       "pageNumbers": [
         14
@@ -4737,7 +4352,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0229",
+      "id": "arxiv-yolov10-p0210",
       "section": "References",
       "pageNumbers": [
         14
@@ -4756,7 +4371,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0230",
+      "id": "arxiv-yolov10-p0211",
       "section": "References",
       "pageNumbers": [
         14
@@ -4775,7 +4390,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0231",
+      "id": "arxiv-yolov10-p0212",
       "section": "References",
       "pageNumbers": [
         14
@@ -4794,7 +4409,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0232",
+      "id": "arxiv-yolov10-p0213",
       "section": "References",
       "pageNumbers": [
         14
@@ -4813,7 +4428,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0233",
+      "id": "arxiv-yolov10-p0214",
       "section": "References",
       "pageNumbers": [
         14
@@ -4832,7 +4447,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0234",
+      "id": "arxiv-yolov10-p0215",
       "section": "References",
       "pageNumbers": [
         14
@@ -4851,7 +4466,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0235",
+      "id": "arxiv-yolov10-p0216",
       "section": "References",
       "pageNumbers": [
         14
@@ -4870,7 +4485,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0236",
+      "id": "arxiv-yolov10-p0217",
       "section": "References",
       "pageNumbers": [
         14
@@ -4889,7 +4504,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0237",
+      "id": "arxiv-yolov10-p0218",
       "section": "References",
       "pageNumbers": [
         14
@@ -4908,7 +4523,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0238",
+      "id": "arxiv-yolov10-p0219",
       "section": "References",
       "pageNumbers": [
         14
@@ -4927,7 +4542,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0239",
+      "id": "arxiv-yolov10-p0220",
       "section": "References",
       "pageNumbers": [
         14
@@ -4946,7 +4561,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0240",
+      "id": "arxiv-yolov10-p0221",
       "section": "References",
       "pageNumbers": [
         14
@@ -4965,7 +4580,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0241",
+      "id": "arxiv-yolov10-p0222",
       "section": "References",
       "pageNumbers": [
         14
@@ -4984,7 +4599,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0242",
+      "id": "arxiv-yolov10-p0223",
       "section": "References",
       "pageNumbers": [
         14
@@ -5003,7 +4618,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0243",
+      "id": "arxiv-yolov10-p0224",
       "section": "References",
       "pageNumbers": [
         14
@@ -5022,7 +4637,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0244",
+      "id": "arxiv-yolov10-p0225",
       "section": "References",
       "pageNumbers": [
         14
@@ -5041,7 +4656,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0245",
+      "id": "arxiv-yolov10-p0226",
       "section": "References",
       "pageNumbers": [
         14
@@ -5060,7 +4675,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0246",
+      "id": "arxiv-yolov10-p0227",
       "section": "References",
       "pageNumbers": [
         14
@@ -5079,7 +4694,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0247",
+      "id": "arxiv-yolov10-p0228",
       "section": "References",
       "pageNumbers": [
         14
@@ -5098,7 +4713,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0248",
+      "id": "arxiv-yolov10-p0229",
       "section": "References",
       "pageNumbers": [
         14
@@ -5117,7 +4732,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0249",
+      "id": "arxiv-yolov10-p0230",
       "section": "References",
       "pageNumbers": [
         14
@@ -5136,7 +4751,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0250",
+      "id": "arxiv-yolov10-p0231",
       "section": "References",
       "pageNumbers": [
         14
@@ -5155,7 +4770,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0251",
+      "id": "arxiv-yolov10-p0232",
       "section": "References",
       "pageNumbers": [
         14
@@ -5174,7 +4789,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0252",
+      "id": "arxiv-yolov10-p0233",
       "section": "References",
       "pageNumbers": [
         14
@@ -5193,7 +4808,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0253",
+      "id": "arxiv-yolov10-p0234",
       "section": "References",
       "pageNumbers": [
         14
@@ -5212,7 +4827,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0254",
+      "id": "arxiv-yolov10-p0235",
       "section": "References",
       "pageNumbers": [
         15
@@ -5231,7 +4846,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0255",
+      "id": "arxiv-yolov10-p0236",
       "section": "References",
       "pageNumbers": [
         15
@@ -5250,7 +4865,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0256",
+      "id": "arxiv-yolov10-p0237",
       "section": "References",
       "pageNumbers": [
         15
@@ -5269,7 +4884,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0257",
+      "id": "arxiv-yolov10-p0238",
       "section": "References",
       "pageNumbers": [
         15
@@ -5288,7 +4903,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0258",
+      "id": "arxiv-yolov10-p0239",
       "section": "References",
       "pageNumbers": [
         15
@@ -5307,7 +4922,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0259",
+      "id": "arxiv-yolov10-p0240",
       "section": "References",
       "pageNumbers": [
         15
@@ -5326,7 +4941,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0260",
+      "id": "arxiv-yolov10-p0241",
       "section": "References",
       "pageNumbers": [
         15
@@ -5345,7 +4960,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0261",
+      "id": "arxiv-yolov10-p0242",
       "section": "References",
       "pageNumbers": [
         15
@@ -5364,7 +4979,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0262",
+      "id": "arxiv-yolov10-p0243",
       "section": "References",
       "pageNumbers": [
         15
@@ -5383,7 +4998,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0263",
+      "id": "arxiv-yolov10-p0244",
       "section": "References",
       "pageNumbers": [
         15
@@ -5402,7 +5017,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0264",
+      "id": "arxiv-yolov10-p0245",
       "section": "References",
       "pageNumbers": [
         15
@@ -5421,7 +5036,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0265",
+      "id": "arxiv-yolov10-p0246",
       "section": "References",
       "pageNumbers": [
         15
@@ -5440,7 +5055,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0266",
+      "id": "arxiv-yolov10-p0247",
       "section": "References",
       "pageNumbers": [
         15
@@ -5459,7 +5074,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0267",
+      "id": "arxiv-yolov10-p0248",
       "section": "References",
       "pageNumbers": [
         15
@@ -5478,7 +5093,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0268",
+      "id": "arxiv-yolov10-p0249",
       "section": "References",
       "pageNumbers": [
         15
@@ -5497,7 +5112,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0269",
+      "id": "arxiv-yolov10-p0250",
       "section": "References",
       "pageNumbers": [
         15
@@ -5516,7 +5131,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0270",
+      "id": "arxiv-yolov10-p0251",
       "section": "References",
       "pageNumbers": [
         15
@@ -5535,7 +5150,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0271",
+      "id": "arxiv-yolov10-p0252",
       "section": "References",
       "pageNumbers": [
         15
@@ -5554,7 +5169,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0272",
+      "id": "arxiv-yolov10-p0253",
       "section": "References",
       "pageNumbers": [
         15
@@ -5573,7 +5188,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0273",
+      "id": "arxiv-yolov10-p0254",
       "section": "References",
       "pageNumbers": [
         15
@@ -5592,7 +5207,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0274",
+      "id": "arxiv-yolov10-p0255",
       "section": "References",
       "pageNumbers": [
         15
@@ -5611,7 +5226,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0275",
+      "id": "arxiv-yolov10-p0256",
       "section": "References",
       "pageNumbers": [
         15
@@ -5630,7 +5245,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0276",
+      "id": "arxiv-yolov10-p0257",
       "section": "References",
       "pageNumbers": [
         15
@@ -5649,7 +5264,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0277",
+      "id": "arxiv-yolov10-p0258",
       "section": "References",
       "pageNumbers": [
         15
@@ -5668,7 +5283,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0278",
+      "id": "arxiv-yolov10-p0259",
       "section": "References",
       "pageNumbers": [
         15
@@ -5687,7 +5302,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0279",
+      "id": "arxiv-yolov10-p0260",
       "section": "References",
       "pageNumbers": [
         15
@@ -5706,7 +5321,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0280",
+      "id": "arxiv-yolov10-p0261",
       "section": "References",
       "pageNumbers": [
         15
@@ -5725,7 +5340,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0281",
+      "id": "arxiv-yolov10-p0262",
       "section": "References",
       "pageNumbers": [
         15
@@ -5744,7 +5359,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0282",
+      "id": "arxiv-yolov10-p0263",
       "section": "References",
       "pageNumbers": [
         15
@@ -5763,7 +5378,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0283",
+      "id": "arxiv-yolov10-p0264",
       "section": "A Appendix",
       "pageNumbers": [
         16
@@ -5782,7 +5397,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0284",
+      "id": "arxiv-yolov10-p0265",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5801,7 +5416,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0285",
+      "id": "arxiv-yolov10-p0266",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5820,7 +5435,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0286",
+      "id": "arxiv-yolov10-p0267",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5839,7 +5454,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0287",
+      "id": "arxiv-yolov10-p0268",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5858,7 +5473,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0288",
+      "id": "arxiv-yolov10-p0269",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5877,45 +5492,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0289",
-      "section": "A.1 Implementation Details",
-      "pageNumbers": [
-        16
-      ],
-      "text": "epochs 500 optimizer SGD momentum 0.937 weight decay 5×10−4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0290",
-      "section": "A.1 Implementation Details",
-      "pageNumbers": [
-        16
-      ],
-      "text": "warm-up epochs 3 warm-up momentum 0.8 warm-up bias learning rate 0.1 initial learning rate 10−2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0291",
+      "id": "arxiv-yolov10-p0270",
       "section": "A.1 Implementation Details",
       "pageNumbers": [
         16
@@ -5934,7 +5511,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0292",
+      "id": "arxiv-yolov10-p0271",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         16
@@ -5953,7 +5530,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0293",
+      "id": "arxiv-yolov10-p0272",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         16
@@ -5972,7 +5549,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0294",
+      "id": "arxiv-yolov10-p0273",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         16
@@ -5991,7 +5568,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0295",
+      "id": "arxiv-yolov10-p0274",
+      "section": "A.2 Details of Consistent Matching Metric",
+      "pageNumbers": [
+        16
+      ],
+      "text": "for j ∈Ωand to2o,i = u∗· mo2o,i",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0275",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         16
@@ -6010,7 +5606,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0296",
+      "id": "arxiv-yolov10-p0276",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         16
@@ -6029,7 +5625,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0297",
+      "id": "arxiv-yolov10-p0277",
       "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         17
@@ -6048,12 +5644,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0298",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0278",
+      "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         17
       ],
-      "text": "X|Ω|",
+      "text": "k∈Ωto2m,k −2 · I(i ∈Ω)to2m,i",
       "translations": {
         "vi": null,
         "ja": null
@@ -6064,11 +5660,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0299",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0279",
+      "section": "A.2 Details of Consistent Matching Metric",
       "pageNumbers": [
         17
       ],
@@ -6086,7 +5682,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0300",
+      "id": "arxiv-yolov10-p0280",
       "section": "1. Supposing i̸ ∈Ω, we can obtain:",
       "pageNumbers": [
         17
@@ -6105,26 +5701,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0301",
-      "section": "X|Ω|",
-      "pageNumbers": [
-        17
-      ],
-      "text": "X|Ω|",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0302",
+      "id": "arxiv-yolov10-p0281",
       "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
@@ -6143,27 +5720,8 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0303",
-      "section": "X|Ω|",
-      "pageNumbers": [
-        17
-      ],
-      "text": "X|Ω|",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov10-p0304",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0282",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
       ],
@@ -6181,8 +5739,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0305",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0283",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
       ],
@@ -6200,8 +5758,46 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0306",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0284",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
+      "pageNumbers": [
+        17
+      ],
+      "text": "mo2o = s · pαo2o · IoU(ˆb, b)βo2o",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0285",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
+      "pageNumbers": [
+        17
+      ],
+      "text": "= s · pr1·αo2m · IoU(ˆb, b)r2·βo2m",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0286",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
       ],
@@ -6219,8 +5815,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0307",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0287",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
+      "pageNumbers": [
+        17
+      ],
+      "text": "o2m · IoU(ˆb, b)(r2−r1)·βo2m",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov10-p0288",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
       ],
@@ -6238,8 +5853,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0308",
-      "section": "X|Ω|",
+      "id": "arxiv-yolov10-p0289",
+      "section": "2. Supposing i ∈Ω, we denote to2m,i = ˆtn and obtain:",
       "pageNumbers": [
         17
       ],
@@ -6257,7 +5872,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0309",
+      "id": "arxiv-yolov10-p0290",
       "section": "A.3 Details of Rank-Guided Block Design",
       "pageNumbers": [
         17
@@ -6276,7 +5891,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0310",
+      "id": "arxiv-yolov10-p0291",
       "section": "A.3 Details of Rank-Guided Block Design",
       "pageNumbers": [
         17
@@ -6295,7 +5910,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0311",
+      "id": "arxiv-yolov10-p0292",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         17
@@ -6314,7 +5929,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0312",
+      "id": "arxiv-yolov10-p0293",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         17
@@ -6333,7 +5948,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0313",
+      "id": "arxiv-yolov10-p0294",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         18
@@ -6352,7 +5967,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0314",
+      "id": "arxiv-yolov10-p0295",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         18
@@ -6371,7 +5986,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0315",
+      "id": "arxiv-yolov10-p0296",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         18
@@ -6390,7 +6005,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0316",
+      "id": "arxiv-yolov10-p0297",
       "section": "A.4 Training Cost Analyses",
       "pageNumbers": [
         18
@@ -6409,45 +6024,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0317",
-      "section": "A.4 Training Cost Analyses",
-      "pageNumbers": [
-        18
-      ],
-      "text": "Model Epoch Speed (epoch/hour) Time (hour)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0318",
-      "section": "A.4 Training Cost Analyses",
-      "pageNumbers": [
-        18
-      ],
-      "text": "YOLOv6-3.0-M 300 7.2 41.7 YOLOv8-M 500 18.3 27.3 YOLOv9-M 500 12.3 40.7 Gold-YOLO-M 300 4.7 63.8 YOLO-MS 300 7.1 42.3 YOLOv10-M-o2o 500 18.8 26.7 YOLOv10-M 500 17.2 29.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0319",
+      "id": "arxiv-yolov10-p0298",
       "section": "Model Latency",
       "pageNumbers": [
         18
@@ -6466,26 +6043,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0320",
-      "section": "Model Latency",
-      "pageNumbers": [
-        18
-      ],
-      "text": "YOLOv10-N 6.19ms YOLOv10-S 7.15ms YOLOv10-M 9.03ms YOLOv10-B 10.04ms YOLOv10-L 11.52ms YOLOv10-X 14.67ms",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0321",
+      "id": "arxiv-yolov10-p0299",
       "section": "Model Latency",
       "pageNumbers": [
         18
@@ -6504,7 +6062,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0322",
+      "id": "arxiv-yolov10-p0300",
       "section": "A.5 More Results on COCO",
       "pageNumbers": [
         18
@@ -6523,7 +6081,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0323",
+      "id": "arxiv-yolov10-p0301",
       "section": "A.5 More Results on COCO",
       "pageNumbers": [
         18
@@ -6542,7 +6100,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0324",
+      "id": "arxiv-yolov10-p0302",
       "section": "A.5 More Results on COCO",
       "pageNumbers": [
         18
@@ -6561,7 +6119,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0325",
+      "id": "arxiv-yolov10-p0303",
       "section": "A.5 More Results on COCO",
       "pageNumbers": [
         18
@@ -6580,7 +6138,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0326",
+      "id": "arxiv-yolov10-p0304",
       "section": "A.5 More Results on COCO",
       "pageNumbers": [
         18
@@ -6599,7 +6157,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0327",
+      "id": "arxiv-yolov10-p0305",
       "section": "A.6 Inference Efficiency Comparison on CPU",
       "pageNumbers": [
         18
@@ -6618,7 +6176,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0328",
+      "id": "arxiv-yolov10-p0306",
       "section": "A.6 Inference Efficiency Comparison on CPU",
       "pageNumbers": [
         18
@@ -6639,8 +6197,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0329",
-      "section": "A.6 Inference Efficiency Comparison on CPU",
+      "id": "arxiv-yolov10-p0307",
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         18
       ],
@@ -6655,11 +6213,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0330",
-      "section": "A.6 Inference Efficiency Comparison on CPU",
+      "id": "arxiv-yolov10-p0308",
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         18
       ],
@@ -6677,8 +6235,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0331",
-      "section": "A.6 Inference Efficiency Comparison on CPU",
+      "id": "arxiv-yolov10-p0309",
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumbers": [
         19
       ],
@@ -6696,7 +6254,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0332",
+      "id": "arxiv-yolov10-p0310",
       "section": "Model APval(%) APval",
       "pageNumbers": [
         19
@@ -6715,26 +6273,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0333",
-      "section": "Model APval(%) APval",
-      "pageNumbers": [
-        19
-      ],
-      "text": "YOLOv10-N 38.5 53.8 41.7 18.9 42.4 54.6 YOLOv10-S 46.3 63.0 50.4 26.8 51.0 63.8 YOLOv10-M 51.1 68.1 55.8 33.8 56.5 67.0 YOLOv10-B 52.5 69.6 57.2 35.1 57.8 68.5 YOLOv10-L 53.2 70.1 58.1 35.8 58.5 69.4 YOLOv10-X 54.4 71.3 59.3 37.0 59.8 70.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0334",
+      "id": "arxiv-yolov10-p0311",
       "section": "Model APval(%) APval",
       "pageNumbers": [
         19
@@ -6753,8 +6292,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0335",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0312",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6769,11 +6308,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0336",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0313",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6791,8 +6330,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0337",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0314",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6810,8 +6349,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0338",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0315",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6829,8 +6368,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0339",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0316",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6845,11 +6384,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0340",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0317",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         19
       ],
@@ -6867,27 +6406,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0341",
-      "section": "Model APval(%) APval",
-      "pageNumbers": [
-        20
-      ],
-      "text": "100 200 300 400 500 Latency on CPU (ms)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov10-p0342",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0318",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         20
       ],
@@ -6905,8 +6425,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0343",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0319",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         20
       ],
@@ -6926,8 +6446,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0344",
-      "section": "Model APval(%) APval",
+      "id": "arxiv-yolov10-p0320",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumbers": [
         20
       ],
@@ -6947,7 +6467,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0345",
+      "id": "arxiv-yolov10-p0321",
       "section": "A.8 Visualization Results",
       "pageNumbers": [
         20
@@ -6966,7 +6486,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0346",
+      "id": "arxiv-yolov10-p0322",
       "section": "A.8 Visualization Results",
       "pageNumbers": [
         20
@@ -6987,7 +6507,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0347",
+      "id": "arxiv-yolov10-p0323",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         20
@@ -7006,7 +6526,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov10-p0348",
+      "id": "arxiv-yolov10-p0324",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         20
@@ -7025,7 +6545,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0349",
+      "id": "arxiv-yolov10-p0325",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         20
@@ -7044,7 +6564,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0350",
+      "id": "arxiv-yolov10-p0326",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         21
@@ -7063,7 +6583,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0351",
+      "id": "arxiv-yolov10-p0327",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         21
@@ -7082,7 +6602,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov10-p0352",
+      "id": "arxiv-yolov10-p0328",
       "section": "A.9 Contribution, Limitation, and Broader Impact",
       "pageNumbers": [
         21
@@ -7103,294 +6623,6 @@
   ],
   "figures": [
     {
-      "id": "yolov10-page-4-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-04-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 4,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-6-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-06-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-3",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-03.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-4",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-04.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-5",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-05.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-9-image-6",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-09-image-06.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-3",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-03.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-4",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-04.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-5",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-05.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-6",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-06.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-7",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-07.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov10-page-20-image-8",
-      "number": null,
-      "path": "/papers/demo/yolov10/images/page-20-image-08.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 20,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
       "id": "yolov10-figure-1-page-1",
       "number": 1,
       "path": "/papers/demo/yolov10/images/figure-01-page-01.png",
@@ -7403,7 +6635,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "YOLOv10: Real-Time End-to-End Object Detection",
+      "section": "Unsectioned",
       "pageNumber": 1,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -7421,7 +6653,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Backbone PAN",
+      "section": "3.1 Consistent Dual Assignments for NMS-free Training",
       "pageNumber": 4,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -7439,7 +6671,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Split",
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
       "pageNumber": 6,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -7457,7 +6689,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "YOLOv10-N YOLOv10-S YOLOv10-M YOLOv10-B YOLOv10-L YOLOv10-X",
+      "section": "4.3 Model Analyses",
       "pageNumber": 9,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -7475,7 +6707,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Model APval(%) APval",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumber": 20,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -7493,25 +6725,311 @@
         "vi": null,
         "ja": null
       },
-      "section": "Model APval(%) APval",
+      "section": "Model #Param.(M) FLOPs(G) APval(%) Latency(ms)",
       "pageNumber": 20,
       "extractionType": "rendered-page-crop",
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "yolov10-table-1-page-7",
+      "number": 1,
+      "path": "/papers/demo/yolov10/images/table-01-page-07.png",
+      "caption": {
+        "en": "Table 1: Comparisons with state-of-the-arts. Latency is measured using official pre-trained models. Latencyf denotes the latency in the forward process of model without post-processing. † means the results of YOLOv10 with the original one-to-many training using NMS. All results below are without the additional advanced training techniques like knowledge distillation or PGI for fair comparisons.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "3.2 Holistic Efficiency-Accuracy Driven Model Design",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-2-page-8",
+      "number": 2,
+      "path": "/papers/demo/yolov10/images/table-02-page-08.png",
+      "caption": {
+        "en": "Table 2: Ablation study with YOLOv10-S and YOLOv10-M on COCO.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Comparison with state-of-the-arts",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-3-page-8",
+      "number": 3,
+      "path": "/papers/demo/yolov10/images/table-03-page-08.png",
+      "caption": {
+        "en": "Table 3: Dual assign.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Comparison with state-of-the-arts",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-4-page-8",
+      "number": 4,
+      "path": "/papers/demo/yolov10/images/table-04-page-08.png",
+      "caption": {
+        "en": "Table 4: Matching metric.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Comparison with state-of-the-arts",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-5-page-8",
+      "number": 5,
+      "path": "/papers/demo/yolov10/images/table-05-page-08.png",
+      "caption": {
+        "en": "Table 5: Efficiency. for YOLOv10-S/M.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Comparison with state-of-the-arts",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-7-page-9",
+      "number": 7,
+      "path": "/papers/demo/yolov10/images/table-07-page-09.png",
+      "caption": {
+        "en": "Table 7: Results of d.s.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-8-page-9",
+      "number": 8,
+      "path": "/papers/demo/yolov10/images/table-08-page-09.png",
+      "caption": {
+        "en": "Table 8: Results of CIB.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-9-page-9",
+      "number": 9,
+      "path": "/papers/demo/yolov10/images/table-09-page-09.png",
+      "caption": {
+        "en": "Table 9: Rank-guided.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-6-page-9",
+      "number": 6,
+      "path": "/papers/demo/yolov10/images/table-06-page-09.png",
+      "caption": {
+        "en": "Table 6: cls. results.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-10-page-10",
+      "number": 10,
+      "path": "/papers/demo/yolov10/images/table-10-page-10.png",
+      "caption": {
+        "en": "Table 10: Accuracy. for S/M.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 10,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-11-page-10",
+      "number": 11,
+      "path": "/papers/demo/yolov10/images/table-11-page-10.png",
+      "caption": {
+        "en": "Table 11: L.k. results.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 10,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-12-page-10",
+      "number": 12,
+      "path": "/papers/demo/yolov10/images/table-12-page-10.png",
+      "caption": {
+        "en": "Table 12: L.k. usage.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 10,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-13-page-10",
+      "number": 13,
+      "path": "/papers/demo/yolov10/images/table-13-page-10.png",
+      "caption": {
+        "en": "Table 13: PSA results.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3 Model Analyses",
+      "pageNumber": 10,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-14-page-16",
+      "number": 14,
+      "path": "/papers/demo/yolov10/images/table-14-page-16.png",
+      "caption": {
+        "en": "Table 14: Hyper-parameters of YOLOv10.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A Appendix",
+      "pageNumber": 16,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-15-page-18",
+      "number": 15,
+      "path": "/papers/demo/yolov10/images/table-15-page-18.png",
+      "caption": {
+        "en": "Table 15: Training cost analyses on 8 NVIDIA 3090 GPUs.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.4 Training Cost Analyses",
+      "pageNumber": 18,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-16-page-18",
+      "number": 16,
+      "path": "/papers/demo/yolov10/images/table-16-page-18.png",
+      "caption": {
+        "en": "Table 16: Latency with NMS.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.4 Training Cost Analyses",
+      "pageNumber": 18,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-17-page-19",
+      "number": 17,
+      "path": "/papers/demo/yolov10/images/table-17-page-19.png",
+      "caption": {
+        "en": "Table 17: Detailed performance of YOLOv10 on COCO.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
+      "pageNumber": 19,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-18-page-19",
+      "number": 18,
+      "path": "/papers/demo/yolov10/images/table-18-page-19.png",
+      "caption": {
+        "en": "Table 18: Comparisons with more lightweight detectors.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
+      "pageNumber": 19,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "yolov10-table-19-page-19",
+      "number": 19,
+      "path": "/papers/demo/yolov10/images/table-19-page-19.png",
+      "caption": {
+        "en": "Table 19: Performance comparisons under 300 training epochs.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.7 More Analyses for Holistic Efficiency-Accuracy Driven Model Design",
+      "pageNumber": 19,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 21,
-    "paragraphCount": 303,
-    "figureImageCount": 22,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 0,
+    "paragraphCount": 299,
+    "figureImageCount": 6,
+    "tableCount": 19,
+    "tableTextBlocksSkipped": 17,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:46:47.138678+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:16.590755+00:00",
+    "tableImageCount": 19,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      5,
+      10,
+      14,
+      15,
+      17,
+      18,
+      19
+    ]
   },
   "sourceMetadata": {
     "title": "YOLOv10: Real-Time End-to-End Object Detection",
@@ -7533,5 +7051,6 @@
     "paperUrl": "https://arxiv.org/abs/2405.14458v2",
     "pdfUrl": "https://arxiv.org/pdf/2405.14458v2",
     "arxivId": "2405.14458"
-  }
+  },
+  "localPdfUrl": "/papers/demo/yolov10/paper.pdf"
 }

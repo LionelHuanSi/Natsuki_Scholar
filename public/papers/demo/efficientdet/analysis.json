@@ -8,29 +8,17 @@
   "paragraphs": [
     "EfﬁcientDet: Scalable and Efﬁcient Object Detection",
     "Mingxing Tan Ruoming Pang Quoc V. Le Google Research, Brain Team {tanmingxing, rpang, qvl}@google.com",
+    "arXiv:1911.09070v7 [cs.CV] 27 Jul 2020",
     "Abstract",
     "Model efﬁciency has become increasingly important in computer vision. In this paper, we systematically study neural network architecture design choices for object detection and propose several key optimizations to improve efﬁciency. First, we propose a weighted bi-directional feature pyramid network (BiFPN), which allows easy and fast multiscale feature fusion; Second, we propose a compound scaling method that uniformly scales the resolution, depth, and width for all backbone, feature network, and box/class prediction networks at the same time. Based on these optimizations and better backbones, we have developed a new family of object detectors, called EfﬁcientDet, which consistently achieve much better efﬁciency than prior art across a wide spectrum of resource constraints. In particular, with singlemodel and single-scale, our EfﬁcientDet-D7 achieves stateof-the-art 55.1 AP on COCO test-dev with 77M parameters and 410B FLOPs1, being 4x – 9x smaller and using 13x – 42x fewer FLOPs than previous detectors. Code is available at https://github.com/google/automl/tree/ master/efficientdet.",
     "1. Introduction",
     "Tremendous progresses have been made in recent years towards more accurate object detection; meanwhile, stateof-the-art object detectors also become increasingly more expensive. For example, the latest AmoebaNet-based NASFPN detector [45] requires 167M parameters and 3045B FLOPs (30x more than RetinaNet [24]) to achieve state-ofthe-art accuracy. The large model sizes and expensive computation costs deter their deployment in many real-world applications such as robotics and self-driving cars where model size and latency are highly constrained. Given these real-world resource constraints, model efﬁciency becomes increasingly important for object detection.",
     "There have been many previous works aiming to develop more efﬁcient detector architectures, such as one-",
     "1Similar to [14, 39], FLOPs denotes number of multiply-adds.",
-    "0 200 400 600 800 1000 1200 FLOPs (Billions)",
-    "COCO AP",
-    "D1",
-    "D5",
-    "EfﬁcientDet-D7 D6",
-    "D2",
-    "D4",
-    "D3",
-    "YOLOv3",
-    "Mask R-CNN",
-    "RetinaNet",
-    "EfﬁcientDet-D0 33.8 2.5B YOLOv3 [34] 33.0 71B (28x) EfﬁcientDet-D1 39.6 6.1B RetinaNet [24] 39.2 97B (16x) EfﬁcientDet-D7x† 55.1 410B AmoebaNet+ NAS-FPN +AA [45]† 50.7 3045B (13x)",
     "Figure 1: Model FLOPs vs. COCO accuracy – All numbers are for single-model single-scale. Our EfﬁcientDet achieves new state-of-the-art 55.1% COCO AP with much fewer parameters and FLOPs than previous detectors. More studies on different backbones and FPN/NAS-FPN/BiFPN are in Table 4 and 5. Complete results are in Table 2.",
     "stage [27, 33, 34, 24] and anchor-free detectors [21, 44, 40], or compress existing models [28, 29]. Although these methods tend to achieve better efﬁciency, they usually sacriﬁce accuracy. Moreover, most previous works only focus on a speciﬁc or a small range of resource requirements, but the variety of real-world applications, from mobile devices to datacenters, often demand different resource constraints.",
     "A natural question is: Is it possible to build a scalable detection architecture with both higher accuracy and better efﬁciency across a wide spectrum of resource constraints (e.g., from 3B to 300B FLOPs)? This paper aims to tackle this problem by systematically studying various design choices of detector architectures. Based on the onestage detector paradigm, we examine the design choices for backbone, feature fusion, and class/box network, and identify two main challenges:",
     "Challenge 1: efﬁcient multi-scale feature fusion – Since introduced in [23], FPN has been widely used for multi-",
-    "arXiv:1911.09070v7 [cs.CV] 27 Jul 2020",
     "scale feature fusion. Recently, PANet [26], NAS-FPN [10], and other studies [20, 18, 42] have developed more network structures for cross-scale feature fusion. While fusing different input features, most previous works simply sum them up without distinction; however, since these different input features are at different resolutions, we observe they usually contribute to the fused output feature unequally. To address this issue, we propose a simple yet highly effective weighted bi-directional feature pyramid network (BiFPN), which introduces learnable weights to learn the importance of different input features, while repeatedly applying topdown and bottom-up multi-scale feature fusion.",
     "Challenge 2: model scaling – While previous works mainly rely on bigger backbone networks [24, 35, 34, 10] or larger input image sizes [13, 45] for higher accuracy, we observe that scaling up feature network and box/class prediction network is also critical when taking into account both accuracy and efﬁciency. Inspired by recent works [39], we propose a compound scaling method for object detectors, which jointly scales up the resolution/depth/width for all backbone, feature network, box/class prediction network.",
     "Finally, we also observe that the recently introduced EfﬁcientNets [39] achieve better efﬁciency than previous commonly used backbones. Combining EfﬁcientNet backbones with our propose BiFPN and compound scaling, we have developed a new family of object detectors, named EfﬁcientDet, which consistently achieve better accuracy with much fewer parameters and FLOPs than previous object detectors. Figure 1 and Figure 4 show the performance comparison on COCO dataset [25]. Under similar accuracy constraint, our EfﬁcientDet uses 28x fewer FLOPs than YOLOv3 [34], 30x fewer FLOPs than RetinaNet [24], and 19x fewer FLOPs than the recent ResNet based NAS-FPN [10]. In particular, with single-model and single test-time scale, our EfﬁcientDet-D7 achieves state-of-the-art 55.1 AP with 77M parameters and 410B FLOPs, outperforming previous best detector [45] by 4 AP while being 2.7x smaller and using 7.4x fewer FLOPs. Our EfﬁcientDet is also up to 4x to 11x faster on GPU/CPU than previous detectors. With simple modiﬁcations, we also demonstrate that our single-model single-scale EfﬁcientDet achieves 81.74% mIOU accuracy with 18B FLOPs on Pascal VOC 2012 semantic segmentation, outperforming DeepLabV3+ [6] by 1.7% better accuracy with 9.8x fewer FLOPs.",
@@ -43,32 +31,11 @@
     "In this section, we ﬁrst formulate the multi-scale feature fusion problem, and then introduce the main ideas for our proposed BiFPN: efﬁcient bidirectional cross-scale connections and weighted feature fusion.",
     "3.1. Problem Formulation",
     "Multi-scale feature fusion aims to aggregate features at different resolutions. Formally, given a list of multi-scale features⃗P in = (P in",
-    "li represents the feature at level li, our goal is to ﬁnd a transformation f that can effectively aggregate different features and output a list of new features:⃗P out = f(⃗P in). As a concrete example,",
-    "P7",
-    "P6",
-    "P5",
-    "P4",
-    "P3",
+    "li represents the feature at level li, our goal is to ﬁnd a transformation f that can effectively aggregate different features and output a list of new features:⃗P out = f(⃗P in). As a concrete example, repeated blocks repeated blocks",
     "(a) FPN (d) BiFPN (b) PANet (c) NAS-FPN",
-    "P7",
-    "P6",
-    "P5",
-    "P4",
-    "P3",
-    "P7",
-    "P6",
-    "P5",
-    "P4",
-    "P3",
-    "P7",
-    "P6",
-    "P5",
-    "P4",
-    "P3",
     "Figure 2: Feature network design – (a) FPN [23] introduces a top-down pathway to fuse multi-scale features from level 3 to 7 (P3 - P7); (b) PANet [26] adds an additional bottom-up pathway on top of FPN; (c) NAS-FPN [10] use neural architecture search to ﬁnd an irregular feature network topology and then repeatedly apply the same block; (d) is our BiFPN with better accuracy and efﬁciency trade-offs.",
     "Figure 2(a) shows the conventional top-down FPN [23]. It takes level 3-7 input features⃗P in = (P in",
     "i represents a feature level with resolution of 1/2i of the input images. For instance, if input resolution is 640x640, then P in",
-    "3 represents feature level 3 (640/23 = 80) with resolution 80x80, while P in",
     "7 represents feature level 7 with resolution 5x5. The conventional FPN aggregates multi-scale features in a top-down manner:",
     "where Resize is usually a upsampling or downsampling op for resolution matching, and Conv is usually a convolutional op for feature processing.",
     "3.2. Cross-Scale Connections",
@@ -78,10 +45,10 @@
     "3.3. Weighted Feature Fusion",
     "When fusing features with different resolutions, a common way is to ﬁrst resize them to the same resolution and then sum them up. Pyramid attention network [22] introduces global self-attention upsampling to recover pixel localization, which is further studied in [10]. All previous methods treat all input features equally without distinction. However, we observe that since different input features are at different resolutions, they usually contribute to the output feature unequally. To address this issue, we propose to add an additional weight for each input, and let the network to learn the importance of each input feature. Based on this idea, we consider three weighted fusion approaches: learnable weight that can be a scalar (per-feature), a vector (per-channel), or a multi-dimensional tensor (per-pixel). We ﬁnd a scale can achieve comparable accuracy to other approaches with minimal computational costs. However, since the scalar weight is unbounded, it could potentially cause training instability. Therefore, we resort to weight normalization to bound the value range of each weight.",
     "idea is to apply softmax to each weight, such that all weights are normalized to be a probability with value range from 0 to 1, representing the importance of each input. However, as shown in our ablation study in section 6.3, the extra softmax leads to signiﬁcant slowdown on GPU hardware. To minimize the extra latency cost, we further propose a fast fusion approach.",
+    "Fast normalized fusion: O = P",
     "wi ≥0 is ensured by applying a Relu after each wi, and ϵ = 0.0001 is a small value to avoid numerical instability. Similarly, the value of each normalized weight also falls between 0 and 1, but since there is no softmax operation here, it is much more efﬁcient. Our ablation study shows this fast fusion approach has very similar learning behavior and accuracy as the softmax-based fusion, but runs up to 30% faster on GPUs (Table 6).",
     "Our ﬁnal BiFPN integrates both the bidirectional crossscale connections and the fast normalized fusion. As a concrete example, here we describe the two fused features at level 6 for BiFPN shown in Figure 2(d):",
     "6 + w2 · Resize(P in 7 ) w1 + w2 + ϵ",
-    "1 · P in 6 + w′ 2 · P td 6 + w′ 3 · Resize(P out 5 ) w′",
     "6 is the intermediate feature at level 6 on the topdown pathway, and P out",
     "6 is the output feature at level 6 on the bottom-up pathway. All other features are constructed in a similar manner. Notably, to further improve the efﬁciency, we use depthwise separable convolution [7, 37] for feature fusion, and add batch normalization and activation after each convolution.",
     "4. EfﬁcientDet",
@@ -94,73 +61,28 @@
     "Backbone network – we reuse the same width/depth scaling coefﬁcients of EfﬁcientNet-B0 to B6 [39] such that we can easily reuse their ImageNet-pretrained checkpoints.",
     "BiFPN network – we linearly increase BiFPN depth Dbifpn (#layers) since depth needs to be rounded to small integers. For BiFPN width Wbifpn (#channels), exponentially grow BiFPN width Wbifpn (#channels) as similar to [39]. Speciﬁcally, we perform a grid search on a list of values {1.2, 1.25, 1.3, 1.35, 1.4, 1.45}, and pick the best value 1.35 as the BiFPN width scaling factor. Formally, BiFPN width and depth are scaled with the following equation:",
     "Box/class prediction network – we ﬁx their width to be always the same as BiFPN (i.e., Wpred = Wbifpn), but lin-",
-    "Input",
-    "BiFPN Layer",
     "Figure 3: EfﬁcientDet architecture – It employs EfﬁcientNet [39] as the backbone network, BiFPN as the feature network, and shared class/box prediction network. Both BiFPN layers and class/box net layers are repeated multiple times based on different resource constraints as shown in Table 1.",
     "early increase the depth (#layers) using equation:",
+    "Dbox = Dclass = 3 + ⌊φ/3⌋ (2)",
     "Input image resolution – Since feature level 3-7 are used in BiFPN, the input resolution must be dividable by 27 = 128, so we linearly increase resolutions using equation:",
     "Following Equations 1,2,3 with different φ, we have developed EfﬁcientDet-D0 (φ = 0) to D7 (φ = 7) as shown in Table 1, where D7 and D7x have the same BiFPN and head, but D7 uses higher resolution and D7x uses larger backbone network and one more feature level (from P3 to P8). Notably, our compound scaling is heuristic-based and might not be optimal, but we will show that this simple scaling method can signiﬁcantly improve efﬁciency than other single-dimension scaling methods in Figure 6.",
     "5. Experiments",
     "5.1. EfﬁcientDet for Object Detection",
     "We evaluate EfﬁcientDet on COCO 2017 detection datasets [25] with 118K training images. Each model is trained using SGD optimizer with momentum 0.9 and weight decay 4e-5. Learning rate is linearly increased from 0 to 0.16 in the ﬁrst training epoch and then annealed down using cosine decay rule. Synchronized batch norm is added after every convolution with batch norm decay 0.99 and epsilon 1e-3. Same as the [39], we use SiLU (Swish-1) activation [8, 15, 31] and exponential moving average with decay 0.9998. We also employ commonly-used focal loss [24] with α = 0.25 and γ = 1.5, and aspect ratio {1/2, 1,",
     "Input Backbone BiFPN Box/class size Network #channels #layers #layers Rinput Wbifpn Dbifpn Dclass",
-    "D0 (φ = 0) 512 B0 64 3 3 D1 (φ = 1) 640 B1 88 4 3 D2 (φ = 2) 768 B2 112 5 3 D3 (φ = 3) 896 B3 160 6 4 D4 (φ = 4) 1024 B4 224 7 4 D5 (φ = 5) 1280 B5 288 7 4 D6 (φ = 6) 1280 B6 384 8 5 D7 (φ = 7) 1536 B6 384 8 5 D7x 1536 B7 384 8 5",
     "Table 1: Scaling conﬁgs for EfﬁcientDet D0-D6 – φ is the compound coefﬁcient that controls all other scaling dimensions; BiFPN, box/class net, and input size are scaled up using equation 1, 2, 3 respectively.",
     "2}. During training, we apply horizontal ﬂipping and scale jittering [0.1, 2.0], which randomly rsizes images between 0.1x and 2.0x of the original size before cropping. We apply soft-NMS [3] for eval. For D0-D6, each model is trained for 300 epochs with total batch size 128 on 32 TPUv3 cores, but to push the envelope, we train D7/D7x for 600 epochs on 128 TPUv3 cores.",
     "Table 2 compares EfﬁcientDet with other object detectors, under the single-model single-scale settings with no test-time augmentation. We report accuracy for both test-dev (20K test images with no public ground-truth) and val with 5K validation images. Notably, model performance depends on both network architecture and trainning settings (see appendix), but for simplicity, we only reproduce RetinaNet using our trainers and refer other models from their papers. In general, our EfﬁcientDet achieves bet-",
-    "EfﬁcientDet-D0 (512) 34.6 53.0 37.1 34.3 3.9M 1x 2.5B 1x 12 10.2 YOLOv3 [34] 33.0 57.9 34.4 - - - 71B 28x - -",
-    "EfﬁcientDet-D1 (640) 40.5 59.1 43.7 40.2 6.6M 1x 6.1B 1x 16 13.5 RetinaNet-R50 (640) [24] 39.2 58.0 42.3 39.2 34M 6.7x 97B 16x 25 - RetinaNet-R101 (640)[24] 39.9 58.5 43.0 39.8 53M 8.0x 127B 21x 32 -",
-    "EfﬁcientDet-D2 (768) 43.9 62.7 47.6 43.5 8.1M 1x 11B 1x 23 17.7 Detectron2 Mask R-CNN R101-FPN [1] - - - 42.9 63M 7.7x 164B 15x - 56‡",
-    "Detectron2 Mask R-CNN X101-FPN [1] - - - 44.3 107M 13x 277B 25x - 103‡",
-    "EfﬁcientDet-D3 (896) 47.2 65.9 51.2 46.8 12M 1x 25B 1x 37 29.0 ResNet-50 + NAS-FPN (1024) [10] 44.2 - - - 60M 5.1x 360B 15x 64 - ResNet-50 + NAS-FPN (1280) [10] 44.8 - - - 60M 5.1x 563B 23x 99 - ResNet-50 + NAS-FPN (1280@384)[10] 45.4 - - - 104M 8.7x 1043B 42x 150 -",
-    "EfﬁcientDet-D4 (1024) 49.7 68.4 53.9 49.3 21M 1x 55B 1x 65 42.8 AmoebaNet+ NAS-FPN +AA(1280)[45] - - - 48.6 185M 8.8x 1317B 24x 246 -",
-    "EfﬁcientDet-D5 (1280) 51.5 70.5 56.1 51.3 34M 1x 135B 1x 128 72.5 Detectron2 Mask R-CNN X152 [1] - - - 50.2 - - - - - 234‡",
-    "EfﬁcientDet-D6 (1280) 52.6 71.5 57.2 52.2 52M 1x 226B 1x 169 92.8 AmoebaNet+ NAS-FPN +AA(1536)[45] - - - 50.7 209M 4.0x 3045B 13x 489 -",
     "EfﬁcientDet-D7 (1536) 53.7 72.4 58.4 53.4 52M 325B 232 122 EfﬁcientDet-D7x (1536) 55.1 74.3 59.9 54.4 77M 410B 285 153 We omit ensemble and test-time multi-scale results [30, 12]. RetinaNet APs are reproduced with our trainer and others are from papers. ‡Latency numbers with ‡ are from detectron2, and others are measured on the same machine (TensorFlow2.1 + CUDA10.1, no TensorRT).",
     "Table 2: EfﬁcientDet performance on COCO [25] – Results are for single-model single-scale. test-dev is the COCO test set and val is the validation set. Params and FLOPs denote the number of parameters and multiply-adds. Latency is for inference with batch size 1. AA denotes auto-augmentation [45]. We group models together if they have similar accuracy, and compare their model size, FLOPs, and latency in each group.",
     "ter efﬁciency than previous detectors, being 4x – 9x smaller and using 13x - 42x less FLOPs across a wide range of accuracy or resource constraints. On relatively low-accuracy regime, our EfﬁcientDet-D0 achieves similar accuracy as YOLOv3 with 28x fewer FLOPs. Compared to RetinaNet [24] and Mask-RCNN [13], our EfﬁcientDet achieves similar accuracy with up to 8x fewer parameters and 21x fewer FLOPs. On high-accuracy regime, our EfﬁcientDet also consistently outperforms recent object detectors [10, 45] with much fewer parameters and FLOPs. In particular, our single-model single-scale EfﬁcientDet-D7x achieves a new state-of-the-art 55.1 AP on test-dev, outperforming prior art by a large margin in both accuracy (+4 AP) and efﬁciency (7x fewer FLOPs).",
-    "In addition, we have also compared the inference latency on Titan-V FP32 , V100 GPU FP16, and single-thread CPU. Notably, our V100 latency is end-to-end including preprocessing and NMS postprocessing. Figure 4 illustrates the comparison on model size and GPU/CPU latency. For fair comparison, these ﬁgures only include results that are measured on the same machine with the same settings. Compared to previous detectors, EfﬁcientDet models are up to 4.1x faster on GPU and 10.8x faster on CPU, suggesting",
     "they are also efﬁcient on real-world hardware.",
     "5.2. EfﬁcientDet for Semantic Segmentation",
     "While our EfﬁcientDet models are mainly designed for object detection, we are also interested in their performance on other tasks such as semantic segmentation. Following [19], we modify our EfﬁcientDet model to keep feature level {P2, P3, ..., P7} in BiFPN, but only use P2 for the ﬁnal per-pixel classiﬁcation. For simplicity, here we only evaluate a EfﬁcientDet-D4 based model, which uses a ImageNet pretrained EfﬁcientNet-B4 backbone (similar size to ResNet-50). We set the channel size to 128 for BiFPN and 256 for classiﬁcation head. Both BiFPN and classiﬁcation head are repeated by 3 times.",
+    "In addition, we have also compared the inference latency on Titan-V FP32 , V100 GPU FP16, and single-thread CPU. Notably, our V100 latency is end-to-end including preprocessing and NMS postprocessing. Figure 4 illustrates the comparison on model size and GPU/CPU latency. For fair comparison, these ﬁgures only include results that are measured on the same machine with the same settings. Compared to previous detectors, EfﬁcientDet models are up to 4.1x faster on GPU and 10.8x faster on CPU, suggesting",
     "Table 3 shows the comparison between our models and previous DeepLabV3+ [6] on Pascal VOC 2012 [9]. Notably, we exclude those results with ensemble, testtime augmentation, or COCO pretraining. Under the same single-model single-scale settings, our model achieves 1.7% better accuracy with 9.8x fewer FLOPs than the prior art of DeepLabV3+ [6]. These results suggest that EfﬁcientDet is also quite promising for semantic segmentation.",
-    "COCO AP",
-    "Mask R-CNN",
-    "D0",
-    "D1",
-    "D2",
-    "D3",
-    "D4",
-    "D5",
-    "EfﬁcientDet-D6",
-    "RetinaNet",
-    "AN",
-    "Params Ratio",
-    "EfﬁcientDet-D1 7M RetinaNet [24] 53M 8.0x EfﬁcientDet-D3 12M ResNet + NASFPN [10] 104M 8.7x EfﬁcientDet-D6 52M AmoebaNet + NAS-FPN [45] 209M 4.0x",
-    "0.0 0.1 0.2 0.3 0.4 0.5 GPU latency (s)",
-    "COCO AP",
-    "D1",
-    "D2",
-    "D3",
-    "D4",
-    "D5",
-    "EfﬁcientDet-D6",
-    "RetinaNet",
-    "AN",
-    "LAT Ratio",
-    "EfﬁcientDet-D1 16ms RetinaNet [24] 32ms 2.0x EfﬁcientDet-D3 37ms ResNet + NASFPN [10] 150ms 4.1x EfﬁcientDet-D6 169ms AmoebaNet + NAS-FPN [45] 489ms 2.9x",
-    "COCO AP",
-    "D1",
-    "D2",
-    "D3",
-    "D4",
-    "D5",
-    "EfﬁcientDet-D6",
-    "RetinaNet",
-    "AN",
-    "LAT Ratio",
-    "EfﬁcientDet-D1 0.74s RetinaNet [24] 3.6s 4.9x EfﬁcientDet-D3 2.5s ResNet + NASFPN [10] 27s 11x EfﬁcientDet-D6 16s AmoebaNet + NAS-FPN [45] 83s 5.2x",
     "(c) CPU Latency Figure 4: Model size and inference latency comparison – Latency is measured with batch size 1 on the same machine equipped with a Titan V GPU and Xeon CPU. AN denotes AmoebaNet + NAS-FPN trained with auto-augmentation [45]. Our EfﬁcientDet models are 4x - 9x smaller, 2x - 4x faster on GPU, and 5x - 11x faster on CPU than other detectors.",
+    "Model mIOU Params FLOPs",
     "†A modiﬁed version of EfﬁcientDet-D4.",
     "Table 3: Performance comparison on Pascal VOC semantic segmentation.",
     "6. Ablation Study",
@@ -169,25 +91,21 @@
     "Since EfﬁcientDet uses both a powerful backbone and a new BiFPN, we want to understand how much each of them contributes to the accuracy and efﬁciency improvements. Table 4 compares the impact of backbone and BiFPN using RetinaNet training settings. Starting from a RetinaNet detector [24] with ResNet-50 [14] backbone and top-down FPN [23], we ﬁrst replace the backbone with EfﬁcientNetB3, which improves accuracy by about 3 AP with slightly less parameters and FLOPs. By further replacing FPN with our proposed BiFPN, we achieve additional 4 AP gain with much fewer parameters and FLOPs. These results suggest that EfﬁcientNet backbones and BiFPN are both crucial for our ﬁnal models.",
     "6.2. BiFPN Cross-Scale Connections",
     "Table 5 shows the accuracy and model complexity for feature networks with different cross-scale connections listed in Figure 2. Notably, the original FPN [23] and PANet [26] only have one top-down or bottom-up ﬂow, but for fair comparison, here we repeat each of them multiple",
-    "AP Parameters FLOPs",
-    "ResNet50 + FPN 37.0 34M 97B EfﬁcientNet-B3 + FPN 40.3 21M 75B EfﬁcientNet-B3 + BiFPN 44.4 12M 24B",
     "Table 4: Disentangling backbone and BiFPN – Starting from the standard RetinaNet (ResNet50+FPN), we ﬁrst replace the backbone with EfﬁcientNet-B3, and then replace the baseline FPN with our proposed BiFPN.",
     "times and replace all convs with depthwise separable convs, which is the same as BiFPN. We use the same backbone and class/box prediction network, and the same training settings for all experiments. As we can see, the conventional topdown FPN is inherently limited by the one-way information ﬂow and thus has the lowest accuracy. While repeated FPN+PANet achieves slightly better accuracy than NASFPN [10], it also requires more parameters and FLOPs. Our BiFPN achieves similar accuracy as repeated FPN+PANet, but uses much less parameters and FLOPs. With the additional weighted feature fusion, our BiFPN further achieves the best accuracy with fewer parameters and FLOPs.",
     "6.3. Softmax vs Fast Normalized Fusion",
     "As discussed in Section 3.3, we propose a fast normalized feature fusion approach to get ride of the expensive softmax while retaining the beneﬁts of normalized weights. Table 6 compares the softmax and fast normalized fusion approaches in three detectors with different model sizes. As shown in the results, our fast normalized fusion approach achieves similar accuracy as the softmax-based fusion, but runs 1.26x - 1.31x faster on GPUs.",
     "In order to further understand the behavior of softmaxbased and fast normalized fusion, Figure 5 illustrates the",
     "(c) Example Node 3 Figure 5: Softmax vs. fast normalized feature fusion – (a) - (c) shows normalized weights (i.e., importance) during training for three representative nodes; each node has two inputs (input1 & input2) and their normalized weights always sum up to 1.",
-    "Repeated top-down FPN 42.29 1.0x 1.0x Repeated FPN+PANet 44.08 1.0x 1.0x NAS-FPN 43.16 0.71x 0.72x Fully-Connected FPN 43.06 1.24x 1.21x BiFPN (w/o weighted) 43.94 0.88x 0.67x BiFPN (w/ weighted) 44.39 0.88x 0.68x",
+    "AP #Params #FLOPs ratio ratio",
     "Table 5: Comparison of different feature networks – Our weighted BiFPN achieves the best accuracy with fewer parameters and FLOPs.",
     "Model Softmax Fusion Fast Fusion Speedup AP AP (delta)",
-    "Model1 33.96 33.85 (-0.11) 1.28x Model2 43.78 43.77 (-0.01) 1.26x Model3 48.79 48.74 (-0.05) 1.31x",
     "Table 6: Comparison of different feature fusion – Our fast fusion achieves similar accuracy as softmax-based fusion, but runs 28% - 31% faster.",
     "learned weights for three feature fusion nodes randomly selected from the BiFPN layers in EfﬁcientDet-D3. Notably, the normalized weights (e.g., ewi/ P",
     "j ewj for softmaxbased fusion, and wi/(ϵ + P",
     "j wj) for fast normalized fusion) always sum up to 1 for all inputs. Interestingly, the normalized weights change rapidly during training, suggesting different features contribute to the feature fusion unequally. Despite the rapid change, our fast normalized fusion approach always shows very similar learning behavior to the softmax-based fusion for all three nodes.",
     "6.4. Compound Scaling",
     "As discussed in section 4.2, we employ a compound scaling method to jointly scale up all dimensions of depth/width/resolution for backbone, BiFPN, and box/class prediction networks. Figure 6 compares our compound scaling with other alternative methods that scale up a single dimension of resolution/depth/width. Although start-",
-    "COCO AP",
     "Compound Scaling Scale by image size Scale by #channels Scale by #BiFPN layers Scale by #box/class layers",
     "Figure 6: Comparison of different scaling methods – compound scaling achieves better accuracy and efﬁciency.",
     "ing from the same baseline detector, our compound scaling method achieves better efﬁciency than other methods, suggesting the beneﬁts of jointly scaling by better balancing difference architecture dimensions.",
@@ -242,27 +160,17 @@
     "Appendix",
     "1.1. Hyperparameters",
     "Neural network architecture and training hyperparamters are both crucial for object detection. Here we ablate two important hyperparamters: training epochs and multi-scale jittering, using RetinaNet-R50 and our EfﬁcientDet-D1. All other hyperparameters are kept the same as section 5.",
-    "30 90 300 600 Number of training epochs",
     "EfﬁcientDet-D1 RetinaNet-R50",
+    "30 90 300 600 Number of training epochs",
     "Figure 7: Accuracy vs. Training Epochs.",
     "Training Epochs: Many previous work only use a small number of epochs: for example, Detectron2 [1] trains each model with 12 epochs (1x schedule) in default, and at most 110 epochs (9x scahedule). Recent work [12] shows training longer is not helpful if using pretrained backbone networks; however, we observe training longer can signiﬁciantly improve accuracy in our settings. Figure 7 shows the performance comparison for different training epochs. We obseve: (1) both models beneﬁt from longer training until reaching 300 epochs; (2) longer training is particularly important for EfﬁcientDet, perhaps due to its small model",
     "size; (3) compared to the default 37 AP [24], our reproduced RetinaNet achieves higher accuracy (+2AP) using our training settings. In this paper, we mainly use 300 epochs for the good trade-off between accuracy and training time.",
     "Scale Jittering: A common training-time augmentation is to ﬁrst resize images and then crop them into ﬁxed size, known as scale jitterinig. Previous object detectors often use small jitters such as [0.8, 1.2], which randomly sample a scaling size between 0.8x to 1.2x of the original image size. However, we observe large jitters can improve accuracy if training longer. Figure 8 shows the results for different jitters: (1) when training with 30 epochs, a small jitter like [0.8, 1.2] performs quite good, and large jitters like [0.1, 2.0] actually hurts accuracy; (2) when training with 300 epochs, large jitters consistently improve accuracy, perhaps due to the stronger regularization. This paper uses a large jitter [0.1, 2.0] for all models.",
-    "no-jitter jitter[0.8, 1.2] jitter[0.5, 1.5] jitter[0.1, 2.0] 30",
     "EfﬁcientDet-D1 (300 epochs) EfﬁcientDet-D1 (30 epochs)",
     "Figure 8: Accuracy vs. Scale Jittering.",
     "1.2. Image Resolutions",
     "In addition to our compound scaling that progressively increases image sizes, we are also interested in the accuracy-latency trade-offs with ﬁxed image resolutions. Figure 9 compares EfﬁcientDet-D1 to D6 with ﬁxed and scaled resolutions. Surprisingly, their accuracy-latency trade-offs are very similar even though they have very different preferences: under similar accuracy constraints, models with ﬁxed resolutions require much more parameters, but less activations and peak memory usage, than those with scaled resolutions. With ﬁxed 640x640, our EfﬁcientDet-D6 achieves real-time 47.9AP at 34ms latency.",
-    "15 20 25 30 35 40 V100 GPU Latency (ms)",
-    "D2(768)",
-    "D3(896)",
-    "D4(1024)",
-    "D1(640)",
-    "D2(640)",
-    "D3(640)",
-    "D4(640)",
-    "D5(640)",
-    "D6(640)",
+    "Scaled resolution Fixed resolution",
     "Figure 9: Comparison for Fixed and Scaled Resolution – ﬁxed denotes 640x640 size and scaled denotes increased sizes."
   ],
   "dictionary": {},
@@ -285,7 +193,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-efficientdet-p0001",
-      "section": "EfﬁcientDet: Scalable and Efﬁcient Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -300,11 +208,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-efficientdet-p0002",
-      "section": "EfﬁcientDet: Scalable and Efﬁcient Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -323,6 +231,25 @@
     },
     {
       "id": "arxiv-efficientdet-p0003",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:1911.09070v7 [cs.CV] 27 Jul 2020",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-efficientdet-p0004",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -341,15 +268,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0004",
+      "id": "arxiv-efficientdet-p0005",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "Model efﬁciency has become increasingly important in computer vision. In this paper, we systematically study neural network architecture design choices for object detection and propose several key optimizations to improve efﬁciency. First, we propose a weighted bi-directional feature pyramid network (BiFPN), which allows easy and fast multiscale feature fusion; Second, we propose a compound scaling method that uniformly scales the resolution, depth, and width for all backbone, feature network, and box/class prediction networks at the same time. Based on these optimizations and better backbones, we have developed a new family of object detectors, called EfﬁcientDet, which consistently achieve much better efﬁciency than prior art across a wide spectrum of resource constraints. In particular, with singlemodel and single-scale, our EfﬁcientDet-D7 achieves stateof-the-art 55.1 AP on COCO test-dev with 77M parameters and 410B FLOPs1, being 4x – 9x smaller and using 13x – 42x fewer FLOPs than previous detectors. Code is available at https://github.com/google/automl/tree/ master/efficientdet.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Hiệu quả mô hình ngày càng trở nên thiết yếu trong thị giác máy tính. Chúng tôi đề xuất hai cải tiến then chốt: mạng kim tự tháp đặc trưng hai chiều có trọng số (BiFPN) và phương pháp co giãn kép đồng bộ (compound scaling) độ phân giải, độ sâu và độ rộng. EfficientDet-D7 đạt 55.1 AP trên COCO test-dev với 77M tham số và 410B FLOPs — nhỏ hơn 4–9× và ít FLOPs hơn 13–42× các bộ phát hiện trước.",
+        "ja": "重み付き双方向特徴ピラミッド（BiFPN）と解像度・深さ・幅を統一的に拡張する複合スケーリングを提案する。EfficientDet-D7はCOCO test-devで55.1 APを達成し、従来比で4〜9倍小型・13〜42倍省計算量を実現した。"
       },
       "explanation": {
         "vi": null,
@@ -360,7 +287,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0005",
+      "id": "arxiv-efficientdet-p0006",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -379,7 +306,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0006",
+      "id": "arxiv-efficientdet-p0007",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -398,7 +325,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0007",
+      "id": "arxiv-efficientdet-p0008",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -417,7 +344,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0008",
+      "id": "arxiv-efficientdet-p0009",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -436,236 +363,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0009",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "0 200 400 600 800 1000 1200 FLOPs (Billions)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-efficientdet-p0010",
-      "section": "COCO AP",
-      "pageNumbers": [
-        1
-      ],
-      "text": "COCO AP",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0011",
-      "section": "D1",
-      "pageNumbers": [
-        1
-      ],
-      "text": "D1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0012",
-      "section": "D5",
-      "pageNumbers": [
-        1
-      ],
-      "text": "D5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0013",
-      "section": "EfﬁcientDet-D7 D6",
-      "pageNumbers": [
-        1
-      ],
-      "text": "EfﬁcientDet-D7 D6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0014",
-      "section": "D2",
-      "pageNumbers": [
-        1
-      ],
-      "text": "D2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0015",
-      "section": "D4",
-      "pageNumbers": [
-        1
-      ],
-      "text": "D4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0016",
-      "section": "D3",
-      "pageNumbers": [
-        1
-      ],
-      "text": "D3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0017",
-      "section": "YOLOv3",
-      "pageNumbers": [
-        1
-      ],
-      "text": "YOLOv3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0018",
-      "section": "Mask R-CNN",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Mask R-CNN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0019",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        1
-      ],
-      "text": "RetinaNet",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0020",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        1
-      ],
-      "text": "EfﬁcientDet-D0 33.8 2.5B YOLOv3 [34] 33.0 71B (28x) EfﬁcientDet-D1 39.6 6.1B RetinaNet [24] 39.2 97B (16x) EfﬁcientDet-D7x† 55.1 410B AmoebaNet+ NAS-FPN +AA [45]† 50.7 3045B (13x)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0021",
-      "section": "RetinaNet",
+      "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
@@ -685,8 +384,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0022",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0011",
+      "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
@@ -704,8 +403,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0023",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0012",
+      "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
@@ -723,8 +422,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0024",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0013",
+      "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
@@ -742,27 +441,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0025",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        1
-      ],
-      "text": "arXiv:1911.09070v7 [cs.CV] 27 Jul 2020",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0026",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0014",
+      "section": "1. Introduction",
       "pageNumbers": [
         2
       ],
@@ -780,8 +460,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0027",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0015",
+      "section": "1. Introduction",
       "pageNumbers": [
         2
       ],
@@ -799,8 +479,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0028",
-      "section": "RetinaNet",
+      "id": "arxiv-efficientdet-p0016",
+      "section": "1. Introduction",
       "pageNumbers": [
         2
       ],
@@ -820,7 +500,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0029",
+      "id": "arxiv-efficientdet-p0017",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -839,7 +519,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0030",
+      "id": "arxiv-efficientdet-p0018",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -858,7 +538,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0031",
+      "id": "arxiv-efficientdet-p0019",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -877,7 +557,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0032",
+      "id": "arxiv-efficientdet-p0020",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -896,7 +576,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0033",
+      "id": "arxiv-efficientdet-p0021",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -915,7 +595,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0034",
+      "id": "arxiv-efficientdet-p0022",
       "section": "3. BiFPN",
       "pageNumbers": [
         2
@@ -934,7 +614,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0035",
+      "id": "arxiv-efficientdet-p0023",
       "section": "3. BiFPN",
       "pageNumbers": [
         2
@@ -953,7 +633,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0036",
+      "id": "arxiv-efficientdet-p0024",
       "section": "3.1. Problem Formulation",
       "pageNumbers": [
         2
@@ -972,7 +652,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0037",
+      "id": "arxiv-efficientdet-p0025",
       "section": "3.1. Problem Formulation",
       "pageNumbers": [
         2
@@ -991,12 +671,13 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0038",
+      "id": "arxiv-efficientdet-p0026",
       "section": "3.1. Problem Formulation",
       "pageNumbers": [
-        2
+        2,
+        3
       ],
-      "text": "li represents the feature at level li, our goal is to ﬁnd a transformation f that can effectively aggregate different features and output a list of new features:⃗P out = f(⃗P in). As a concrete example,",
+      "text": "li represents the feature at level li, our goal is to ﬁnd a transformation f that can effectively aggregate different features and output a list of new features:⃗P out = f(⃗P in). As a concrete example, repeated blocks repeated blocks",
       "translations": {
         "vi": null,
         "ja": null
@@ -1010,103 +691,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0039",
-      "section": "P7",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0040",
-      "section": "P6",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0041",
-      "section": "P5",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0042",
-      "section": "P4",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0043",
-      "section": "P3",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0044",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0027",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1124,293 +710,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0045",
-      "section": "P7",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0046",
-      "section": "P6",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0047",
-      "section": "P5",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0048",
-      "section": "P4",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0049",
-      "section": "P3",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0050",
-      "section": "P7",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0051",
-      "section": "P6",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0052",
-      "section": "P5",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0053",
-      "section": "P4",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0054",
-      "section": "P3",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0055",
-      "section": "P7",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0056",
-      "section": "P6",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0057",
-      "section": "P5",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0058",
-      "section": "P4",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0059",
-      "section": "P3",
-      "pageNumbers": [
-        3
-      ],
-      "text": "P3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0060",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0028",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1430,8 +731,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0061",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0029",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1451,8 +752,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0062",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0030",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1470,27 +771,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0063",
-      "section": "P3",
-      "pageNumbers": [
-        3
-      ],
-      "text": "3 represents feature level 3 (640/23 = 80) with resolution 80x80, while P in",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0064",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0031",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1508,8 +790,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0065",
-      "section": "P3",
+      "id": "arxiv-efficientdet-p0032",
+      "section": "3.1. Problem Formulation",
       "pageNumbers": [
         3
       ],
@@ -1527,7 +809,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0066",
+      "id": "arxiv-efficientdet-p0033",
       "section": "3.2. Cross-Scale Connections",
       "pageNumbers": [
         3
@@ -1546,7 +828,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0067",
+      "id": "arxiv-efficientdet-p0034",
       "section": "3.2. Cross-Scale Connections",
       "pageNumbers": [
         3
@@ -1567,7 +849,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0068",
+      "id": "arxiv-efficientdet-p0035",
       "section": "3.2. Cross-Scale Connections",
       "pageNumbers": [
         3
@@ -1586,7 +868,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0069",
+      "id": "arxiv-efficientdet-p0036",
       "section": "3.2. Cross-Scale Connections",
       "pageNumbers": [
         3
@@ -1607,7 +889,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0070",
+      "id": "arxiv-efficientdet-p0037",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         3
@@ -1626,7 +908,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0071",
+      "id": "arxiv-efficientdet-p0038",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         3,
@@ -1646,7 +928,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0072",
+      "id": "arxiv-efficientdet-p0039",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1665,7 +947,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0073",
+      "id": "arxiv-efficientdet-p0040",
+      "section": "3.3. Weighted Feature Fusion",
+      "pageNumbers": [
+        4
+      ],
+      "text": "Fast normalized fusion: O = P",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-efficientdet-p0041",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1684,7 +985,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0074",
+      "id": "arxiv-efficientdet-p0042",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1705,7 +1006,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0075",
+      "id": "arxiv-efficientdet-p0043",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1724,26 +1025,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0076",
-      "section": "3.3. Weighted Feature Fusion",
-      "pageNumbers": [
-        4
-      ],
-      "text": "1 · P in 6 + w′ 2 · P td 6 + w′ 3 · Resize(P out 5 ) w′",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0077",
+      "id": "arxiv-efficientdet-p0044",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1762,7 +1044,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0078",
+      "id": "arxiv-efficientdet-p0045",
       "section": "3.3. Weighted Feature Fusion",
       "pageNumbers": [
         4
@@ -1781,7 +1063,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0079",
+      "id": "arxiv-efficientdet-p0046",
       "section": "4. EfﬁcientDet",
       "pageNumbers": [
         4
@@ -1800,7 +1082,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0080",
+      "id": "arxiv-efficientdet-p0047",
       "section": "4. EfﬁcientDet",
       "pageNumbers": [
         4
@@ -1819,7 +1101,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0081",
+      "id": "arxiv-efficientdet-p0048",
       "section": "4.1. EfﬁcientDet Architecture",
       "pageNumbers": [
         4
@@ -1838,7 +1120,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0082",
+      "id": "arxiv-efficientdet-p0049",
       "section": "4.1. EfﬁcientDet Architecture",
       "pageNumbers": [
         4
@@ -1859,7 +1141,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0083",
+      "id": "arxiv-efficientdet-p0050",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1878,7 +1160,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0084",
+      "id": "arxiv-efficientdet-p0051",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1897,7 +1179,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0085",
+      "id": "arxiv-efficientdet-p0052",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1916,7 +1198,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0086",
+      "id": "arxiv-efficientdet-p0053",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1935,7 +1217,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0087",
+      "id": "arxiv-efficientdet-p0054",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1954,7 +1236,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0088",
+      "id": "arxiv-efficientdet-p0055",
       "section": "4.2. Compound Scaling",
       "pageNumbers": [
         4
@@ -1973,46 +1255,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0089",
-      "section": "Input",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Input",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0090",
-      "section": "BiFPN Layer",
-      "pageNumbers": [
-        5
-      ],
-      "text": "BiFPN Layer",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0091",
-      "section": "BiFPN Layer",
+      "id": "arxiv-efficientdet-p0056",
+      "section": "4.2. Compound Scaling",
       "pageNumbers": [
         5
       ],
@@ -2032,8 +1276,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0092",
-      "section": "BiFPN Layer",
+      "id": "arxiv-efficientdet-p0057",
+      "section": "4.2. Compound Scaling",
       "pageNumbers": [
         5
       ],
@@ -2051,8 +1295,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0093",
-      "section": "BiFPN Layer",
+      "id": "arxiv-efficientdet-p0058",
+      "section": "4.2. Compound Scaling",
+      "pageNumbers": [
+        5
+      ],
+      "text": "Dbox = Dclass = 3 + ⌊φ/3⌋ (2)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-efficientdet-p0059",
+      "section": "4.2. Compound Scaling",
       "pageNumbers": [
         5
       ],
@@ -2070,8 +1333,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0094",
-      "section": "BiFPN Layer",
+      "id": "arxiv-efficientdet-p0060",
+      "section": "4.2. Compound Scaling",
       "pageNumbers": [
         5
       ],
@@ -2091,7 +1354,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0095",
+      "id": "arxiv-efficientdet-p0061",
       "section": "5. Experiments",
       "pageNumbers": [
         5
@@ -2110,7 +1373,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0096",
+      "id": "arxiv-efficientdet-p0062",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2129,7 +1392,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0097",
+      "id": "arxiv-efficientdet-p0063",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2148,7 +1411,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0098",
+      "id": "arxiv-efficientdet-p0064",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2167,26 +1430,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0099",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        5
-      ],
-      "text": "D0 (φ = 0) 512 B0 64 3 3 D1 (φ = 1) 640 B1 88 4 3 D2 (φ = 2) 768 B2 112 5 3 D3 (φ = 3) 896 B3 160 6 4 D4 (φ = 4) 1024 B4 224 7 4 D5 (φ = 5) 1280 B5 288 7 4 D6 (φ = 6) 1280 B6 384 8 5 D7 (φ = 7) 1536 B6 384 8 5 D7x 1536 B7 384 8 5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0100",
+      "id": "arxiv-efficientdet-p0065",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2205,7 +1449,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0101",
+      "id": "arxiv-efficientdet-p0066",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2224,7 +1468,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0102",
+      "id": "arxiv-efficientdet-p0067",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         5
@@ -2243,159 +1487,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0103",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D0 (512) 34.6 53.0 37.1 34.3 3.9M 1x 2.5B 1x 12 10.2 YOLOv3 [34] 33.0 57.9 34.4 - - - 71B 28x - -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0104",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D1 (640) 40.5 59.1 43.7 40.2 6.6M 1x 6.1B 1x 16 13.5 RetinaNet-R50 (640) [24] 39.2 58.0 42.3 39.2 34M 6.7x 97B 16x 25 - RetinaNet-R101 (640)[24] 39.9 58.5 43.0 39.8 53M 8.0x 127B 21x 32 -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0105",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D2 (768) 43.9 62.7 47.6 43.5 8.1M 1x 11B 1x 23 17.7 Detectron2 Mask R-CNN R101-FPN [1] - - - 42.9 63M 7.7x 164B 15x - 56‡",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0106",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Detectron2 Mask R-CNN X101-FPN [1] - - - 44.3 107M 13x 277B 25x - 103‡",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0107",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D3 (896) 47.2 65.9 51.2 46.8 12M 1x 25B 1x 37 29.0 ResNet-50 + NAS-FPN (1024) [10] 44.2 - - - 60M 5.1x 360B 15x 64 - ResNet-50 + NAS-FPN (1280) [10] 44.8 - - - 60M 5.1x 563B 23x 99 - ResNet-50 + NAS-FPN (1280@384)[10] 45.4 - - - 104M 8.7x 1043B 42x 150 -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0108",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D4 (1024) 49.7 68.4 53.9 49.3 21M 1x 55B 1x 65 42.8 AmoebaNet+ NAS-FPN +AA(1280)[45] - - - 48.6 185M 8.8x 1317B 24x 246 -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0109",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D5 (1280) 51.5 70.5 56.1 51.3 34M 1x 135B 1x 128 72.5 Detectron2 Mask R-CNN X152 [1] - - - 50.2 - - - - - 234‡",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0110",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "EfﬁcientDet-D6 (1280) 52.6 71.5 57.2 52.2 52M 1x 226B 1x 169 92.8 AmoebaNet+ NAS-FPN +AA(1536)[45] - - - 50.7 209M 4.0x 3045B 13x 489 -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0111",
+      "id": "arxiv-efficientdet-p0068",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         6
@@ -2414,7 +1506,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0112",
+      "id": "arxiv-efficientdet-p0069",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         6
@@ -2433,7 +1525,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0113",
+      "id": "arxiv-efficientdet-p0070",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         6
@@ -2452,26 +1544,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0114",
-      "section": "5.1. EfﬁcientDet for Object Detection",
-      "pageNumbers": [
-        6
-      ],
-      "text": "In addition, we have also compared the inference latency on Titan-V FP32 , V100 GPU FP16, and single-thread CPU. Notably, our V100 latency is end-to-end including preprocessing and NMS postprocessing. Figure 4 illustrates the comparison on model size and GPU/CPU latency. For fair comparison, these ﬁgures only include results that are measured on the same machine with the same settings. Compared to previous detectors, EfﬁcientDet models are up to 4.1x faster on GPU and 10.8x faster on CPU, suggesting",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0115",
+      "id": "arxiv-efficientdet-p0071",
       "section": "5.1. EfﬁcientDet for Object Detection",
       "pageNumbers": [
         6
@@ -2490,7 +1563,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0116",
+      "id": "arxiv-efficientdet-p0072",
       "section": "5.2. EfﬁcientDet for Semantic Segmentation",
       "pageNumbers": [
         6
@@ -2509,7 +1582,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0117",
+      "id": "arxiv-efficientdet-p0073",
       "section": "5.2. EfﬁcientDet for Semantic Segmentation",
       "pageNumbers": [
         6
@@ -2528,7 +1601,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0118",
+      "id": "arxiv-efficientdet-p0074",
+      "section": "5.2. EfﬁcientDet for Semantic Segmentation",
+      "pageNumbers": [
+        6
+      ],
+      "text": "In addition, we have also compared the inference latency on Titan-V FP32 , V100 GPU FP16, and single-thread CPU. Notably, our V100 latency is end-to-end including preprocessing and NMS postprocessing. Figure 4 illustrates the comparison on model size and GPU/CPU latency. For fair comparison, these ﬁgures only include results that are measured on the same machine with the same settings. Compared to previous detectors, EfﬁcientDet models are up to 4.1x faster on GPU and 10.8x faster on CPU, suggesting",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-efficientdet-p0075",
       "section": "5.2. EfﬁcientDet for Semantic Segmentation",
       "pageNumbers": [
         6
@@ -2547,692 +1639,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0119",
-      "section": "COCO AP",
-      "pageNumbers": [
-        7
-      ],
-      "text": "COCO AP",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0120",
-      "section": "Mask R-CNN",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Mask R-CNN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0121",
-      "section": "D0",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D0",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0122",
-      "section": "D1",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0123",
-      "section": "D2",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0124",
-      "section": "D3",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0125",
-      "section": "D4",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0126",
-      "section": "D5",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0127",
-      "section": "EfﬁcientDet-D6",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0128",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "RetinaNet",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0129",
-      "section": "AN",
-      "pageNumbers": [
-        7
-      ],
-      "text": "AN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0130",
-      "section": "Params Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Params Ratio",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0131",
-      "section": "Params Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D1 7M RetinaNet [24] 53M 8.0x EfﬁcientDet-D3 12M ResNet + NASFPN [10] 104M 8.7x EfﬁcientDet-D6 52M AmoebaNet + NAS-FPN [45] 209M 4.0x",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0132",
-      "section": "Params Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "0.0 0.1 0.2 0.3 0.4 0.5 GPU latency (s)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0133",
-      "section": "COCO AP",
-      "pageNumbers": [
-        7
-      ],
-      "text": "COCO AP",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0134",
-      "section": "D1",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0135",
-      "section": "D2",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0136",
-      "section": "D3",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0137",
-      "section": "D4",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0138",
-      "section": "D5",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0139",
-      "section": "EfﬁcientDet-D6",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0140",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "RetinaNet",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0141",
-      "section": "AN",
-      "pageNumbers": [
-        7
-      ],
-      "text": "AN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0142",
-      "section": "LAT Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "LAT Ratio",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0143",
-      "section": "LAT Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D1 16ms RetinaNet [24] 32ms 2.0x EfﬁcientDet-D3 37ms ResNet + NASFPN [10] 150ms 4.1x EfﬁcientDet-D6 169ms AmoebaNet + NAS-FPN [45] 489ms 2.9x",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0144",
-      "section": "COCO AP",
-      "pageNumbers": [
-        7
-      ],
-      "text": "COCO AP",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0145",
-      "section": "D1",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0146",
-      "section": "D2",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0147",
-      "section": "D3",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0148",
-      "section": "D4",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0149",
-      "section": "D5",
-      "pageNumbers": [
-        7
-      ],
-      "text": "D5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0150",
-      "section": "EfﬁcientDet-D6",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0151",
-      "section": "RetinaNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "RetinaNet",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0152",
-      "section": "AN",
-      "pageNumbers": [
-        7
-      ],
-      "text": "AN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0153",
-      "section": "LAT Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "LAT Ratio",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0154",
-      "section": "LAT Ratio",
-      "pageNumbers": [
-        7
-      ],
-      "text": "EfﬁcientDet-D1 0.74s RetinaNet [24] 3.6s 4.9x EfﬁcientDet-D3 2.5s ResNet + NASFPN [10] 27s 11x EfﬁcientDet-D6 16s AmoebaNet + NAS-FPN [45] 83s 5.2x",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0155",
-      "section": "LAT Ratio",
+      "id": "arxiv-efficientdet-p0076",
+      "section": "5.2. EfﬁcientDet for Semantic Segmentation",
       "pageNumbers": [
         7
       ],
@@ -3250,8 +1658,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0156",
-      "section": "LAT Ratio",
+      "id": "arxiv-efficientdet-p0077",
+      "section": "Model mIOU Params FLOPs",
+      "pageNumbers": [
+        7
+      ],
+      "text": "Model mIOU Params FLOPs",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-efficientdet-p0078",
+      "section": "Model mIOU Params FLOPs",
       "pageNumbers": [
         7
       ],
@@ -3269,8 +1696,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0157",
-      "section": "LAT Ratio",
+      "id": "arxiv-efficientdet-p0079",
+      "section": "Model mIOU Params FLOPs",
       "pageNumbers": [
         7
       ],
@@ -3288,7 +1715,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0158",
+      "id": "arxiv-efficientdet-p0080",
       "section": "6. Ablation Study",
       "pageNumbers": [
         7
@@ -3307,7 +1734,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0159",
+      "id": "arxiv-efficientdet-p0081",
       "section": "6. Ablation Study",
       "pageNumbers": [
         7
@@ -3326,7 +1753,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0160",
+      "id": "arxiv-efficientdet-p0082",
       "section": "6.1. Disentangling Backbone and BiFPN",
       "pageNumbers": [
         7
@@ -3345,7 +1772,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0161",
+      "id": "arxiv-efficientdet-p0083",
       "section": "6.1. Disentangling Backbone and BiFPN",
       "pageNumbers": [
         7
@@ -3364,7 +1791,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0162",
+      "id": "arxiv-efficientdet-p0084",
       "section": "6.2. BiFPN Cross-Scale Connections",
       "pageNumbers": [
         7
@@ -3383,7 +1810,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0163",
+      "id": "arxiv-efficientdet-p0085",
       "section": "6.2. BiFPN Cross-Scale Connections",
       "pageNumbers": [
         7
@@ -3404,46 +1831,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0164",
-      "section": "AP Parameters FLOPs",
-      "pageNumbers": [
-        7
-      ],
-      "text": "AP Parameters FLOPs",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0165",
-      "section": "AP Parameters FLOPs",
-      "pageNumbers": [
-        7
-      ],
-      "text": "ResNet50 + FPN 37.0 34M 97B EfﬁcientNet-B3 + FPN 40.3 21M 75B EfﬁcientNet-B3 + BiFPN 44.4 12M 24B",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0166",
-      "section": "AP Parameters FLOPs",
+      "id": "arxiv-efficientdet-p0086",
+      "section": "6.2. BiFPN Cross-Scale Connections",
       "pageNumbers": [
         7
       ],
@@ -3461,8 +1850,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0167",
-      "section": "AP Parameters FLOPs",
+      "id": "arxiv-efficientdet-p0087",
+      "section": "6.2. BiFPN Cross-Scale Connections",
       "pageNumbers": [
         7
       ],
@@ -3480,7 +1869,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0168",
+      "id": "arxiv-efficientdet-p0088",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         7
@@ -3499,7 +1888,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0169",
+      "id": "arxiv-efficientdet-p0089",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         7
@@ -3518,7 +1907,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0170",
+      "id": "arxiv-efficientdet-p0090",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         7
@@ -3537,7 +1926,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0171",
+      "id": "arxiv-efficientdet-p0091",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3556,12 +1945,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0172",
+      "id": "arxiv-efficientdet-p0092",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
       ],
-      "text": "Repeated top-down FPN 42.29 1.0x 1.0x Repeated FPN+PANet 44.08 1.0x 1.0x NAS-FPN 43.16 0.71x 0.72x Fully-Connected FPN 43.06 1.24x 1.21x BiFPN (w/o weighted) 43.94 0.88x 0.67x BiFPN (w/ weighted) 44.39 0.88x 0.68x",
+      "text": "AP #Params #FLOPs ratio ratio",
       "translations": {
         "vi": null,
         "ja": null
@@ -3575,7 +1964,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0173",
+      "id": "arxiv-efficientdet-p0093",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3594,7 +1983,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0174",
+      "id": "arxiv-efficientdet-p0094",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3613,26 +2002,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0175",
-      "section": "6.3. Softmax vs Fast Normalized Fusion",
-      "pageNumbers": [
-        8
-      ],
-      "text": "Model1 33.96 33.85 (-0.11) 1.28x Model2 43.78 43.77 (-0.01) 1.26x Model3 48.79 48.74 (-0.05) 1.31x",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0176",
+      "id": "arxiv-efficientdet-p0095",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3651,7 +2021,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0177",
+      "id": "arxiv-efficientdet-p0096",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3670,7 +2040,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0178",
+      "id": "arxiv-efficientdet-p0097",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3689,7 +2059,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0179",
+      "id": "arxiv-efficientdet-p0098",
       "section": "6.3. Softmax vs Fast Normalized Fusion",
       "pageNumbers": [
         8
@@ -3708,7 +2078,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0180",
+      "id": "arxiv-efficientdet-p0099",
       "section": "6.4. Compound Scaling",
       "pageNumbers": [
         8
@@ -3727,7 +2097,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0181",
+      "id": "arxiv-efficientdet-p0100",
       "section": "6.4. Compound Scaling",
       "pageNumbers": [
         8
@@ -3748,27 +2118,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0182",
-      "section": "COCO AP",
-      "pageNumbers": [
-        8
-      ],
-      "text": "COCO AP",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0183",
-      "section": "COCO AP",
+      "id": "arxiv-efficientdet-p0101",
+      "section": "6.4. Compound Scaling",
       "pageNumbers": [
         8
       ],
@@ -3786,8 +2137,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0184",
-      "section": "COCO AP",
+      "id": "arxiv-efficientdet-p0102",
+      "section": "6.4. Compound Scaling",
       "pageNumbers": [
         8
       ],
@@ -3807,8 +2158,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0185",
-      "section": "COCO AP",
+      "id": "arxiv-efficientdet-p0103",
+      "section": "6.4. Compound Scaling",
       "pageNumbers": [
         8
       ],
@@ -3826,7 +2177,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0186",
+      "id": "arxiv-efficientdet-p0104",
       "section": "7. Conclusion",
       "pageNumbers": [
         8
@@ -3845,7 +2196,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0187",
+      "id": "arxiv-efficientdet-p0105",
       "section": "7. Conclusion",
       "pageNumbers": [
         8
@@ -3864,7 +2215,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0188",
+      "id": "arxiv-efficientdet-p0106",
       "section": "Acknowledgements",
       "pageNumbers": [
         8
@@ -3883,7 +2234,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0189",
+      "id": "arxiv-efficientdet-p0107",
       "section": "Acknowledgements",
       "pageNumbers": [
         8,
@@ -3903,7 +2254,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0190",
+      "id": "arxiv-efficientdet-p0108",
       "section": "References",
       "pageNumbers": [
         9
@@ -3922,7 +2273,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0191",
+      "id": "arxiv-efficientdet-p0109",
       "section": "References",
       "pageNumbers": [
         9
@@ -3941,7 +2292,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0192",
+      "id": "arxiv-efficientdet-p0110",
       "section": "References",
       "pageNumbers": [
         9
@@ -3960,7 +2311,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0193",
+      "id": "arxiv-efficientdet-p0111",
       "section": "References",
       "pageNumbers": [
         9
@@ -3979,7 +2330,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0194",
+      "id": "arxiv-efficientdet-p0112",
       "section": "References",
       "pageNumbers": [
         9
@@ -3998,7 +2349,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0195",
+      "id": "arxiv-efficientdet-p0113",
       "section": "References",
       "pageNumbers": [
         9
@@ -4017,7 +2368,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0196",
+      "id": "arxiv-efficientdet-p0114",
       "section": "References",
       "pageNumbers": [
         9
@@ -4036,7 +2387,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0197",
+      "id": "arxiv-efficientdet-p0115",
       "section": "References",
       "pageNumbers": [
         9
@@ -4055,7 +2406,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0198",
+      "id": "arxiv-efficientdet-p0116",
       "section": "References",
       "pageNumbers": [
         9
@@ -4074,7 +2425,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0199",
+      "id": "arxiv-efficientdet-p0117",
       "section": "References",
       "pageNumbers": [
         9
@@ -4093,7 +2444,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0200",
+      "id": "arxiv-efficientdet-p0118",
       "section": "References",
       "pageNumbers": [
         9
@@ -4112,7 +2463,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0201",
+      "id": "arxiv-efficientdet-p0119",
       "section": "References",
       "pageNumbers": [
         9
@@ -4131,7 +2482,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0202",
+      "id": "arxiv-efficientdet-p0120",
       "section": "References",
       "pageNumbers": [
         9
@@ -4150,7 +2501,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0203",
+      "id": "arxiv-efficientdet-p0121",
       "section": "References",
       "pageNumbers": [
         9
@@ -4169,7 +2520,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0204",
+      "id": "arxiv-efficientdet-p0122",
       "section": "References",
       "pageNumbers": [
         9
@@ -4188,7 +2539,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0205",
+      "id": "arxiv-efficientdet-p0123",
       "section": "References",
       "pageNumbers": [
         9
@@ -4207,7 +2558,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0206",
+      "id": "arxiv-efficientdet-p0124",
       "section": "References",
       "pageNumbers": [
         9
@@ -4226,7 +2577,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0207",
+      "id": "arxiv-efficientdet-p0125",
       "section": "References",
       "pageNumbers": [
         9
@@ -4245,7 +2596,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0208",
+      "id": "arxiv-efficientdet-p0126",
       "section": "References",
       "pageNumbers": [
         9
@@ -4264,7 +2615,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0209",
+      "id": "arxiv-efficientdet-p0127",
       "section": "References",
       "pageNumbers": [
         9
@@ -4283,7 +2634,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0210",
+      "id": "arxiv-efficientdet-p0128",
       "section": "References",
       "pageNumbers": [
         9
@@ -4302,7 +2653,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0211",
+      "id": "arxiv-efficientdet-p0129",
       "section": "References",
       "pageNumbers": [
         9
@@ -4321,7 +2672,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0212",
+      "id": "arxiv-efficientdet-p0130",
       "section": "References",
       "pageNumbers": [
         9
@@ -4340,7 +2691,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0213",
+      "id": "arxiv-efficientdet-p0131",
       "section": "References",
       "pageNumbers": [
         9
@@ -4359,7 +2710,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0214",
+      "id": "arxiv-efficientdet-p0132",
       "section": "References",
       "pageNumbers": [
         9
@@ -4378,7 +2729,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0215",
+      "id": "arxiv-efficientdet-p0133",
       "section": "References",
       "pageNumbers": [
         9
@@ -4397,7 +2748,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0216",
+      "id": "arxiv-efficientdet-p0134",
       "section": "References",
       "pageNumbers": [
         9
@@ -4416,7 +2767,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0217",
+      "id": "arxiv-efficientdet-p0135",
       "section": "References",
       "pageNumbers": [
         9
@@ -4435,7 +2786,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0218",
+      "id": "arxiv-efficientdet-p0136",
       "section": "References",
       "pageNumbers": [
         9
@@ -4454,7 +2805,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0219",
+      "id": "arxiv-efficientdet-p0137",
       "section": "References",
       "pageNumbers": [
         9
@@ -4473,7 +2824,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0220",
+      "id": "arxiv-efficientdet-p0138",
       "section": "References",
       "pageNumbers": [
         9
@@ -4492,7 +2843,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0221",
+      "id": "arxiv-efficientdet-p0139",
       "section": "References",
       "pageNumbers": [
         9
@@ -4511,7 +2862,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0222",
+      "id": "arxiv-efficientdet-p0140",
       "section": "References",
       "pageNumbers": [
         9
@@ -4530,7 +2881,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0223",
+      "id": "arxiv-efficientdet-p0141",
       "section": "References",
       "pageNumbers": [
         9
@@ -4549,7 +2900,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0224",
+      "id": "arxiv-efficientdet-p0142",
       "section": "References",
       "pageNumbers": [
         9
@@ -4568,7 +2919,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0225",
+      "id": "arxiv-efficientdet-p0143",
       "section": "References",
       "pageNumbers": [
         9
@@ -4587,7 +2938,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0226",
+      "id": "arxiv-efficientdet-p0144",
       "section": "References",
       "pageNumbers": [
         9
@@ -4606,7 +2957,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0227",
+      "id": "arxiv-efficientdet-p0145",
       "section": "References",
       "pageNumbers": [
         10
@@ -4625,7 +2976,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0228",
+      "id": "arxiv-efficientdet-p0146",
       "section": "References",
       "pageNumbers": [
         10
@@ -4644,7 +2995,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0229",
+      "id": "arxiv-efficientdet-p0147",
       "section": "References",
       "pageNumbers": [
         10
@@ -4663,7 +3014,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0230",
+      "id": "arxiv-efficientdet-p0148",
       "section": "References",
       "pageNumbers": [
         10
@@ -4682,7 +3033,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0231",
+      "id": "arxiv-efficientdet-p0149",
       "section": "References",
       "pageNumbers": [
         10
@@ -4701,7 +3052,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0232",
+      "id": "arxiv-efficientdet-p0150",
       "section": "References",
       "pageNumbers": [
         10
@@ -4720,7 +3071,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0233",
+      "id": "arxiv-efficientdet-p0151",
       "section": "References",
       "pageNumbers": [
         10
@@ -4739,7 +3090,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0234",
+      "id": "arxiv-efficientdet-p0152",
       "section": "Appendix",
       "pageNumbers": [
         10
@@ -4758,7 +3109,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0235",
+      "id": "arxiv-efficientdet-p0153",
       "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
@@ -4777,7 +3128,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0236",
+      "id": "arxiv-efficientdet-p0154",
       "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
@@ -4796,7 +3147,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0237",
+      "id": "arxiv-efficientdet-p0155",
+      "section": "1.1. Hyperparameters",
+      "pageNumbers": [
+        10
+      ],
+      "text": "EfﬁcientDet-D1 RetinaNet-R50",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-efficientdet-p0156",
       "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
@@ -4815,27 +3185,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0238",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
-      "pageNumbers": [
-        10
-      ],
-      "text": "EfﬁcientDet-D1 RetinaNet-R50",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0239",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0157",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4855,8 +3206,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0240",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0158",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4876,8 +3227,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0241",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0159",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4895,8 +3246,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0242",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0160",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4916,27 +3267,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0243",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
-      "pageNumbers": [
-        10
-      ],
-      "text": "no-jitter jitter[0.8, 1.2] jitter[0.5, 1.5] jitter[0.1, 2.0] 30",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-efficientdet-p0244",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0161",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4954,8 +3286,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0245",
-      "section": "EfﬁcientDet-D1 RetinaNet-R50",
+      "id": "arxiv-efficientdet-p0162",
+      "section": "1.1. Hyperparameters",
       "pageNumbers": [
         10
       ],
@@ -4975,7 +3307,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0246",
+      "id": "arxiv-efficientdet-p0163",
       "section": "1.2. Image Resolutions",
       "pageNumbers": [
         10
@@ -4994,7 +3326,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-efficientdet-p0247",
+      "id": "arxiv-efficientdet-p0164",
       "section": "1.2. Image Resolutions",
       "pageNumbers": [
         10
@@ -5015,12 +3347,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0248",
+      "id": "arxiv-efficientdet-p0165",
       "section": "1.2. Image Resolutions",
       "pageNumbers": [
         10
       ],
-      "text": "15 20 25 30 35 40 V100 GPU Latency (ms)",
+      "text": "Scaled resolution Fixed resolution",
       "translations": {
         "vi": null,
         "ja": null
@@ -5034,179 +3366,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-efficientdet-p0249",
-      "section": "D2(768)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D2(768)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0250",
-      "section": "D3(896)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D3(896)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0251",
-      "section": "D4(1024)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D4(1024)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0252",
-      "section": "D1(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D1(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0253",
-      "section": "D2(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D2(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0254",
-      "section": "D3(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D3(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0255",
-      "section": "D4(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D4(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0256",
-      "section": "D5(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D5(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0257",
-      "section": "D6(640)",
-      "pageNumbers": [
-        10
-      ],
-      "text": "D6(640)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-efficientdet-p0258",
-      "section": "D6(640)",
+      "id": "arxiv-efficientdet-p0166",
+      "section": "1.2. Image Resolutions",
       "pageNumbers": [
         10
       ],
@@ -5228,96 +3389,6 @@
   ],
   "figures": [
     {
-      "id": "efficientdet-page-3-image-4",
-      "number": null,
-      "path": "/papers/demo/efficientdet/images/page-03-image-04.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 3,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "efficientdet-page-3-image-26",
-      "number": null,
-      "path": "/papers/demo/efficientdet/images/page-03-image-26.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 3,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "efficientdet-page-5-image-1",
-      "number": null,
-      "path": "/papers/demo/efficientdet/images/page-05-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "efficientdet-page-5-image-3",
-      "number": null,
-      "path": "/papers/demo/efficientdet/images/page-05-image-03.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "efficientdet-page-5-image-52",
-      "number": null,
-      "path": "/papers/demo/efficientdet/images/page-05-image-52.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
       "id": "efficientdet-figure-1-page-1",
       "number": 1,
       "path": "/papers/demo/efficientdet/images/figure-01-page-01.png",
@@ -5330,7 +3401,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "EfﬁcientDet: Scalable and Efﬁcient Object Detection",
+      "section": "Unsectioned",
       "pageNumber": 1,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -5348,7 +3419,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "P7",
+      "section": "3.1. Problem Formulation",
       "pageNumber": 3,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -5366,7 +3437,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Input",
+      "section": "4.2. Compound Scaling",
       "pageNumber": 5,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -5444,19 +3515,121 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "efficientdet-table-1-page-5",
+      "number": 1,
+      "path": "/papers/demo/efficientdet/images/table-01-page-05.png",
+      "caption": {
+        "en": "Table 1: Scaling conﬁgs for EfﬁcientDet D0-D6 – φ is the compound coefﬁcient that controls all other scaling dimensions; BiFPN, box/class net, and input size are scaled up using equation 1, 2, 3 respectively.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2. Compound Scaling",
+      "pageNumber": 5,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "efficientdet-table-2-page-6",
+      "number": 2,
+      "path": "/papers/demo/efficientdet/images/table-02-page-06.png",
+      "caption": {
+        "en": "Table 2: EfﬁcientDet performance on COCO [25] – Results are for single-model single-scale. test-dev is the COCO test set and val is the validation set. Params and FLOPs denote the number of parameters and multiply-adds. Latency is for inference with batch size 1. AA denotes auto-augmentation [45]. We group models together if they have similar accuracy, and compare their model size, FLOPs, and latency in each group.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1. EfﬁcientDet for Object Detection",
+      "pageNumber": 6,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "efficientdet-table-4-page-7",
+      "number": 4,
+      "path": "/papers/demo/efficientdet/images/table-04-page-07.png",
+      "caption": {
+        "en": "Table 4: Disentangling backbone and BiFPN – Starting from the standard RetinaNet (ResNet50+FPN), we ﬁrst replace the backbone with EfﬁcientNet-B3, and then replace the baseline FPN with our proposed BiFPN.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. EfﬁcientDet for Semantic Segmentation",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "efficientdet-table-3-page-7",
+      "number": 3,
+      "path": "/papers/demo/efficientdet/images/table-03-page-07.png",
+      "caption": {
+        "en": "Table 3: Performance comparison on Pascal VOC semantic segmentation.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. EfﬁcientDet for Semantic Segmentation",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "efficientdet-table-5-page-8",
+      "number": 5,
+      "path": "/papers/demo/efficientdet/images/table-05-page-08.png",
+      "caption": {
+        "en": "Table 5: Comparison of different feature networks – Our weighted BiFPN achieves the best accuracy with fewer parameters and FLOPs.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "6.3. Softmax vs Fast Normalized Fusion",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "efficientdet-table-6-page-8",
+      "number": 6,
+      "path": "/papers/demo/efficientdet/images/table-06-page-08.png",
+      "caption": {
+        "en": "Table 6: Comparison of different feature fusion – Our fast fusion achieves similar accuracy as softmax-based fusion, but runs 28% - 31% faster.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "6.3. Softmax vs Fast Normalized Fusion",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 10,
-    "paragraphCount": 157,
-    "figureImageCount": 12,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 2,
+    "paragraphCount": 141,
+    "figureImageCount": 7,
+    "tableCount": 6,
+    "tableTextBlocksSkipped": 30,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:36.377118+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:39.827403+00:00",
+    "tableImageCount": 6,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
   },
   "sourceMetadata": {
     "title": "EfficientDet: Scalable and Efficient Object Detection",
@@ -5476,5 +3649,6 @@
     "paperUrl": "https://arxiv.org/abs/1911.09070v7",
     "pdfUrl": "https://arxiv.org/pdf/1911.09070v7",
     "arxivId": "1911.09070"
-  }
+  },
+  "localPdfUrl": "/papers/demo/efficientdet/paper.pdf"
 }

@@ -75,6 +75,24 @@ for (const [si, subtopic] of (topics.subtopics || []).entries()) {
       if (!Array.isArray(analysis.paragraphRecords) || analysis.paragraphRecords.length === 0) {
         report(pWhere, "analysis.json không có paragraphRecords");
       }
+      // Kiểm tra file PDF gốc local tồn tại (để hiển thị đúng bố cục PDF gốc)
+      const localPdfPath = path.join(PAPER_ROOT, paper.storageSlug || "", "paper.pdf");
+      try {
+        await access(localPdfPath);
+      } catch {
+        report(pWhere, `thiếu PDF gốc ${path.relative(ROOT, localPdfPath)}`);
+      }
+      // Kiểm tra mọi đường dẫn ảnh/bảng trong analysis.json đều tồn tại thực tế
+      const assets = [...(analysis.figures || []), ...(analysis.tables || [])];
+      for (const asset of assets) {
+        if (!asset?.path || typeof asset.path !== "string") continue;
+        const assetFile = path.join(ROOT, "public", asset.path.replace(/^\/+/, ""));
+        try {
+          await access(assetFile);
+        } catch {
+          report(pWhere, `thiếu file asset ${asset.path}`);
+        }
+      }
     } catch {
       report(pWhere, `không tìm thấy ${path.relative(ROOT, analysisPath)}`);
     }

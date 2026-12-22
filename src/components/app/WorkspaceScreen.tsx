@@ -3,40 +3,33 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   IconAlert,
-  IconBookOpen,
-  IconChevronRight,
-  IconDocument,
-  IconHighlight,
-  IconMinus,
-  IconPanelLeft,
-  IconPanelRight,
-  IconPlus,
-  IconTranslate,
   IconArchive,
+  IconArrowLeft,
+  IconBookOpen,
+  IconHighlight,
+  IconJump,
+  IconPanelRight,
+  IconTranslate,
+  IconUpload,
 } from "@/components/Icons";
-import { JournalPaperViewer } from "@/components/JournalPaperViewer";
-import { RTDetrPaperViewer } from "@/components/RTDetrPaperViewer";
-import { IP102PaperViewer } from "@/components/IP102PaperViewer";
-import { BRANCH_PALETTE } from "@/components/InteractiveKeywordTree";
-import { FilterBar } from "@/components/app/FilterBar";
-import { PaperList } from "@/components/app/PaperList";
-import { TermCard } from "@/components/app/TermCard";
-import { GenericPaperReader } from "@/components/app/GenericPaperReader";
+import {
+  captureSelectionHighlight,
+  PdfFaithfulReader,
+  type PdfFaithfulReaderHandle,
+  type PdfSavedHighlight,
+} from "@/components/app/PdfFaithfulReader";
 import { ExplainPanel } from "@/components/app/ExplainPanel";
 import { HistoryPanel } from "@/components/app/HistoryPanel";
+import { OverflowMenu } from "@/components/app/OverflowMenu";
 import type { AcademicPaper } from "@/models/AcademicPaper";
-import type { KeywordNode } from "@/models/KeywordNode";
-import type { ResearchTopicData } from "@/repositories/ResearchTopicRepository";
-import { DEFAULT_FILTERS, type FilteredKeyword, type KeywordFilters } from "@/services/FilterService";
 import {
-  buildContextFromText,
   extractSelectionContext,
   READER_ROOT_ATTR,
   type SelectionContext,
 } from "@/services/SelectionContextService";
 import { isSaved } from "@/services/HistoryStore";
 import { useContextualHelp, type HelpMode } from "@/lib/useContextualHelp";
-import { captureAnchor, jumpToSource, restoreAnchor, type ScrollAnchor } from "@/lib/readerDom";
+import { captureAnchor, restoreAnchor, type ScrollAnchor } from "@/lib/readerDom";
 import { SELECTION_MAX_CHARS, SELECTION_MIN_CHARS, type SavedExplanationRecord } from "@/lib/dataSchema";
 import { fmt, type UiStrings } from "@/i18n/ui";
 
@@ -45,20 +38,20 @@ export interface PendingJump {
   quote: string;
   selectedText: string;
   paragraphIndex: number;
+  record?: SavedExplanationRecord;
 }
 
 export type SaveDraft = Omit<SavedExplanationRecord, "id" | "createdAt" | "updatedAt" | "note">;
 
 interface WorkspaceScreenProps {
-  topic: ResearchTopicData | null;
-  items: FilteredKeyword[];
-  filters: KeywordFilters;
-  onFiltersChange: (filters: KeywordFilters) => void;
-  selectedKeyword: KeywordNode | null;
-  onSelectKeyword: (keyword: KeywordNode) => void;
+  topicKey: string;
+  keywordId: string;
+  keywordLabel: string;
+  keywordLabelJa: string;
   paper: AcademicPaper | null;
   loadingPaperId: string | null;
-  onReadPaper: (paper: AcademicPaper, keyword: KeywordNode) => void;
+  onBackToMap: () => void;
+  onUpload?: (file: File) => void;
   history: SavedExplanationRecord[];
   onSave: (draft: SaveDraft) => void;
   onDeleteHistory: (id: string) => void;
@@ -82,34 +75,25 @@ interface ToolbarState {
   left: number;
   below: boolean;
   context: SelectionContext | null;
+  highlight: PdfSavedHighlight[];
   error: string | null;
 }
 
-/** Giữ đánh dấu bôi đen trên bài báo cho tới khi người dùng chọn đoạn khác. */
-function renderHighlightedParagraph(paragraph: string, target: string): React.ReactNode {
-  const clean = target.trim();
-  if (clean.length < 2) return paragraph;
-  const index = paragraph.toLowerCase().indexOf(clean.toLowerCase());
-  if (index === -1) return paragraph;
-  return (
-    <>
-      {paragraph.slice(0, index)}
-      <mark className="bg-amber-200/90 text-slate-900 px-0.5 rounded-sm border-b-2 border-amber-400">{paragraph.slice(index, index + clean.length)}</mark>
-      {renderHighlightedParagraph(paragraph.slice(index + clean.length), target)}
-    </>
-  );
-}
-
+/**
+ * Màn hình 4 — Không gian đọc tối giản CHỈ dùng PDF gốc + Giải thích ngữ cảnh / Dịch:
+ * - Không còn cột/drawer Từ khóa, bộ lọc hay chế độ HTML rối mắt.
+ * - Muốn đọc bài khác, người dùng bấm "← Bản đồ từ khóa".
+ * - Chụp trực tiếp tọa độ Range khi bôi đen để tô vàng TRỌN ĐOẠN chính xác tuyệt đối.
+ */
 export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
-  topic,
-  items,
-  filters,
-  onFiltersChange,
-  selectedKeyword,
-  onSelectKeyword,
+  topicKey,
+  keywordId,
+  keywordLabel,
+  keywordLabelJa,
   paper,
   loadingPaperId,
-  onReadPaper,
+  onBackToMap,
+  onUpload,
   history,
   onSave,
   onDeleteHistory,
@@ -121,41 +105,64 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
   lang,
   s,
 }) => {
-  const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [rightTab, setRightTab] = useState<HelpMode | "history">("explain");
-  const [showTerm, setShowTerm] = useState(false);
-  const [viewMode, setViewMode] = useState<"reader" | "pdf">("reader");
   const [highlighted, setHighlighted] = useState("");
+  const [savedHighlight, setSavedHighlight] = useState<PdfSavedHighlight[]>([]);
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
+  const pdfReaderRef = useRef<PdfFaithfulReaderHandle | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const selectionTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const help = useContextualHelp(paper, lang);
 
+  const pdfSrc = paper
+    ? LOCAL_PDF[paper.id] ||
+      (paper.pdfUrl.startsWith("/papers/") || paper.pdfUrl.startsWith("/api/papers/uploaded/") ? paper.pdfUrl : "")
+    : "";
+
   useEffect(() => {
     setHighlighted("");
+    setSavedHighlight([]);
     setToolbar(null);
-    setViewMode("reader");
     readerRef.current?.scrollTo({ top: 0 });
   }, [paper?.id]);
 
-  // ---- Giữ vị trí đọc khi ẩn/hiện cột (bề rộng khung đọc đổi → chữ xuống dòng lại) ----
-  const togglePanel = (which: "left" | "right") => {
+  const toggleRight = () => {
     anchorRef.current = captureAnchor(readerRef.current);
-    if (which === "left") setLeftOpen((v) => !v);
-    else setRightOpen((v) => !v);
+    setRightOpen((v) => !v);
   };
   useLayoutEffect(() => {
     restoreAnchor(readerRef.current, anchorRef.current);
     anchorRef.current = null;
-  }, [leftOpen, rightOpen]);
+  }, [rightOpen]);
 
-  // ---- Bôi đen → nút nổi ----
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setToolbar(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Xóa ngay highlight cũ khi người dùng bắt đầu kéo/chọn vùng mới trên PDF để không bị chồng 2 vùng vàng
+  const handleReaderMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest("[data-selection-toolbar]") || target.closest("[data-no-count]")) return;
+    if (target.closest("[data-pdf-page]")) {
+      setToolbar(null);
+      if (highlighted || savedHighlight.length > 0) {
+        setHighlighted("");
+        setSavedHighlight([]);
+      }
+    }
+  };
+
   const handleMouseUp = () => {
     clearTimeout(selectionTimer.current);
-    // Debounce: đợi trình duyệt chốt vùng chọn (kéo chuột nhanh / double-click)
     selectionTimer.current = setTimeout(() => {
       const root = readerRef.current;
       const selection = window.getSelection();
@@ -169,7 +176,7 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
       const nearTop = rect.top - box.top < 64;
       const position = {
         top: (nearTop ? rect.bottom - box.top + 8 : rect.top - box.top - 44) + root.scrollTop,
-        left: Math.min(Math.max(rect.left - box.left + rect.width / 2, 120), box.width - 120),
+        left: Math.min(Math.max(rect.left - box.left + rect.width / 2, 130), Math.max(130, box.width - 130)),
         below: nearTop,
       };
       if (raw.length < SELECTION_MIN_CHARS) {
@@ -177,17 +184,26 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
         return;
       }
       if (raw.length > SELECTION_MAX_CHARS) {
-        setToolbar({ ...position, context: null, error: fmt(s.selection.tooLong, { n: raw.length.toLocaleString() }) });
+        setToolbar({
+          ...position,
+          context: null,
+          highlight: [],
+          error: fmt(s.selection.tooLong, { n: raw.length.toLocaleString() }),
+        });
         return;
       }
-      const context = extractSelectionContext(paper.paragraphs, SELECTION_MAX_CHARS);
-      setToolbar(context ? { ...position, context, error: null } : null);
-    }, 160);
+      // Chụp toàn bộ bounding rects của live Range NGAY TẠI ĐÂY trước khi nút nổi làm mất focus
+      const capturedRects = captureSelectionHighlight(root);
+      const context = extractSelectionContext(paper.paragraphs, SELECTION_MAX_CHARS, paper.paragraphRecords);
+      setToolbar(context ? { ...position, context, highlight: capturedRects, error: null } : null);
+    }, 140);
   };
 
   const startHelp = useCallback(
-    (context: SelectionContext, mode: HelpMode) => {
+    (context: SelectionContext, mode: HelpMode, pendingHighlight: PdfSavedHighlight[] = []) => {
+      const liveRects = pendingHighlight.length > 0 ? pendingHighlight : captureSelectionHighlight(readerRef.current);
       setHighlighted(context.selectedText);
+      setSavedHighlight(liveRects);
       setToolbar(null);
       window.getSelection()?.removeAllRanges();
       setRightTab(mode);
@@ -200,39 +216,67 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
     [help, rightOpen]
   );
 
-  const handleSelectTerm = (term: string) => {
-    if (!paper) return;
-    startHelp(buildContextFromText(term, paper.paragraphs), "explain");
-  };
+  const jumpAnywhere = useCallback(
+    async (quote: string, selectedText: string, paragraphIndex: number): Promise<boolean> => {
+      if (!pdfSrc || !pdfReaderRef.current) return false;
+      return (
+        (await pdfReaderRef.current.jumpToQuote(quote, paragraphIndex)) ||
+        (await pdfReaderRef.current.jumpToQuote(selectedText, paragraphIndex))
+      );
+    },
+    [pdfSrc]
+  );
 
-  useEffect(() => {
-    const hide = (event: KeyboardEvent) => event.key === "Escape" && setToolbar(null);
-    window.addEventListener("keydown", hide);
-    return () => window.removeEventListener("keydown", hide);
-  }, []);
-
-  // ---- Mở lại từ lịch sử: chờ bài báo dựng xong rồi cuộn tới đoạn đã lưu ----
   useEffect(() => {
     if (!pendingJump || !paper || pendingJump.paperId !== paper.id) return;
+    setSavedHighlight([]);
     setHighlighted(pendingJump.selectedText);
+    const savedRec = pendingJump.record;
+    const restoreFn = help.restore;
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+    if (savedRec) {
+      setRightOpen(true);
+      setRightTab(savedRec.mode);
+      const restoredCtx: SelectionContext = {
+        selectedText: savedRec.selectedText,
+        paragraph: savedRec.quote || savedRec.selectedText,
+        paragraphId: `hist-${savedRec.id}`,
+        section: savedRec.section || "",
+        prevParagraph: "",
+        nextParagraph: "",
+        paragraphIndex: savedRec.paragraphIndex || 1,
+      };
+      // Khôi phục sau effect reset của useContextualHelp khi đổi paper
+      restoreTimer = setTimeout(() => {
+        restoreFn(restoredCtx, savedRec.mode, savedRec.explanation, {
+          quote: savedRec.quote || savedRec.selectedText,
+          quality: savedRec.mode === "translate" ? "tm" : "explain",
+          source: {
+            section: savedRec.section || "",
+            paragraphIndex: savedRec.paragraphIndex || 1,
+            paragraphId: restoredCtx.paragraphId,
+          },
+        });
+      }, 40);
+    }
     const timer = setTimeout(() => {
-      const ok = jumpToSource(readerRef.current, pendingJump.quote, pendingJump.paragraphIndex) ||
-        jumpToSource(readerRef.current, pendingJump.selectedText, pendingJump.paragraphIndex);
-      if (!ok) onToast(s.explain.sourceMissing, "warn");
-      onJumpDone();
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [pendingJump, paper, onJumpDone, onToast, s.explain.sourceMissing]);
+      void jumpAnywhere(pendingJump.quote, pendingJump.selectedText, pendingJump.paragraphIndex).then((ok) => {
+        if (!ok) onToast(s.explain.sourceMissing, "warn");
+        onJumpDone();
+      });
+    }, 650);
+    return () => {
+      if (restoreTimer) clearTimeout(restoreTimer);
+      clearTimeout(timer);
+    };
+  }, [pendingJump, paper, help.restore, jumpAnywhere, onJumpDone, onToast, s.explain.sourceMissing]);
 
   const handleJump = () => {
     const ctx = help.context;
     if (!ctx) return;
-    if (viewMode === "pdf") setViewMode("reader");
     const quote = help.current.meta?.quote || ctx.selectedText;
-    requestAnimationFrame(() => {
-      if (!jumpToSource(readerRef.current, quote, ctx.paragraphIndex) && !jumpToSource(readerRef.current, ctx.selectedText, ctx.paragraphIndex)) {
-        onToast(s.explain.sourceMissing, "warn");
-      }
+    void jumpAnywhere(quote, ctx.selectedText, ctx.paragraphIndex).then((ok) => {
+      if (!ok) onToast(s.explain.sourceMissing, "warn");
     });
   };
 
@@ -243,12 +287,12 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
     onSave({
       paperId: paper.id,
       paperTitle: paper.title,
-      topicKey: topic?.key || "",
-      keywordId: selectedKeyword?.id || "",
-      keywordLabel: selectedKeyword?.getLabel("vi") || "",
-      keywordLabelJa: selectedKeyword?.getLabel("ja") || "",
+      topicKey,
+      keywordId,
+      keywordLabel,
+      keywordLabelJa,
       selectedText: ctx.selectedText,
-      quote: state.meta?.quote || ctx.selectedText,
+      quote: ctx.selectedText,
       section: state.meta?.source.section || ctx.section,
       paragraphIndex: state.meta?.source.paragraphIndex || ctx.paragraphIndex,
       mode: rightTab,
@@ -257,123 +301,131 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
     });
   };
 
-  const pdfSrc = paper ? LOCAL_PDF[paper.id] || (paper.pdfUrl.startsWith("/api/papers/uploaded/") ? paper.pdfUrl : "") : "";
   const savedCurrent = paper && help.context ? isSaved(history, paper.id, help.context.selectedText) : false;
-  const paperCount = items.reduce((n, item) => n + item.papers.length, 0);
+  const paperHistoryCount = paper ? history.filter((item) => item.paperId === paper.id).length : history.length;
 
   return (
-    <div className="h-full flex overflow-hidden">
-      {/* ============ CỘT TRÁI: từ khóa + bài báo đề xuất ============ */}
-      {leftOpen && (
-        <aside className="w-[300px] xl:w-[320px] shrink-0 border-r border-slate-200 bg-slate-50 flex flex-col overflow-hidden" aria-label={s.workspace.keywords}>
-          <div className="h-11 px-3 flex items-center justify-between border-b border-slate-200 bg-white shrink-0">
-            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-600">{s.workspace.keywords}</span>
-            <button type="button" onClick={() => togglePanel("left")} className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100" title={s.workspace.hideLeft}>
-              <IconPanelLeft size={15} />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-3 space-y-3">
-            {topic ? (
-              <>
-                <FilterBar filters={filters} onChange={onFiltersChange} s={s} compact summary={fmt(s.filter.showing, { k: items.length, p: paperCount })} />
-                {items.length === 0 ? (
-                  <div className="text-center border border-dashed border-slate-300 rounded-xl p-4">
-                    <p className="text-xs font-medium text-slate-700">{s.map.emptyTitle}</p>
-                    <button type="button" onClick={() => onFiltersChange(DEFAULT_FILTERS)} className="mt-2 text-[11px] underline text-slate-700">
-                      {s.map.clearFilter}
-                    </button>
-                  </div>
-                ) : (
-                  <ul className="space-y-2" role="tree">
-                    {items.map((item) => {
-                      const open = item.node.id === selectedKeyword?.id;
-                      const palette = BRANCH_PALETTE[item.colorIndex % BRANCH_PALETTE.length];
-                      return (
-                        <li key={item.node.id} role="treeitem" aria-expanded={open}>
-                          <button
-                            type="button"
-                            onClick={() => onSelectKeyword(item.node)}
-                            className={`w-full text-left bg-white border ${palette.accent} border-l-4 rounded-lg px-2.5 py-2 transition ${
-                              open ? "border-slate-900 shadow-sm" : "border-slate-200 hover:border-slate-400"
-                            }`}
-                            title={item.node.labelEn}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              {open ? <IconMinus size={11} className="text-slate-500 shrink-0" /> : <IconPlus size={11} className="text-slate-500 shrink-0" />}
-                              <span className="text-[12px] font-semibold text-slate-900 truncate flex-1">{item.node.labelEn}</span>
-                              <span className="text-[10px] font-mono text-slate-500 shrink-0">{item.node.relevanceScore}%</span>
-                            </div>
-                            <p className="text-[10px] text-slate-500 truncate pl-4">
-                              {item.node.getLabel(lang)} · {item.papers.length} {lang === "ja" ? "本" : "bài"}
-                            </p>
-                          </button>
-                          {open && (
-                            <div className="mt-2 ml-2 pl-2 border-l-2 border-slate-200 space-y-2">
-                              <button
-                                type="button"
-                                onClick={() => setShowTerm((v) => !v)}
-                                className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold text-slate-500 hover:text-slate-900"
-                                aria-expanded={showTerm}
-                              >
-                                <IconChevronRight size={11} className={`transition-transform ${showTerm ? "rotate-90" : ""}`} />
-                                {s.term.title}
-                              </button>
-                              {showTerm && <TermCard keyword={item.node} lang={lang} s={s} compact />}
-                              <PaperList
-                                keyword={item.node}
-                                papers={item.papers}
-                                activePaperId={paper?.id}
-                                loadingPaperId={loadingPaperId}
-                                lang={lang}
-                                s={s}
-                                onRead={(p) => onReadPaper(p, item.node)}
-                                compact
-                              />
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <p className="text-[11px] text-slate-500 p-2">{s.nav.requireTopic}</p>
-            )}
-          </div>
-        </aside>
+    <div className="h-full flex overflow-hidden relative">
+      {onUpload && (
+        <input
+          ref={uploadInputRef}
+          type="file"
+          accept=".pdf"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onUpload(file);
+            e.target.value = "";
+          }}
+        />
       )}
 
-      {/* ============ CỘT GIỮA: trình đọc ============ */}
-      <section className="flex-1 min-w-0 flex flex-col overflow-hidden bg-slate-100/70">
-        <div className="h-11 bg-white border-b border-slate-200 px-3 flex items-center gap-2 shrink-0 text-xs">
-          {!leftOpen && (
-            <button type="button" onClick={() => togglePanel("left")} className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100" title={s.workspace.showLeft}>
-              <IconPanelLeft size={15} />
-            </button>
-          )}
-          <IconBookOpen size={14} className="text-slate-400 shrink-0" />
+      {/* ============ CỘT TRÁI (CHÍNH): CHỈ TRÌNH ĐỌC PDF GỐC ============ */}
+      <section className="flex-1 min-w-0 flex flex-col overflow-hidden bg-slate-100/80">
+        <div className="h-11 bg-white border-b border-slate-200 px-3 flex items-center gap-2.5 shrink-0 text-xs">
+          <button
+            type="button"
+            onClick={onBackToMap}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:border-slate-400 shrink-0 transition"
+          >
+            <IconArrowLeft size={13} />
+            <span className="hidden sm:inline font-medium">{s.workspace.backToMap}</span>
+          </button>
+
+          <span className="h-4 w-px bg-slate-200 shrink-0" />
+
           <span className="font-medium text-slate-800 truncate flex-1" title={paper?.title}>
             {paper ? paper.title : s.workspace.noPaper}
           </span>
-          {pdfSrc && (
-            <div className="inline-flex p-0.5 bg-slate-100 border border-slate-200 rounded-md shrink-0">
-              {(["reader", "pdf"] as const).map((mode) => (
+
+          <OverflowMenu label={s.workspace.moreActions} widthClass="w-56" buttonClassName="p-1.5">
+            {(close) => (
+              <div className="py-1 text-xs">
+                {pdfSrc && (
+                  <a
+                    href={pdfSrc}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={close}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50"
+                  >
+                    <IconJump size={14} className="text-slate-500" />
+                    <span>{s.workspace.openExternalPdf}</span>
+                  </a>
+                )}
+
+                {paper?.sourceUrl && paper.sourceUrl.startsWith("http") && (
+                  <a
+                    href={paper.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={close}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50"
+                  >
+                    <IconJump size={14} className="text-slate-500" />
+                    <span>{s.workspace.openSource}</span>
+                  </a>
+                )}
+
+                {onUpload && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      uploadInputRef.current?.click();
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50"
+                  >
+                    <IconUpload size={14} className="text-slate-500" />
+                    <span>{s.workspace.uploadOwnPdf}</span>
+                  </button>
+                )}
+
                 <button
-                  key={mode}
                   type="button"
-                  onClick={() => setViewMode(mode)}
-                  className={`px-2 py-0.5 text-[11px] rounded transition flex items-center gap-1 ${viewMode === mode ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-600"}`}
+                  role="menuitem"
+                  onClick={() => {
+                    setRightOpen(true);
+                    setRightTab("history");
+                    close();
+                  }}
+                  className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-slate-700 hover:bg-slate-50"
                 >
-                  {mode === "reader" ? <IconBookOpen size={11} /> : <IconDocument size={11} />}
-                  {mode === "reader" ? (lang === "ja" ? "読解ビュー" : "Bố cục đọc") : lang === "ja" ? "原本PDF" : "PDF gốc"}
+                  <span className="flex items-center gap-2.5">
+                    <IconArchive size={14} className="text-slate-500" />
+                    <span>{s.workspace.historyForPaper}</span>
+                  </span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {paperHistoryCount}
+                  </span>
                 </button>
-              ))}
-            </div>
-          )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleRight();
+                    close();
+                  }}
+                  className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50"
+                >
+                  <IconPanelRight size={14} className="text-slate-500" />
+                  <span>{rightOpen ? s.workspace.hideRight : s.workspace.showRight}</span>
+                </button>
+              </div>
+            )}
+          </OverflowMenu>
+
           {!rightOpen && (
-            <button type="button" onClick={() => togglePanel("right")} className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100" title={s.workspace.showRight}>
-              <IconPanelRight size={15} />
+            <button
+              type="button"
+              onClick={toggleRight}
+              className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shrink-0"
+              title={s.workspace.showRight}
+              aria-label={s.workspace.showRight}
+            >
+              <IconPanelRight size={14} />
             </button>
           )}
         </div>
@@ -381,18 +433,28 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
         <div
           ref={readerRef}
           {...{ [READER_ROOT_ATTR]: "" }}
+          onMouseDown={handleReaderMouseDown}
           onMouseUp={handleMouseUp}
           onScroll={() => toolbar && setToolbar(null)}
           className="flex-1 overflow-y-auto relative p-3 md:p-5"
         >
           {!paper && !loadingPaperId && (
-            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500">
-              <IconBookOpen size={28} className="text-slate-300 mb-2" />
-              <p className="text-sm">{s.workspace.noPaper}</p>
+            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 px-6">
+              <IconBookOpen size={30} className="text-slate-300 mb-3" />
+              <p className="text-sm font-medium text-slate-700">{s.workspace.noPaper}</p>
+              <button
+                type="button"
+                onClick={onBackToMap}
+                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition"
+              >
+                <IconArrowLeft size={13} />
+                <span>{s.workspace.backToMap}</span>
+              </button>
             </div>
           )}
+
           {loadingPaperId && (
-            <div className="max-w-3xl mx-auto bg-white rounded border border-slate-200 p-10 space-y-3" aria-busy="true">
+            <div className="max-w-3xl mx-auto bg-white rounded-lg border border-slate-200 p-10 space-y-3" aria-busy="true">
               <p className="text-xs text-slate-500">{s.workspace.loadingPaper}</p>
               <div className="skeleton h-6 w-3/4" />
               <div className="skeleton h-3 w-1/2" />
@@ -401,28 +463,30 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
               ))}
             </div>
           )}
-          {paper && !loadingPaperId && viewMode === "pdf" && pdfSrc && (
-            <iframe src={`${pdfSrc}#toolbar=1&navpanes=0`} className="w-full h-full min-h-[600px] border-0 rounded bg-white" title={paper.title} />
+
+          {paper && !loadingPaperId && pdfSrc && (
+            <PdfFaithfulReader
+              ref={pdfReaderRef}
+              pdfUrl={pdfSrc}
+              title={paper.title}
+              highlightedText={highlighted}
+              savedHighlight={savedHighlight}
+              scrollContainerRef={readerRef}
+              s={s}
+            />
           )}
-          {paper && !loadingPaperId && viewMode === "reader" && (
-            <div className="max-w-5xl mx-auto shadow-sm border border-slate-200 rounded bg-white">
-              {paper.id === "paper-pest-rtdetr-2025" ? (
-                <JournalPaperViewer paper={paper} highlightedText={highlighted} renderHighlightedParagraph={renderHighlightedParagraph} language={lang} onSelectTerm={handleSelectTerm} />
-              ) : paper.id === "paper-rtdetr-cvpr-2023" ? (
-                <RTDetrPaperViewer paper={paper} highlightedText={highlighted} renderHighlightedParagraph={renderHighlightedParagraph} language={lang} onSelectTerm={handleSelectTerm} />
-              ) : paper.id === "paper-ip102-cvpr-2019" ? (
-                <IP102PaperViewer paper={paper} highlightedText={highlighted} renderHighlightedParagraph={renderHighlightedParagraph} language={lang} onSelectTerm={handleSelectTerm} />
-              ) : paper.paragraphRecords.length > 0 ? (
-                <GenericPaperReader paper={paper} highlightedText={highlighted} renderHighlightedParagraph={renderHighlightedParagraph} lang={lang} s={s} />
-              ) : (
-                <SimpleParagraphReader paper={paper} highlighted={highlighted} lang={lang} onSelectTerm={handleSelectTerm} />
-              )}
+
+          {paper && !loadingPaperId && !pdfSrc && (
+            <div className="max-w-xl mx-auto my-8 p-6 bg-amber-50 border border-amber-200 rounded-xl text-center space-y-2">
+              <IconAlert size={20} className="mx-auto text-amber-700" />
+              <p className="text-xs font-medium text-amber-900">{s.workspace.pdfFallback}</p>
             </div>
           )}
 
           {/* Nút nổi khi bôi đen */}
           {toolbar && (
             <div
+              data-selection-toolbar
               className="absolute z-30 -translate-x-1/2 animate-fade-in"
               style={{ top: toolbar.top, left: toolbar.left }}
               onMouseDown={(e) => e.preventDefault()}
@@ -434,56 +498,88 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
                   {toolbar.error}
                 </div>
               ) : (
-                <div className="flex items-center gap-0.5 p-1 rounded-lg bg-slate-900 text-white shadow-lg">
-                  <button type="button" onClick={() => toolbar.context && startHelp(toolbar.context, "explain")} className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md hover:bg-white/10">
+                <div className="flex items-center gap-0.5 p-1 rounded-xl bg-slate-900 text-white shadow-xl border border-slate-700/80">
+                  <button
+                    type="button"
+                    onClick={() => toolbar.context && startHelp(toolbar.context, "explain", toolbar.highlight)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium rounded-lg hover:bg-white/15 transition whitespace-nowrap"
+                  >
                     <IconHighlight size={12} />
                     {s.selection.explain}
                   </button>
                   <span className="w-px h-4 bg-white/20" />
-                  <button type="button" onClick={() => toolbar.context && startHelp(toolbar.context, "translate")} className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md hover:bg-white/10">
+                  <button
+                    type="button"
+                    onClick={() => toolbar.context && startHelp(toolbar.context, "translate", toolbar.highlight)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium rounded-lg hover:bg-white/15 transition whitespace-nowrap"
+                  >
                     <IconTranslate size={12} />
                     {s.selection.translate}
                   </button>
                 </div>
               )}
               <span
-                className={`absolute left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 ${toolbar.error ? "bg-rose-600" : "bg-slate-900"} ${toolbar.below ? "-top-1" : "-bottom-1"}`}
+                className={`absolute left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 ${
+                  toolbar.error ? "bg-rose-600" : "bg-slate-900"
+                } ${toolbar.below ? "-top-1" : "-bottom-1"}`}
               />
             </div>
           )}
         </div>
       </section>
 
-      {/* ============ CỘT PHẢI: giải thích / dịch / lịch sử ============ */}
+      {/* ============ CỘT PHẢI: GIẢI THÍCH NGỮ CẢNH & DỊCH ============ */}
       {rightOpen && (
-        <aside className="w-[380px] xl:w-[420px] shrink-0 border-l border-slate-200 bg-slate-50 flex flex-col overflow-hidden">
-          <div className="h-11 px-2 flex items-center gap-1 border-b border-slate-200 bg-white shrink-0">
-            {([
-              { id: "explain", label: s.workspace.tabExplain, icon: <IconHighlight size={13} /> },
-              { id: "translate", label: s.workspace.tabTranslate, icon: <IconTranslate size={13} /> },
-              { id: "history", label: `${s.workspace.tabHistory} (${history.length})`, icon: <IconArchive size={13} /> },
-            ] as const).map((tab) => (
+        <aside className="w-[380px] xl:w-[430px] shrink-0 border-l border-slate-200 bg-slate-50 flex flex-col overflow-hidden">
+          <div className="h-11 px-2.5 flex items-center gap-1.5 border-b border-slate-200 bg-white shrink-0">
+            {rightTab === "history" ? (
               <button
-                key={tab.id}
                 type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setRightTab(tab.id);
-                  if (tab.id !== "history") help.switchMode(tab.id);
-                }}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium rounded-md transition ${
-                  rightTab === tab.id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
-                aria-pressed={rightTab === tab.id}
+                onClick={() => setRightTab("explain")}
+                className="flex-1 inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-slate-700 hover:text-slate-900"
               >
-                {tab.icon}
-                {tab.label}
+                <IconArrowLeft size={13} />
+                <span>{s.workspace.tabExplain}</span>
               </button>
-            ))}
-            <button type="button" onClick={() => togglePanel("right")} className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100" title={s.workspace.hideRight}>
+            ) : (
+              <div className="flex-1 flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200">
+                {(
+                  [
+                    { id: "explain", label: s.workspace.tabExplain, icon: <IconHighlight size={13} /> },
+                    { id: "translate", label: s.workspace.tabTranslate, icon: <IconTranslate size={13} /> },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setRightTab(tab.id);
+                      help.switchMode(tab.id);
+                    }}
+                    className={`flex-1 flex items-center justify-center gap-1.5 py-1 text-[11.5px] font-medium rounded-md transition ${
+                      rightTab === tab.id ? "bg-slate-900 text-white shadow-sm font-semibold" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                    aria-pressed={rightTab === tab.id}
+                  >
+                    {tab.icon}
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleRight}
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 shrink-0"
+              title={s.workspace.hideRight}
+              aria-label={s.workspace.hideRight}
+            >
               <IconPanelRight size={15} />
             </button>
           </div>
+
           <div className="flex-1 overflow-y-auto">
             {rightTab === "history" ? (
               <HistoryPanel
@@ -514,49 +610,6 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
           </div>
         </aside>
       )}
-    </div>
-  );
-};
-
-/** Bài báo chỉ có danh sách đoạn văn (chủ đề sâu bệnh, tài liệu tải lên). */
-const SimpleParagraphReader: React.FC<{ paper: AcademicPaper; highlighted: string; lang: "vi" | "ja"; onSelectTerm: (term: string) => void }> = ({
-  paper,
-  highlighted,
-  lang,
-  onSelectTerm,
-}) => {
-  const terms = Object.keys(paper.getDictionary(lang)).slice(0, 14);
-  return (
-    <div className="px-8 py-10 max-w-3xl mx-auto space-y-5 paper-body">
-      <header data-no-count className="font-sans border-b border-slate-200 pb-4">
-        <div className="text-[11px] font-mono text-slate-500 mb-1.5">
-          {paper.getRanking(lang)} · {paper.venue} ({paper.year})
-        </div>
-        <h1 className="text-xl md:text-2xl font-bold text-slate-900 leading-snug">{paper.title}</h1>
-        <p className="text-xs text-slate-600 mt-2">{paper.authors}</p>
-      </header>
-      {terms.length > 0 && (
-        <div className="font-sans p-3 bg-slate-50 border border-slate-200 rounded text-xs text-slate-600 flex flex-wrap gap-1.5">
-          {terms.map((term) => (
-            <button key={term} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onSelectTerm(term)} className="academic-highlight text-xs font-medium text-slate-900">
-              {term}
-            </button>
-          ))}
-        </div>
-      )}
-      <article className="space-y-4 text-justify">
-        {paper.paragraphs.map((text, index) =>
-          /^(\d+(\.\d+)*\.?\s+[A-Z]|Abstract$|Introduction$|Conclusion$)/.test(text.trim()) && text.length < 110 ? (
-            <h2 key={index} className="font-sans text-base font-bold text-slate-900 pt-3">
-              {renderHighlightedParagraph(text, highlighted)}
-            </h2>
-          ) : (
-            <p key={index} className="leading-relaxed">
-              {renderHighlightedParagraph(text, highlighted)}
-            </p>
-          )
-        )}
-      </article>
     </div>
   );
 };

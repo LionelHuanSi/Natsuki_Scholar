@@ -51,7 +51,7 @@ export function effectiveYearRange(filters: KeywordFilters): [number, number] {
 }
 
 export function isFilterActive(filters: KeywordFilters): boolean {
-  return filters.yearMode !== "all" || filters.minRelevance > 0;
+  return filters.yearMode !== "all";
 }
 
 /** Bài báo đề xuất cho một từ khóa: lọc năm + độ liên quan, sắp xếp liên quan ↓ rồi năm ↓, tối đa 10. */

@@ -29,10 +29,10 @@ export function cardToPaper(card: PaperCardDTO): AcademicPaper {
     {},
     card.ranking || "arXiv preprint",
     card.citations,
-    [],
+    card.keyFindings || [],
     "",
     card.summaryJa || "",
-    [],
+    card.keyFindingsJa || [],
     {},
     {},
     card.ranking || "",
@@ -68,12 +68,18 @@ export function hydrateTopic(dto: TopicDTO): ResearchTopicData {
   return { key: dto.key, title: dto.title, titleJa: dto.titleJa, subDomain: dto.subDomain, subDomainJa: dto.subDomainJa, keywords };
 }
 
+const loadedApiTopics = new Set<string>();
+
 export async function loadTopic(key: string, signal?: AbortSignal): Promise<ResearchTopicData> {
-  if (repository.hasTopic(key)) return repository.getTopicByKey(key);
+  if (loadedApiTopics.has(key) && repository.hasTopic(key)) return repository.getTopicByKey(key);
   const response = await fetch(`/api/topics/${encodeURIComponent(key)}`, { signal, headers: latencyHeader() });
-  if (!response.ok) throw new Error(`Không tải được chủ đề (${response.status}).`);
+  if (!response.ok) {
+    if (repository.hasTopic(key)) return repository.getTopicByKey(key);
+    throw new Error(`Không tải được chủ đề (${response.status}).`);
+  }
   const topic = hydrateTopic((await response.json()) as TopicDTO);
   repository.setTopic(topic);
+  loadedApiTopics.add(key);
   return topic;
 }
 

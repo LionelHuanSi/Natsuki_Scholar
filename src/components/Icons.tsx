@@ -486,3 +486,20 @@ export const IconClock = makeIcon(
     <path d="M12 6v6l4 2" />
   </>
 );
+export const IconMoreHorizontal = makeIcon(
+  <>
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+  </>
+);
+export const IconSliders = makeIcon(
+  <>
+    <line x1="4" y1="6" x2="20" y2="6" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="18" x2="20" y2="18" />
+    <circle cx="8" cy="6" r="2" fill="rgb(var(--c-white))" />
+    <circle cx="16" cy="12" r="2" fill="rgb(var(--c-white))" />
+    <circle cx="10" cy="18" r="2" fill="rgb(var(--c-white))" />
+  </>
+);

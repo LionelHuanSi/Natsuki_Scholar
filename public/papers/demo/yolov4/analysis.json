@@ -7,37 +7,30 @@
   "relevance": "",
   "paragraphs": [
     "YOLOv4: Optimal Speed and Accuracy of Object Detection",
-    "Alexey Bochkovskiy∗",
-    "Chien-Yao Wang∗",
     "Institute of Information Science",
-    "Academia Sinica, Taiwan",
-    "Hong-Yuan Mark Liao Institute of Information Science",
-    "Academia Sinica, Taiwan",
+    "arXiv:2004.10934v1 [cs.CV] 23 Apr 2020",
     "Abstract",
     "There are a huge number of features which are said to improve Convolutional Neural Network (CNN) accuracy. Practical testing of combinations of such features on large datasets, and theoretical justiﬁcation of the result, is required. Some features operate on certain models exclusively and for certain problems exclusively, or only for small-scale datasets; while some features, such as batch-normalization and residual-connections, are applicable to the majority of models, tasks, and datasets. We assume that such universal features include Weighted-Residual-Connections (WRC), Cross-Stage-Partial-connections (CSP), Cross mini-Batch Normalization (CmBN), Self-adversarial-training (SAT) and Mish-activation. We use new features: WRC, CSP, CmBN, SAT, Mish activation, Mosaic data augmentation, CmBN, DropBlock regularization, and CIoU loss, and combine some of them to achieve state-of-the-art results: 43.5% AP (65.7% AP50) for the MS COCO dataset at a realtime speed of ∼65 FPS on Tesla V100. Source code is at https://github.com/AlexeyAB/darknet.",
     "1. Introduction",
     "The majority of CNN-based object detectors are largely applicable only for recommendation systems. For example, searching for free parking spaces via urban video cameras is executed by slow accurate models, whereas car collision warning is related to fast inaccurate models. Improving the real-time object detector accuracy enables using them not only for hint generating recommendation systems, but also for stand-alone process management and human input reduction. Real-time object detector operation on conventional Graphics Processing Units (GPU) allows their mass usage at an affordable price. The most accurate modern neural networks do not operate in real time and require large number of GPUs for training with a large mini-batch-size. We address such problems through creating a CNN that operates in real-time on a conventional GPU, and for which training requires only one conventional GPU.",
+    "Hong-Yuan Mark Liao Institute of Information Science",
     "Figure 1: Comparison of the proposed YOLOv4 and other state-of-the-art object detectors. YOLOv4 runs twice faster than EfﬁcientDet with comparable performance. Improves YOLOv3’s AP and FPS by 10% and 12%, respectively.",
     "The main goal of this work is designing a fast operating speed of an object detector in production systems and optimization for parallel computations, rather than the low computation volume theoretical indicator (BFLOP). We hope that the designed object can be easily trained and used. For example, anyone who uses a conventional GPU to train and test can achieve real-time, high quality, and convincing object detection results, as the YOLOv4 results shown in Figure 1. Our contributions are summarized as follows:",
     "1. We develope an efﬁcient and powerful object detection model. It makes everyone can use a 1080 Ti or 2080 Ti GPU to train a super fast and accurate object detector.",
     "2. We verify the inﬂuence of state-of-the-art Bag-ofFreebies and Bag-of-Specials methods of object detection during the detector training.",
     "3. We modify state-of-the-art methods and make them more effecient and suitable for single GPU training, including CBN [89], PAN [49], SAM [85], etc.",
-    "arXiv:2004.10934v1 [cs.CV] 23 Apr 2020",
     "2. Related work",
     "2.1. Object detection models",
     "A modern detector is usually composed of two parts, a backbone which is pre-trained on ImageNet and a head which is used to predict classes and bounding boxes of objects. For those detectors running on GPU platform, their backbone could be VGG [68], ResNet [26], ResNeXt [86], or DenseNet [30]. For those detectors running on CPU platform, their backbone could be SqueezeNet [31], MobileNet [28, 66, 27, 74], or ShufﬂeNet [97, 53]. As to the head part, it is usually categorized into two kinds, i.e., one-stage object detector and two-stage object detector. The most representative two-stage object detector is the R-CNN [19] series, including fast R-CNN [18], faster R-CNN [64], R-FCN [9], and Libra R-CNN [58]. It is also possible to make a twostage object detector an anchor-free object detector, such as RepPoints [87]. As for one-stage object detector, the most representative models are YOLO [61, 62, 63], SSD [50], and RetinaNet [45]. In recent years, anchor-free one-stage object detectors are developed. The detectors of this sort are CenterNet [13], CornerNet [37, 38], FCOS [78], etc. Object detectors developed in recent years often insert some layers between backbone and head, and these layers are usually used to collect feature maps from different stages. We can call it the neck of an object detector. Usually, a neck is composed of several bottom-up paths and several topdown paths. Networks equipped with this mechanism include Feature Pyramid Network (FPN) [44], Path Aggregation Network (PAN) [49], BiFPN [77], and NAS-FPN [17].",
     "In addition to the above models, some researchers put their emphasis on directly building a new backbone (DetNet [43], DetNAS [7]) or a new whole model (SpineNet [12], HitDetector [20]) for object detection.",
     "To sum up, an ordinary object detector is composed of several parts:",
     "• Input: Image, Patches, Image Pyramid",
-    "• Backbones: VGG16 [68], ResNet-50 [26], SpineNet [12], EfﬁcientNet-B0/B7 [75], CSPResNeXt50 [81], CSPDarknet53 [81]",
-    "• Additional blocks: SPP [25], ASPP [5], RFB [47], SAM [85] • Path-aggregation blocks: FPN [44], PAN [49], NAS-FPN [17], Fully-connected FPN, BiFPN [77], ASFF [48], SFAM [98]",
-    "• Dense Prediction (one-stage): ◦RPN [64], SSD [50], YOLO [61], RetinaNet [45] (anchor based) ◦CornerNet [37], CenterNet [13], MatrixNet [60], FCOS [78] (anchor free) • Sparse Prediction (two-stage): ◦Faster R-CNN [64], R-FCN [9], Mask RCNN [23] (anchor based) ◦RepPoints [87] (anchor free)",
     "2.2. Bag of freebies",
+    "to one-stage object detector, because this kind of detector belongs to the dense prediction architecture. Therefore Lin et al. [45] proposed focal loss to deal with the problem of data imbalance existing between various classes. Another very important issue is that it is difﬁcult to express the relationship of the degree of association between different categories with the one-hot hard representation. This representation scheme is often used when executing labeling. The label smoothing proposed in [73] is to convert hard label into soft label for training, which can make model more robust. In order to obtain a better soft label, Islam et al. [33] introduced the concept of knowledge distillation to design the label reﬁnement network.",
     "Usually, a conventional object detector is trained offline. Therefore, researchers always like to take this advantage and develop better training methods which can make the object detector receive better accuracy without increasing the inference cost. We call these methods that only change the training strategy or only increase the training cost as “bag of freebies.” What is often adopted by object detection methods and meets the deﬁnition of bag of freebies is data augmentation. The purpose of data augmentation is to increase the variability of the input images, so that the designed object detection model has higher robustness to the images obtained from different environments. For examples, photometric distortions and geometric distortions are two commonly used data augmentation method and they deﬁnitely beneﬁt the object detection task. In dealing with photometric distortion, we adjust the brightness, contrast, hue, saturation, and noise of an image. For geometric distortion, we add random scaling, cropping, ﬂipping, and rotating.",
+    "The last bag of freebies is the objective function of Bounding Box (BBox) regression. The traditional object detector usually uses Mean Square Error (MSE) to directly perform regression on the center point coordinates and height and width of the BBox, i.e., {xcenter, ycenter, w, h}, or the upper left point and the lower right point, i.e., {xtop left, ytop left, xbottom right, ybottom right}. As for anchor-based method, it is to estimate the corresponding offset, for example {xcenter offset, ycenter offset, woffset, hoffset} and {xtop left offset, ytop left offset, xbottom right offset, ybottom right offset}. However, to directly estimate the coordinate values of each point of the BBox is to treat these points as independent variables, but in fact does not consider the integrity of the object itself. In order to make this issue processed better, some researchers recently proposed IoU loss [90], which puts the coverage of predicted BBox area and ground truth BBox area into consideration. The IoU loss computing process will trigger the calculation of the four coordinate points of the BBox by executing IoU with the ground truth, and then connecting the generated results into a whole code. Because IoU is a scale invariant representation, it can solve the problem that when traditional methods calculate the l1 or l2 loss of {x, y, w, h}, the loss will increase with the scale. Recently, some researchers have continued to improve IoU loss. For example, GIoU loss [65] is to include the shape and orientation of object in addition to the coverage area. They proposed to ﬁnd the smallest area BBox that can simultaneously cover the predicted BBox and ground truth BBox, and use this BBox as the denominator to replace the denominator originally used in IoU loss. As for DIoU loss [99], it additionally considers the distance of the center of an object, and CIoU loss [99], on the other hand simultaneously considers the overlapping area, the distance between center points, and the aspect ratio. CIoU can achieve better convergence speed and accuracy on the BBox regression problem.",
     "The data augmentation methods mentioned above are all pixel-wise adjustments, and all original pixel information in the adjusted area is retained. In addition, some researchers engaged in data augmentation put their emphasis on simulating object occlusion issues. They have achieved good results in image classiﬁcation and object detection. For example, random erase [100] and CutOut [11] can randomly select the rectangle region in an image and ﬁll in a random or complementary value of zero. As for hide-and-seek [69] and grid mask [6], they randomly or evenly select multiple rectangle regions in an image and replace them to all zeros. If similar concepts are applied to feature maps, there are DropOut [71], DropConnect [80], and DropBlock [16] methods. In addition, some researchers have proposed the methods of using multiple images together to perform data augmentation. For example, MixUp [92] uses two images to multiply and superimpose with different coefﬁcient ratios, and then adjusts the label with these superimposed ratios. As for CutMix [91], it is to cover the cropped image to rectangle region of other images, and adjusts the label according to the size of the mix area. In addition to the above mentioned methods, style transfer GAN [15] is also used for data augmentation, and such usage can effectively reduce the texture bias learned by CNN.",
     "Different from the various approaches proposed above, some other bag of freebies methods are dedicated to solving the problem that the semantic distribution in the dataset may have bias. In dealing with the problem of semantic distribution bias, a very important issue is that there is a problem of data imbalance between different classes, and this problem is often solved by hard negative example mining [72] or online hard example mining [67] in two-stage object detector. But the example mining method is not applicable",
-    "to one-stage object detector, because this kind of detector belongs to the dense prediction architecture. Therefore Lin et al. [45] proposed focal loss to deal with the problem of data imbalance existing between various classes. Another very important issue is that it is difﬁcult to express the relationship of the degree of association between different categories with the one-hot hard representation. This representation scheme is often used when executing labeling. The label smoothing proposed in [73] is to convert hard label into soft label for training, which can make model more robust. In order to obtain a better soft label, Islam et al. [33] introduced the concept of knowledge distillation to design the label reﬁnement network.",
-    "The last bag of freebies is the objective function of Bounding Box (BBox) regression. The traditional object detector usually uses Mean Square Error (MSE) to directly perform regression on the center point coordinates and height and width of the BBox, i.e., {xcenter, ycenter, w, h}, or the upper left point and the lower right point, i.e., {xtop left, ytop left, xbottom right, ybottom right}. As for anchor-based method, it is to estimate the corresponding offset, for example {xcenter offset, ycenter offset, woffset, hoffset} and {xtop left offset, ytop left offset, xbottom right offset, ybottom right offset}. However, to directly estimate the coordinate values of each point of the BBox is to treat these points as independent variables, but in fact does not consider the integrity of the object itself. In order to make this issue processed better, some researchers recently proposed IoU loss [90], which puts the coverage of predicted BBox area and ground truth BBox area into consideration. The IoU loss computing process will trigger the calculation of the four coordinate points of the BBox by executing IoU with the ground truth, and then connecting the generated results into a whole code. Because IoU is a scale invariant representation, it can solve the problem that when traditional methods calculate the l1 or l2 loss of {x, y, w, h}, the loss will increase with the scale. Recently, some researchers have continued to improve IoU loss. For example, GIoU loss [65] is to include the shape and orientation of object in addition to the coverage area. They proposed to ﬁnd the smallest area BBox that can simultaneously cover the predicted BBox and ground truth BBox, and use this BBox as the denominator to replace the denominator originally used in IoU loss. As for DIoU loss [99], it additionally considers the distance of the center of an object, and CIoU loss [99], on the other hand simultaneously considers the overlapping area, the distance between center points, and the aspect ratio. CIoU can achieve better convergence speed and accuracy on the BBox regression problem.",
     "2.3. Bag of specials",
     "For those plugin modules and post-processing methods that only increase the inference cost by a small amount but can signiﬁcantly improve the accuracy of object detection, we call them “bag of specials”. Generally speaking, these plugin modules are for enhancing certain attributes in a model, such as enlarging receptive ﬁeld, introducing attention mechanism, or strengthening feature integration capability, etc., and post-processing is a method for screening model prediction results.",
     "Common modules that can be used to enhance receptive ﬁeld are SPP [25], ASPP [5], and RFB [47]. The SPP module was originated from Spatial Pyramid Matching (SPM) [39], and SPMs original method was to split feature map into several d × d equal blocks, where d can be {1, 2, 3, ...}, thus forming spatial pyramid, and then extracting bag-of-word features. SPP integrates SPM into CNN and use max-pooling operation instead of bag-of-word operation. Since the SPP module proposed by He et al. [25] will output one dimensional feature vector, it is infeasible to be applied in Fully Convolutional Network (FCN). Thus in the design of YOLOv3 [63], Redmon and Farhadi improve SPP module to the concatenation of max-pooling outputs with kernel size k × k, where k = {1, 5, 9, 13}, and stride equals to 1. Under this design, a relatively large k × k maxpooling effectively increase the receptive ﬁeld of backbone feature. After adding the improved version of SPP module, YOLOv3-608 upgrades AP50 by 2.7% on the MS COCO object detection task at the cost of 0.5% extra computation. The difference in operation between ASPP [5] module and improved SPP module is mainly from the original k×k kernel size, max-pooling of stride equals to 1 to several 3 × 3 kernel size, dilated ratio equals to k, and stride equals to 1 in dilated convolution operation. RFB module is to use several dilated convolutions of k×k kernel, dilated ratio equals to k, and stride equals to 1 to obtain a more comprehensive spatial coverage than ASPP. RFB [47] only costs 7% extra inference time to increase the AP50 of SSD on MS COCO by 5.7%.",
@@ -46,9 +39,7 @@
     "In the research of deep learning, some people put their focus on searching for good activation function. A good activation function can make the gradient more efﬁciently propagated, and at the same time it will not cause too much extra computational cost. In 2010, Nair and Hinton [56] propose ReLU to substantially solve the gradient vanish problem which is frequently encountered in traditional tanh and sigmoid activation function. Subsequently, LReLU [54], PReLU [24], ReLU6 [28], Scaled Exponential Linear Unit (SELU) [35], Swish [59], hard-Swish [27], and Mish [55], etc., which are also used to solve the gradient vanish problem, have been proposed. The main purpose of LReLU and PReLU is to solve the problem that the gradient of ReLU is zero when the output is less than zero. As for ReLU6 and hard-Swish, they are specially designed for quantization networks. For self-normalizing a neural network, the SELU activation function is proposed to satisfy the goal. One thing to be noted is that both Swish and Mish are continuously differentiable activation function.",
     "The post-processing method commonly used in deeplearning-based object detection is NMS, which can be used to ﬁlter those BBoxes that badly predict the same object, and only retain the candidate BBoxes with higher response. The way NMS tries to improve is consistent with the method of optimizing an objective function. The original method proposed by NMS does not consider the context information, so Girshick et al. [19] added classiﬁcation conﬁdence score in R-CNN as a reference, and according to the order of conﬁdence score, greedy NMS was performed in the order of high score to low score. As for soft NMS [1], it considers the problem that the occlusion of an object may cause the degradation of conﬁdence score in greedy NMS with IoU score. The DIoU NMS [99] developers way of thinking is to add the information of the center point distance to the BBox screening process on the basis of soft NMS. It is worth mentioning that, since none of above postprocessing methods directly refer to the captured image features, post-processing is no longer required in the subsequent development of an anchor-free method.",
     "Table 1: Parameters of neural networks for image classiﬁcation.",
-    "Receptive",
-    "BFLOPs (512x512 network resolution)",
-    "CSPResNext50 512x512 425x425 20.6 M 1058 K 31 (15.5 FMA) 62 CSPDarknet53 512x512 725x725 27.6 M 950 K 52 (26.0 FMA) 66 EfﬁcientNet-B3 (ours) 512x512 1311x1311 12.0 M 668 K 11 (5.5 FMA) 26",
+    "Backbone model Input network",
     "3. Methodology",
     "The basic aim is fast operating speed of neural network, in production systems and optimization for parallel computations, rather than the low computation volume theoretical indicator (BFLOP). We present two options of real-time neural networks:",
     "• For GPU we use a small number of groups (1 - 8) in convolutional layers: CSPResNeXt50 / CSPDarknet53",
@@ -60,6 +51,8 @@
     "• Higher input network size (resolution) – for detecting multiple small-sized objects",
     "• More layers – for a higher receptive ﬁeld to cover the increased size of input network",
     "• More parameters – for greater capacity of a model to detect multiple objects of different sizes in a single image",
+    "Average size of layer output",
+    "BFLOPs (512x512 network resolution)",
     "Hypothetically speaking, we can assume that a model with a larger receptive ﬁeld size (with a larger number of convolutional layers 3 × 3) and a larger number of parameters should be selected as the backbone. Table 1 shows the information of CSPResNeXt50, CSPDarknet53, and EfﬁcientNet B3. The CSPResNext50 contains only 16 convolutional layers 3 × 3, a 425 × 425 receptive ﬁeld and 20.6 M parameters, while CSPDarknet53 contains 29 convolutional layers 3 × 3, a 725 × 725 receptive ﬁeld and 27.6 M parameters. This theoretical justiﬁcation, together with our numerous experiments, show that CSPDarknet53 neural network is the optimal model of the two as the backbone for a detector.",
     "The inﬂuence of the receptive ﬁeld with different sizes is summarized as follows:",
     "• Up to the object size - allows viewing the entire object",
@@ -92,6 +85,7 @@
     "We modify SAM from spatial-wise attention to pointwise attention, and replace shortcut connection of PAN to concatenation, as shown in Figure 5 and Figure 6, respectively.",
     "3.4. YOLOv4",
     "In this section, we shall elaborate the details of YOLOv4.",
+    "• Backbone: CSPDarknet53 [81]",
     "• Bag of Freebies (BoF) for backbone: CutMix and Mosaic data augmentation, DropBlock regularization, Class label smoothing",
     "• Bag of Specials (BoS) for backbone: Mish activation, Cross-stage partial connections (CSP), Multiinput weighted residual connections (MiWRC)",
     "• Bag of Freebies (BoF) for detector: CIoU-loss, CmBN, DropBlock regularization, Mosaic data augmentation, Self-Adversarial Training, Eliminate grid sensitivity, Using multiple anchors for a single ground truth, Cosine annealing scheduler [52], Optimal hyperparameters, Random training shapes",
@@ -124,35 +118,28 @@
     "Further study concerns the inﬂuence of different Bagof-Specials (BoS-detector) on the detector training accuracy, including PAN, RFB, SAM, Gaussian YOLO (G), and ASFF, as shown in Table 5. In our experiments, the detector gets best performance when using SPP, PAN, and SAM.",
     "Table 4: Ablation Studies of Bag-of-Freebies. (CSPResNeXt50-PANet-SPP, 512x512).",
     "S M IT GA LS CBN CA DM OA loss AP AP50 AP75",
+    "MSE 38.0% 60.0% 40.8% ✓ MSE 37.7% 59.9% 40.5% ✓ MSE 39.1% 61.8% 42.0% ✓ MSE 36.9% 59.7% 39.4% ✓ MSE 38.9% 61.7% 41.9% ✓ MSE 33.0% 55.4% 35.4% ✓ MSE 38.4% 60.7% 41.3% ✓ MSE 38.7% 60.7% 41.9% ✓ MSE 35.3% 57.2% 38.0% ✓ GIoU 39.4% 59.4% 42.5% ✓ DIoU 39.1% 58.8% 42.1% ✓ CIoU 39.6% 59.2% 42.6% ✓ ✓ ✓ ✓ CIoU 41.5% 64.0% 44.8% ✓ ✓ ✓ CIoU 36.1% 56.5% 38.4% ✓ ✓ ✓ ✓ ✓ MSE 40.3% 64.0% 43.1% ✓ ✓ ✓ ✓ ✓ GIoU 42.4% 64.4% 45.9% ✓ ✓ ✓ ✓ ✓ CIoU 42.4% 64.4% 45.9%",
     "Table 5: Ablation Studies of Bag-of-Specials. (Size 512x512).",
-    "Model AP AP50 AP75",
     "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
     "Further on we study the inﬂuence of different backbone models on the detector accuracy, as shown in Table 6. We notice that the model characterized with the best classiﬁcation accuracy is not always the best in terms of the detector accuracy.",
     "First, although classiﬁcation accuracy of CSPResNeXt50 models trained with different features is higher compared to CSPDarknet53 models, the CSPDarknet53 model shows higher accuracy in terms of object detection.",
     "Second, using BoF and Mish for the CSPResNeXt50 classiﬁer training increases its classiﬁcation accuracy, but further application of these pre-trained weightings for detector training reduces the detector accuracy. However, using BoF and Mish for the CSPDarknet53 classiﬁer training increases the accuracy of both the classiﬁer and the detector which uses this classiﬁer pre-trained weightings. The net result is that backbone CSPDarknet53 is more suitable for the detector than for CSPResNeXt50.",
     "We observe that the CSPDarknet53 model demonstrates a greater ability to increase the detector accuracy owing to various improvements.",
     "Table 6: Using different classiﬁer pre-trained weightings for detector training (all other training parameters are similar in all models) .",
-    "CSPResNeXt50-PANet-SPP 512x512 42.4 64.4 45.9 CSPResNeXt50-PANet-SPP (BoF-backbone) 512x512 42.3 64.3 45.7",
-    "CSPResNeXt50-PANet-SPP (BoF-backbone + Mish) 512x512 42.3 64.2 45.8",
-    "CSPDarknet53-PANet-SPP (BoF-backbone) 512x512 42.4 64.5 46.0",
-    "CSPDarknet53-PANet-SPP (BoF-backbone + Mish) 512x512 43.0 64.9 46.5",
     "4.5. Inﬂuence of different mini-batch size on Detector training",
     "Finally, we analyze the results obtained with models trained with different mini-batch sizes, and the results are shown in Table 7. From the results shown in Table 7, we found that after adding BoF and BoS training strategies, the mini-batch size has almost no effect on the detector’s performance. This result shows that after the introduction of BoF and BoS, it is no longer necessary to use expensive GPUs for training. In other words, anyone can use only a conventional GPU to train an excellent detector.",
     "Table 7: Using different mini-batch size for detector training.",
-    "CSPResNeXt50-PANet-SPP (without BoF/BoS, mini-batch 4) 608 37.1 59.2 39.9",
-    "CSPResNeXt50-PANet-SPP (without BoF/BoS, mini-batch 8) 608 38.4 60.6 41.6",
-    "CSPDarknet53-PANet-SPP (with BoF/BoS, mini-batch 4) 512 41.6 64.1 45.0",
-    "CSPDarknet53-PANet-SPP (with BoF/BoS, mini-batch 8) 512 41.7 64.2 45.2",
     "Figure 8: Comparison of the speed and accuracy of different object detectors. (Some articles stated the FPS of their detectors for only one of the GPUs: Maxwell/Pascal/Volta)",
     "5. Results",
+    "6. Conclusions We offer a state-of-the-art detector which is faster (FPS) and more accurate (MS COCO AP50...95 and AP50) than all available alternative detectors. The detector described can be trained and used on a conventional GPU with 8-16 GB-VRAM this makes its broad use possible. The original concept of one-stage anchor-based detectors has proven its viability. We have veriﬁed a large number of features, and selected for use such of them for improving the accuracy of both the classiﬁer and the detector. These features can be used as best-practice for future studies and developments.",
     "Comparison of the results obtained with other stateof-the-art object detectors are shown in Figure 8. Our YOLOv4 are located on the Pareto optimality curve and are superior to the fastest and most accurate detectors in terms of both speed and accuracy.",
     "Since different methods use GPUs of different architectures for inference time veriﬁcation, we operate YOLOv4 on commonly adopted GPUs of Maxwell, Pascal, and Volta architectures, and compare them with other state-of-the-art methods. Table 8 lists the frame rate comparison results of using Maxwell GPU, and it can be GTX Titan X (Maxwell) or Tesla M40 GPU. Table 9 lists the frame rate comparison results of using Pascal GPU, and it can be Titan X (Pascal), Titan Xp, GTX 1080 Ti, or Tesla P100 GPU. As for Table 10, it lists the frame rate comparison results of using Volta GPU, and it can be Titan Volta or Tesla V100 GPU.",
-    "6. Conclusions We offer a state-of-the-art detector which is faster (FPS) and more accurate (MS COCO AP50...95 and AP50) than all available alternative detectors. The detector described can be trained and used on a conventional GPU with 8-16 GB-VRAM this makes its broad use possible. The original concept of one-stage anchor-based detectors has proven its viability. We have veriﬁed a large number of features, and selected for use such of them for improving the accuracy of both the classiﬁer and the detector. These features can be used as best-practice for future studies and developments.",
     "7. Acknowledgements The authors wish to thank Glenn Jocher for the ideas of Mosaic data augmentation, the selection of hyper-parameters by using genetic algorithms and solving the grid sensitivity problem https://github.com/ ultralytics/yolov3.",
     "Table 8: Comparison of the speed and accuracy of different object detectors on the MS COCO dataset (testdev 2017). (Real-time detectors with FPS 30 or higher are highlighted here. We compare the results with batch=1 without using tensorRT.)",
+    "M2det: A single-shot object detector based on multi-level feature pyramid network [98] M2det VGG-16 320 33.4 (M) 33.5% 52.4% 35.6% 14.4% 37.6% 47.6% M2det ResNet-101 320 21.7 (M) 34.3% 53.5% 36.5% 14.8% 38.8% 47.9% M2det VGG-16 512 18 (M) 37.6% 56.6% 40.5% 18.4% 43.4% 51.2% M2det ResNet-101 512 15.8 (M) 38.8% 59.4% 41.7% 20.5% 43.9% 53.4% M2det VGG-16 800 11.8 (M) 41.0% 59.7% 45.0% 22.1% 46.5% 53.8%",
     "Table 9: Comparison of the speed and accuracy of different object detectors on the MS COCO dataset (test-dev 2017). (Real-time detectors with FPS 30 or higher are highlighted here. We compare the results with batch=1 without using tensorRT.)",
+    "RetinaMask: Learning to Predict Masks Improves State-of-The-Art Single-Shot Detection for Free [14] RetinaMask ResNet-50-FPN 800× 8.1 (P) 39.4% 58.6% 42.3% 21.9% 42.0% 51.0% RetinaMask ResNet-101-FPN 800× 6.9 (P) 41.4% 60.8% 44.6% 23.0% 44.5% 53.5% RetinaMask ResNet-101-FPN-GN 800× 6.5 (P) 41.7% 61.7% 45.0% 23.5% 44.7% 52.8% RetinaMask ResNeXt-101-FPN-GN 800× 4.3 (P) 42.6% 62.5% 46.0% 24.8% 45.6% 53.8%",
     "Table 10: Comparison of the speed and accuracy of different object detectors on the MS COCO dataset (test-dev 2017). (Real-time detectors with FPS 30 or higher are highlighted here. We compare the results with batch=1 without using tensorRT.)",
-    "NAS-FPN: Learning scalable feature pyramid architecture for object detection [17] NAS-FPN ResNet-50 640 24.4 (V) 39.9% - - - - - NAS-FPN ResNet-50 1024 12.7 (V) 44.2% - - - - -",
     "References",
     "[1] Navaneeth Bodla, Bharat Singh, Rama Chellappa, and",
     "Larry S Davis. Soft-NMS–improving object detection with one line of code. In Proceedings of the IEEE International Conference on Computer Vision (ICCV), pages 5561–5569, 2017. 4 [2] Zhaowei Cai and Nuno Vasconcelos. Cascade R-CNN: Delving into high quality object detection. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), pages 6154–6162, 2018. 12 [3] Jiale Cao, Yanwei Pang, Jungong Han, and Xuelong Li. Hi-",
@@ -277,7 +264,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-yolov4-p0001",
-      "section": "YOLOv4: Optimal Speed and Accuracy of Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -292,49 +279,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-yolov4-p0002",
-      "section": "Alexey Bochkovskiy∗",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Alexey Bochkovskiy∗",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0003",
-      "section": "Chien-Yao Wang∗",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Chien-Yao Wang∗",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0004",
-      "section": "Institute of Information Science",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -349,15 +298,15 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0005",
-      "section": "Academia Sinica, Taiwan",
+      "id": "arxiv-yolov4-p0003",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
-      "text": "Academia Sinica, Taiwan",
+      "text": "arXiv:2004.10934v1 [cs.CV] 23 Apr 2020",
       "translations": {
         "vi": null,
         "ja": null
@@ -368,48 +317,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0006",
-      "section": "Hong-Yuan Mark Liao Institute of Information Science",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Hong-Yuan Mark Liao Institute of Information Science",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0007",
-      "section": "Academia Sinica, Taiwan",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Academia Sinica, Taiwan",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0008",
+      "id": "arxiv-yolov4-p0004",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -428,15 +339,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0009",
+      "id": "arxiv-yolov4-p0005",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "There are a huge number of features which are said to improve Convolutional Neural Network (CNN) accuracy. Practical testing of combinations of such features on large datasets, and theoretical justiﬁcation of the result, is required. Some features operate on certain models exclusively and for certain problems exclusively, or only for small-scale datasets; while some features, such as batch-normalization and residual-connections, are applicable to the majority of models, tasks, and datasets. We assume that such universal features include Weighted-Residual-Connections (WRC), Cross-Stage-Partial-connections (CSP), Cross mini-Batch Normalization (CmBN), Self-adversarial-training (SAT) and Mish-activation. We use new features: WRC, CSP, CmBN, SAT, Mish activation, Mosaic data augmentation, CmBN, DropBlock regularization, and CIoU loss, and combine some of them to achieve state-of-the-art results: 43.5% AP (65.7% AP50) for the MS COCO dataset at a realtime speed of ∼65 FPS on Tesla V100. Source code is at https://github.com/AlexeyAB/darknet.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Có rất nhiều kỹ thuật được đề xuất để cải thiện độ chính xác CNN. Chúng tôi kiểm chứng thực nghiệm sự kết hợp của hàng loạt tính năng, phân loại thành Bag of Freebies (chỉ tăng chi phí lúc huấn luyện) và Bag of Specials (tăng nhẹ suy luận nhưng cải thiện rõ độ chính xác) để xây dựng YOLOv4 huấn luyện được trên 1 GPU, đạt 43.5% AP (65.7% AP50) trên MS COCO ở ~65 FPS trên Tesla V100.",
+        "ja": "CNN精度向上の多様な技術をBag of Freebies（学習時のみ）とBag of Specials（推論負荷小）に体系化して検証し、単一GPUで学習可能なYOLOv4を構築した。MS COCOで43.5% AP・約65 FPS（V100）を達成。"
       },
       "explanation": {
         "vi": null,
@@ -447,7 +358,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0010",
+      "id": "arxiv-yolov4-p0006",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -466,7 +377,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0011",
+      "id": "arxiv-yolov4-p0007",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -485,7 +396,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0012",
+      "id": "arxiv-yolov4-p0008",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Hong-Yuan Mark Liao Institute of Information Science",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0009",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -506,7 +436,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0013",
+      "id": "arxiv-yolov4-p0010",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -527,7 +457,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0014",
+      "id": "arxiv-yolov4-p0011",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -546,7 +476,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0015",
+      "id": "arxiv-yolov4-p0012",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -565,7 +495,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0016",
+      "id": "arxiv-yolov4-p0013",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -584,26 +514,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0017",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "arXiv:2004.10934v1 [cs.CV] 23 Apr 2020",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0018",
+      "id": "arxiv-yolov4-p0014",
       "section": "2. Related work",
       "pageNumbers": [
         2
@@ -622,7 +533,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0019",
+      "id": "arxiv-yolov4-p0015",
       "section": "2.1. Object detection models",
       "pageNumbers": [
         2
@@ -641,7 +552,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0020",
+      "id": "arxiv-yolov4-p0016",
       "section": "2.1. Object detection models",
       "pageNumbers": [
         2
@@ -660,7 +571,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0021",
+      "id": "arxiv-yolov4-p0017",
       "section": "2.1. Object detection models",
       "pageNumbers": [
         2
@@ -679,7 +590,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0022",
+      "id": "arxiv-yolov4-p0018",
       "section": "2.1. Object detection models",
       "pageNumbers": [
         2
@@ -698,7 +609,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0023",
+      "id": "arxiv-yolov4-p0019",
       "section": "2.1. Object detection models",
       "pageNumbers": [
         2
@@ -717,64 +628,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0024",
-      "section": "2.1. Object detection models",
-      "pageNumbers": [
-        2
-      ],
-      "text": "• Backbones: VGG16 [68], ResNet-50 [26], SpineNet [12], EfﬁcientNet-B0/B7 [75], CSPResNeXt50 [81], CSPDarknet53 [81]",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0025",
-      "section": "2.1. Object detection models",
-      "pageNumbers": [
-        2
-      ],
-      "text": "• Additional blocks: SPP [25], ASPP [5], RFB [47], SAM [85] • Path-aggregation blocks: FPN [44], PAN [49], NAS-FPN [17], Fully-connected FPN, BiFPN [77], ASFF [48], SFAM [98]",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0026",
-      "section": "2.1. Object detection models",
-      "pageNumbers": [
-        2
-      ],
-      "text": "• Dense Prediction (one-stage): ◦RPN [64], SSD [50], YOLO [61], RetinaNet [45] (anchor based) ◦CornerNet [37], CenterNet [13], MatrixNet [60], FCOS [78] (anchor free) • Sparse Prediction (two-stage): ◦Faster R-CNN [64], R-FCN [9], Mask RCNN [23] (anchor based) ◦RepPoints [87] (anchor free)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0027",
+      "id": "arxiv-yolov4-p0020",
       "section": "2.2. Bag of freebies",
       "pageNumbers": [
         3
@@ -793,64 +647,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0028",
-      "section": "2.2. Bag of freebies",
-      "pageNumbers": [
-        3
-      ],
-      "text": "Usually, a conventional object detector is trained offline. Therefore, researchers always like to take this advantage and develop better training methods which can make the object detector receive better accuracy without increasing the inference cost. We call these methods that only change the training strategy or only increase the training cost as “bag of freebies.” What is often adopted by object detection methods and meets the deﬁnition of bag of freebies is data augmentation. The purpose of data augmentation is to increase the variability of the input images, so that the designed object detection model has higher robustness to the images obtained from different environments. For examples, photometric distortions and geometric distortions are two commonly used data augmentation method and they deﬁnitely beneﬁt the object detection task. In dealing with photometric distortion, we adjust the brightness, contrast, hue, saturation, and noise of an image. For geometric distortion, we add random scaling, cropping, ﬂipping, and rotating.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0029",
-      "section": "2.2. Bag of freebies",
-      "pageNumbers": [
-        3
-      ],
-      "text": "The data augmentation methods mentioned above are all pixel-wise adjustments, and all original pixel information in the adjusted area is retained. In addition, some researchers engaged in data augmentation put their emphasis on simulating object occlusion issues. They have achieved good results in image classiﬁcation and object detection. For example, random erase [100] and CutOut [11] can randomly select the rectangle region in an image and ﬁll in a random or complementary value of zero. As for hide-and-seek [69] and grid mask [6], they randomly or evenly select multiple rectangle regions in an image and replace them to all zeros. If similar concepts are applied to feature maps, there are DropOut [71], DropConnect [80], and DropBlock [16] methods. In addition, some researchers have proposed the methods of using multiple images together to perform data augmentation. For example, MixUp [92] uses two images to multiply and superimpose with different coefﬁcient ratios, and then adjusts the label with these superimposed ratios. As for CutMix [91], it is to cover the cropped image to rectangle region of other images, and adjusts the label according to the size of the mix area. In addition to the above mentioned methods, style transfer GAN [15] is also used for data augmentation, and such usage can effectively reduce the texture bias learned by CNN.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0030",
-      "section": "2.2. Bag of freebies",
-      "pageNumbers": [
-        3
-      ],
-      "text": "Different from the various approaches proposed above, some other bag of freebies methods are dedicated to solving the problem that the semantic distribution in the dataset may have bias. In dealing with the problem of semantic distribution bias, a very important issue is that there is a problem of data imbalance between different classes, and this problem is often solved by hard negative example mining [72] or online hard example mining [67] in two-stage object detector. But the example mining method is not applicable",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0031",
+      "id": "arxiv-yolov4-p0021",
       "section": "2.2. Bag of freebies",
       "pageNumbers": [
         3
@@ -869,7 +666,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0032",
+      "id": "arxiv-yolov4-p0022",
+      "section": "2.2. Bag of freebies",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Usually, a conventional object detector is trained offline. Therefore, researchers always like to take this advantage and develop better training methods which can make the object detector receive better accuracy without increasing the inference cost. We call these methods that only change the training strategy or only increase the training cost as “bag of freebies.” What is often adopted by object detection methods and meets the deﬁnition of bag of freebies is data augmentation. The purpose of data augmentation is to increase the variability of the input images, so that the designed object detection model has higher robustness to the images obtained from different environments. For examples, photometric distortions and geometric distortions are two commonly used data augmentation method and they deﬁnitely beneﬁt the object detection task. In dealing with photometric distortion, we adjust the brightness, contrast, hue, saturation, and noise of an image. For geometric distortion, we add random scaling, cropping, ﬂipping, and rotating.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0023",
       "section": "2.2. Bag of freebies",
       "pageNumbers": [
         3
@@ -888,7 +704,45 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0033",
+      "id": "arxiv-yolov4-p0024",
+      "section": "2.2. Bag of freebies",
+      "pageNumbers": [
+        3
+      ],
+      "text": "The data augmentation methods mentioned above are all pixel-wise adjustments, and all original pixel information in the adjusted area is retained. In addition, some researchers engaged in data augmentation put their emphasis on simulating object occlusion issues. They have achieved good results in image classiﬁcation and object detection. For example, random erase [100] and CutOut [11] can randomly select the rectangle region in an image and ﬁll in a random or complementary value of zero. As for hide-and-seek [69] and grid mask [6], they randomly or evenly select multiple rectangle regions in an image and replace them to all zeros. If similar concepts are applied to feature maps, there are DropOut [71], DropConnect [80], and DropBlock [16] methods. In addition, some researchers have proposed the methods of using multiple images together to perform data augmentation. For example, MixUp [92] uses two images to multiply and superimpose with different coefﬁcient ratios, and then adjusts the label with these superimposed ratios. As for CutMix [91], it is to cover the cropped image to rectangle region of other images, and adjusts the label according to the size of the mix area. In addition to the above mentioned methods, style transfer GAN [15] is also used for data augmentation, and such usage can effectively reduce the texture bias learned by CNN.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0025",
+      "section": "2.2. Bag of freebies",
+      "pageNumbers": [
+        3
+      ],
+      "text": "Different from the various approaches proposed above, some other bag of freebies methods are dedicated to solving the problem that the semantic distribution in the dataset may have bias. In dealing with the problem of semantic distribution bias, a very important issue is that there is a problem of data imbalance between different classes, and this problem is often solved by hard negative example mining [72] or online hard example mining [67] in two-stage object detector. But the example mining method is not applicable",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0026",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -907,7 +761,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0034",
+      "id": "arxiv-yolov4-p0027",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -926,7 +780,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0035",
+      "id": "arxiv-yolov4-p0028",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -945,7 +799,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0036",
+      "id": "arxiv-yolov4-p0029",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -964,7 +818,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0037",
+      "id": "arxiv-yolov4-p0030",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -983,7 +837,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0038",
+      "id": "arxiv-yolov4-p0031",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -1002,7 +856,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0039",
+      "id": "arxiv-yolov4-p0032",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         4
@@ -1021,7 +875,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0040",
+      "id": "arxiv-yolov4-p0033",
       "section": "2.3. Bag of specials",
       "pageNumbers": [
         5
@@ -1040,31 +894,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0041",
-      "section": "Receptive",
+      "id": "arxiv-yolov4-p0034",
+      "section": "2.3. Bag of specials",
       "pageNumbers": [
         5
       ],
-      "text": "Receptive",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0042",
-      "section": "Receptive",
-      "pageNumbers": [
-        5
-      ],
-      "text": "BFLOPs (512x512 network resolution)",
+      "text": "Backbone model Input network",
       "translations": {
         "vi": null,
         "ja": null
@@ -1078,26 +913,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0043",
-      "section": "Receptive",
-      "pageNumbers": [
-        5
-      ],
-      "text": "CSPResNext50 512x512 425x425 20.6 M 1058 K 31 (15.5 FMA) 62 CSPDarknet53 512x512 725x725 27.6 M 950 K 52 (26.0 FMA) 66 EfﬁcientNet-B3 (ours) 512x512 1311x1311 12.0 M 668 K 11 (5.5 FMA) 26",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0044",
+      "id": "arxiv-yolov4-p0035",
       "section": "3. Methodology",
       "pageNumbers": [
         5
@@ -1116,7 +932,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0045",
+      "id": "arxiv-yolov4-p0036",
       "section": "3. Methodology",
       "pageNumbers": [
         5
@@ -1135,7 +951,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0046",
+      "id": "arxiv-yolov4-p0037",
       "section": "3. Methodology",
       "pageNumbers": [
         5
@@ -1154,7 +970,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0047",
+      "id": "arxiv-yolov4-p0038",
       "section": "3. Methodology",
       "pageNumbers": [
         5
@@ -1173,7 +989,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0048",
+      "id": "arxiv-yolov4-p0039",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1192,7 +1008,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0049",
+      "id": "arxiv-yolov4-p0040",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1211,7 +1027,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0050",
+      "id": "arxiv-yolov4-p0041",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1230,7 +1046,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0051",
+      "id": "arxiv-yolov4-p0042",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1249,7 +1065,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0052",
+      "id": "arxiv-yolov4-p0043",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1268,7 +1084,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0053",
+      "id": "arxiv-yolov4-p0044",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1287,7 +1103,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0054",
+      "id": "arxiv-yolov4-p0045",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1306,7 +1122,45 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0055",
+      "id": "arxiv-yolov4-p0046",
+      "section": "3.1. Selection of architecture",
+      "pageNumbers": [
+        5
+      ],
+      "text": "Average size of layer output",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0047",
+      "section": "3.1. Selection of architecture",
+      "pageNumbers": [
+        5
+      ],
+      "text": "BFLOPs (512x512 network resolution)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0048",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1325,7 +1179,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0056",
+      "id": "arxiv-yolov4-p0049",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1344,7 +1198,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0057",
+      "id": "arxiv-yolov4-p0050",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1363,7 +1217,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0058",
+      "id": "arxiv-yolov4-p0051",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1382,7 +1236,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0059",
+      "id": "arxiv-yolov4-p0052",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1401,7 +1255,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0060",
+      "id": "arxiv-yolov4-p0053",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1420,7 +1274,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0061",
+      "id": "arxiv-yolov4-p0054",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1439,7 +1293,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0062",
+      "id": "arxiv-yolov4-p0055",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1458,7 +1312,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0063",
+      "id": "arxiv-yolov4-p0056",
       "section": "3.1. Selection of architecture",
       "pageNumbers": [
         5
@@ -1477,7 +1331,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0064",
+      "id": "arxiv-yolov4-p0057",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1496,7 +1350,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0065",
+      "id": "arxiv-yolov4-p0058",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1515,7 +1369,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0066",
+      "id": "arxiv-yolov4-p0059",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1534,7 +1388,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0067",
+      "id": "arxiv-yolov4-p0060",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1553,7 +1407,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0068",
+      "id": "arxiv-yolov4-p0061",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1572,7 +1426,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0069",
+      "id": "arxiv-yolov4-p0062",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1591,7 +1445,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0070",
+      "id": "arxiv-yolov4-p0063",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1610,7 +1464,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0071",
+      "id": "arxiv-yolov4-p0064",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1629,7 +1483,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0072",
+      "id": "arxiv-yolov4-p0065",
       "section": "3.2. Selection of BoF and BoS",
       "pageNumbers": [
         6
@@ -1648,7 +1502,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0073",
+      "id": "arxiv-yolov4-p0066",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1667,7 +1521,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0074",
+      "id": "arxiv-yolov4-p0067",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1686,7 +1540,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0075",
+      "id": "arxiv-yolov4-p0068",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1705,7 +1559,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0076",
+      "id": "arxiv-yolov4-p0069",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1724,7 +1578,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0077",
+      "id": "arxiv-yolov4-p0070",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1743,7 +1597,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0078",
+      "id": "arxiv-yolov4-p0071",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1762,7 +1616,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0079",
+      "id": "arxiv-yolov4-p0072",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1783,7 +1637,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0080",
+      "id": "arxiv-yolov4-p0073",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1802,7 +1656,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0081",
+      "id": "arxiv-yolov4-p0074",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1821,7 +1675,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0082",
+      "id": "arxiv-yolov4-p0075",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1842,7 +1696,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0083",
+      "id": "arxiv-yolov4-p0076",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1863,7 +1717,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0084",
+      "id": "arxiv-yolov4-p0077",
       "section": "3.3. Additional improvements",
       "pageNumbers": [
         6
@@ -1885,7 +1739,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0085",
+      "id": "arxiv-yolov4-p0078",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1904,7 +1758,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0086",
+      "id": "arxiv-yolov4-p0079",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1923,7 +1777,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0087",
+      "id": "arxiv-yolov4-p0080",
+      "section": "3.4. YOLOv4",
+      "pageNumbers": [
+        7
+      ],
+      "text": "• Backbone: CSPDarknet53 [81]",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0081",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1942,7 +1815,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0088",
+      "id": "arxiv-yolov4-p0082",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1961,7 +1834,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0089",
+      "id": "arxiv-yolov4-p0083",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1980,7 +1853,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0090",
+      "id": "arxiv-yolov4-p0084",
       "section": "3.4. YOLOv4",
       "pageNumbers": [
         7
@@ -1999,7 +1872,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0091",
+      "id": "arxiv-yolov4-p0085",
       "section": "4. Experiments",
       "pageNumbers": [
         7
@@ -2018,7 +1891,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0092",
+      "id": "arxiv-yolov4-p0086",
       "section": "4. Experiments",
       "pageNumbers": [
         7
@@ -2037,7 +1910,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0093",
+      "id": "arxiv-yolov4-p0087",
       "section": "4.1. Experimental setup",
       "pageNumbers": [
         7
@@ -2056,7 +1929,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0094",
+      "id": "arxiv-yolov4-p0088",
       "section": "4.1. Experimental setup",
       "pageNumbers": [
         7
@@ -2075,7 +1948,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0095",
+      "id": "arxiv-yolov4-p0089",
       "section": "4.1. Experimental setup",
       "pageNumbers": [
         7
@@ -2094,7 +1967,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0096",
+      "id": "arxiv-yolov4-p0090",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2113,7 +1986,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0097",
+      "id": "arxiv-yolov4-p0091",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2132,7 +2005,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0098",
+      "id": "arxiv-yolov4-p0092",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2153,7 +2026,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0099",
+      "id": "arxiv-yolov4-p0093",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2172,7 +2045,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0100",
+      "id": "arxiv-yolov4-p0094",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2191,7 +2064,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0101",
+      "id": "arxiv-yolov4-p0095",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2210,7 +2083,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0102",
+      "id": "arxiv-yolov4-p0096",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2229,7 +2102,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0103",
+      "id": "arxiv-yolov4-p0097",
       "section": "4.2. Inﬂuence of different features on Classiﬁer training",
       "pageNumbers": [
         8
@@ -2248,7 +2121,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0104",
+      "id": "arxiv-yolov4-p0098",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2267,7 +2140,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0105",
+      "id": "arxiv-yolov4-p0099",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2286,7 +2159,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0106",
+      "id": "arxiv-yolov4-p0100",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2305,7 +2178,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0107",
+      "id": "arxiv-yolov4-p0101",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2324,7 +2197,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0108",
+      "id": "arxiv-yolov4-p0102",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2343,7 +2216,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0109",
+      "id": "arxiv-yolov4-p0103",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2362,7 +2235,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0110",
+      "id": "arxiv-yolov4-p0104",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2381,7 +2254,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0111",
+      "id": "arxiv-yolov4-p0105",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2400,7 +2273,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0112",
+      "id": "arxiv-yolov4-p0106",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2419,7 +2292,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0113",
+      "id": "arxiv-yolov4-p0107",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2438,7 +2311,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0114",
+      "id": "arxiv-yolov4-p0108",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2457,7 +2330,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0115",
+      "id": "arxiv-yolov4-p0109",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2476,7 +2349,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0116",
+      "id": "arxiv-yolov4-p0110",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         8
@@ -2495,7 +2368,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0117",
+      "id": "arxiv-yolov4-p0111",
       "section": "4.3. Inﬂuence of different features on Detector training",
       "pageNumbers": [
         9
@@ -2514,8 +2387,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0118",
-      "section": "4.3. Inﬂuence of different features on Detector training",
+      "id": "arxiv-yolov4-p0112",
+      "section": "S M IT GA LS CBN CA DM OA loss AP AP50 AP75",
       "pageNumbers": [
         9
       ],
@@ -2530,11 +2403,30 @@
       },
       "terms": [],
       "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov4-p0113",
+      "section": "S M IT GA LS CBN CA DM OA loss AP AP50 AP75",
+      "pageNumbers": [
+        9
+      ],
+      "text": "MSE 38.0% 60.0% 40.8% ✓ MSE 37.7% 59.9% 40.5% ✓ MSE 39.1% 61.8% 42.0% ✓ MSE 36.9% 59.7% 39.4% ✓ MSE 38.9% 61.7% 41.9% ✓ MSE 33.0% 55.4% 35.4% ✓ MSE 38.4% 60.7% 41.3% ✓ MSE 38.7% 60.7% 41.9% ✓ MSE 35.3% 57.2% 38.0% ✓ GIoU 39.4% 59.4% 42.5% ✓ DIoU 39.1% 58.8% 42.1% ✓ CIoU 39.6% 59.2% 42.6% ✓ ✓ ✓ ✓ CIoU 41.5% 64.0% 44.8% ✓ ✓ ✓ CIoU 36.1% 56.5% 38.4% ✓ ✓ ✓ ✓ ✓ MSE 40.3% 64.0% 43.1% ✓ ✓ ✓ ✓ ✓ GIoU 42.4% 64.4% 45.9% ✓ ✓ ✓ ✓ ✓ CIoU 42.4% 64.4% 45.9%",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0119",
-      "section": "4.3. Inﬂuence of different features on Detector training",
+      "id": "arxiv-yolov4-p0114",
+      "section": "S M IT GA LS CBN CA DM OA loss AP AP50 AP75",
       "pageNumbers": [
         9
       ],
@@ -2552,26 +2444,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0120",
-      "section": "Model AP AP50 AP75",
-      "pageNumbers": [
-        9
-      ],
-      "text": "Model AP AP50 AP75",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov4-p0121",
+      "id": "arxiv-yolov4-p0115",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2590,7 +2463,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0122",
+      "id": "arxiv-yolov4-p0116",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2609,7 +2482,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0123",
+      "id": "arxiv-yolov4-p0117",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2628,7 +2501,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0124",
+      "id": "arxiv-yolov4-p0118",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2647,7 +2520,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0125",
+      "id": "arxiv-yolov4-p0119",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2666,7 +2539,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0126",
+      "id": "arxiv-yolov4-p0120",
       "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
       "pageNumbers": [
         9
@@ -2685,83 +2558,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0127",
-      "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPResNeXt50-PANet-SPP 512x512 42.4 64.4 45.9 CSPResNeXt50-PANet-SPP (BoF-backbone) 512x512 42.3 64.3 45.7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0128",
-      "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPResNeXt50-PANet-SPP (BoF-backbone + Mish) 512x512 42.3 64.2 45.8",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0129",
-      "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPDarknet53-PANet-SPP (BoF-backbone) 512x512 42.4 64.5 46.0",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0130",
-      "section": "4.4. Inﬂuence of different backbones and pretrained weightings on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPDarknet53-PANet-SPP (BoF-backbone + Mish) 512x512 43.0 64.9 46.5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0131",
+      "id": "arxiv-yolov4-p0121",
       "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
       "pageNumbers": [
         9
@@ -2780,7 +2577,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0132",
+      "id": "arxiv-yolov4-p0122",
       "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
       "pageNumbers": [
         9
@@ -2799,7 +2596,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0133",
+      "id": "arxiv-yolov4-p0123",
       "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
       "pageNumbers": [
         9
@@ -2818,83 +2615,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0134",
-      "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPResNeXt50-PANet-SPP (without BoF/BoS, mini-batch 4) 608 37.1 59.2 39.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0135",
-      "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPResNeXt50-PANet-SPP (without BoF/BoS, mini-batch 8) 608 38.4 60.6 41.6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0136",
-      "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPDarknet53-PANet-SPP (with BoF/BoS, mini-batch 4) 512 41.6 64.1 45.0",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0137",
-      "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
-      "pageNumbers": [
-        9
-      ],
-      "text": "CSPDarknet53-PANet-SPP (with BoF/BoS, mini-batch 8) 512 41.7 64.2 45.2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0138",
+      "id": "arxiv-yolov4-p0124",
       "section": "4.5. Inﬂuence of different mini-batch size on Detector training",
       "pageNumbers": [
         10
@@ -2915,7 +2636,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0139",
+      "id": "arxiv-yolov4-p0125",
       "section": "5. Results",
       "pageNumbers": [
         10
@@ -2934,7 +2655,26 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0140",
+      "id": "arxiv-yolov4-p0126",
+      "section": "5. Results",
+      "pageNumbers": [
+        10
+      ],
+      "text": "6. Conclusions We offer a state-of-the-art detector which is faster (FPS) and more accurate (MS COCO AP50...95 and AP50) than all available alternative detectors. The detector described can be trained and used on a conventional GPU with 8-16 GB-VRAM this makes its broad use possible. The original concept of one-stage anchor-based detectors has proven its viability. We have veriﬁed a large number of features, and selected for use such of them for improving the accuracy of both the classiﬁer and the detector. These features can be used as best-practice for future studies and developments.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0127",
       "section": "5. Results",
       "pageNumbers": [
         10
@@ -2955,7 +2695,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0141",
+      "id": "arxiv-yolov4-p0128",
       "section": "5. Results",
       "pageNumbers": [
         10
@@ -2974,26 +2714,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0142",
-      "section": "5. Results",
-      "pageNumbers": [
-        10
-      ],
-      "text": "6. Conclusions We offer a state-of-the-art detector which is faster (FPS) and more accurate (MS COCO AP50...95 and AP50) than all available alternative detectors. The detector described can be trained and used on a conventional GPU with 8-16 GB-VRAM this makes its broad use possible. The original concept of one-stage anchor-based detectors has proven its viability. We have veriﬁed a large number of features, and selected for use such of them for improving the accuracy of both the classiﬁer and the detector. These features can be used as best-practice for future studies and developments.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0143",
+      "id": "arxiv-yolov4-p0129",
       "section": "5. Results",
       "pageNumbers": [
         10
@@ -3012,7 +2733,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0144",
+      "id": "arxiv-yolov4-p0130",
       "section": "5. Results",
       "pageNumbers": [
         11
@@ -3031,7 +2752,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0145",
+      "id": "arxiv-yolov4-p0131",
+      "section": "5. Results",
+      "pageNumbers": [
+        11
+      ],
+      "text": "M2det: A single-shot object detector based on multi-level feature pyramid network [98] M2det VGG-16 320 33.4 (M) 33.5% 52.4% 35.6% 14.4% 37.6% 47.6% M2det ResNet-101 320 21.7 (M) 34.3% 53.5% 36.5% 14.8% 38.8% 47.9% M2det VGG-16 512 18 (M) 37.6% 56.6% 40.5% 18.4% 43.4% 51.2% M2det ResNet-101 512 15.8 (M) 38.8% 59.4% 41.7% 20.5% 43.9% 53.4% M2det VGG-16 800 11.8 (M) 41.0% 59.7% 45.0% 22.1% 46.5% 53.8%",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0132",
       "section": "5. Results",
       "pageNumbers": [
         12
@@ -3050,7 +2790,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0146",
+      "id": "arxiv-yolov4-p0133",
+      "section": "5. Results",
+      "pageNumbers": [
+        12
+      ],
+      "text": "RetinaMask: Learning to Predict Masks Improves State-of-The-Art Single-Shot Detection for Free [14] RetinaMask ResNet-50-FPN 800× 8.1 (P) 39.4% 58.6% 42.3% 21.9% 42.0% 51.0% RetinaMask ResNet-101-FPN 800× 6.9 (P) 41.4% 60.8% 44.6% 23.0% 44.5% 53.5% RetinaMask ResNet-101-FPN-GN 800× 6.5 (P) 41.7% 61.7% 45.0% 23.5% 44.7% 52.8% RetinaMask ResNeXt-101-FPN-GN 800× 4.3 (P) 42.6% 62.5% 46.0% 24.8% 45.6% 53.8%",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov4-p0134",
       "section": "5. Results",
       "pageNumbers": [
         13
@@ -3069,26 +2828,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0147",
-      "section": "5. Results",
-      "pageNumbers": [
-        13
-      ],
-      "text": "NAS-FPN: Learning scalable feature pyramid architecture for object detection [17] NAS-FPN ResNet-50 640 24.4 (V) 39.9% - - - - - NAS-FPN ResNet-50 1024 12.7 (V) 44.2% - - - - -",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov4-p0148",
+      "id": "arxiv-yolov4-p0135",
       "section": "References",
       "pageNumbers": [
         14
@@ -3107,7 +2847,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov4-p0149",
+      "id": "arxiv-yolov4-p0136",
       "section": "References",
       "pageNumbers": [
         14
@@ -3126,7 +2866,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0150",
+      "id": "arxiv-yolov4-p0137",
       "section": "References",
       "pageNumbers": [
         14
@@ -3145,7 +2885,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0151",
+      "id": "arxiv-yolov4-p0138",
       "section": "References",
       "pageNumbers": [
         14
@@ -3164,7 +2904,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0152",
+      "id": "arxiv-yolov4-p0139",
       "section": "References",
       "pageNumbers": [
         14
@@ -3183,7 +2923,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0153",
+      "id": "arxiv-yolov4-p0140",
       "section": "References",
       "pageNumbers": [
         14
@@ -3202,7 +2942,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0154",
+      "id": "arxiv-yolov4-p0141",
       "section": "References",
       "pageNumbers": [
         14
@@ -3221,7 +2961,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0155",
+      "id": "arxiv-yolov4-p0142",
       "section": "References",
       "pageNumbers": [
         14
@@ -3240,7 +2980,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0156",
+      "id": "arxiv-yolov4-p0143",
       "section": "References",
       "pageNumbers": [
         14
@@ -3259,7 +2999,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0157",
+      "id": "arxiv-yolov4-p0144",
       "section": "References",
       "pageNumbers": [
         14
@@ -3278,7 +3018,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0158",
+      "id": "arxiv-yolov4-p0145",
       "section": "References",
       "pageNumbers": [
         14
@@ -3297,7 +3037,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0159",
+      "id": "arxiv-yolov4-p0146",
       "section": "References",
       "pageNumbers": [
         14
@@ -3316,7 +3056,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0160",
+      "id": "arxiv-yolov4-p0147",
       "section": "References",
       "pageNumbers": [
         14
@@ -3335,7 +3075,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0161",
+      "id": "arxiv-yolov4-p0148",
       "section": "References",
       "pageNumbers": [
         14
@@ -3354,7 +3094,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0162",
+      "id": "arxiv-yolov4-p0149",
       "section": "References",
       "pageNumbers": [
         14
@@ -3373,7 +3113,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0163",
+      "id": "arxiv-yolov4-p0150",
       "section": "References",
       "pageNumbers": [
         14
@@ -3392,7 +3132,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0164",
+      "id": "arxiv-yolov4-p0151",
       "section": "References",
       "pageNumbers": [
         14
@@ -3411,7 +3151,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0165",
+      "id": "arxiv-yolov4-p0152",
       "section": "References",
       "pageNumbers": [
         14
@@ -3430,7 +3170,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0166",
+      "id": "arxiv-yolov4-p0153",
       "section": "References",
       "pageNumbers": [
         14
@@ -3449,7 +3189,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0167",
+      "id": "arxiv-yolov4-p0154",
       "section": "References",
       "pageNumbers": [
         14
@@ -3468,7 +3208,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0168",
+      "id": "arxiv-yolov4-p0155",
       "section": "References",
       "pageNumbers": [
         14
@@ -3487,7 +3227,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0169",
+      "id": "arxiv-yolov4-p0156",
       "section": "References",
       "pageNumbers": [
         14
@@ -3506,7 +3246,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0170",
+      "id": "arxiv-yolov4-p0157",
       "section": "References",
       "pageNumbers": [
         14
@@ -3525,7 +3265,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0171",
+      "id": "arxiv-yolov4-p0158",
       "section": "References",
       "pageNumbers": [
         14
@@ -3544,7 +3284,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0172",
+      "id": "arxiv-yolov4-p0159",
       "section": "References",
       "pageNumbers": [
         14
@@ -3563,7 +3303,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0173",
+      "id": "arxiv-yolov4-p0160",
       "section": "References",
       "pageNumbers": [
         14
@@ -3582,7 +3322,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0174",
+      "id": "arxiv-yolov4-p0161",
       "section": "References",
       "pageNumbers": [
         15
@@ -3601,7 +3341,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0175",
+      "id": "arxiv-yolov4-p0162",
       "section": "References",
       "pageNumbers": [
         15
@@ -3620,7 +3360,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0176",
+      "id": "arxiv-yolov4-p0163",
       "section": "References",
       "pageNumbers": [
         15
@@ -3639,7 +3379,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0177",
+      "id": "arxiv-yolov4-p0164",
       "section": "References",
       "pageNumbers": [
         15
@@ -3658,7 +3398,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0178",
+      "id": "arxiv-yolov4-p0165",
       "section": "References",
       "pageNumbers": [
         15
@@ -3677,7 +3417,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0179",
+      "id": "arxiv-yolov4-p0166",
       "section": "References",
       "pageNumbers": [
         15
@@ -3696,7 +3436,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0180",
+      "id": "arxiv-yolov4-p0167",
       "section": "References",
       "pageNumbers": [
         15
@@ -3715,7 +3455,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0181",
+      "id": "arxiv-yolov4-p0168",
       "section": "References",
       "pageNumbers": [
         15
@@ -3734,7 +3474,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0182",
+      "id": "arxiv-yolov4-p0169",
       "section": "References",
       "pageNumbers": [
         15
@@ -3753,7 +3493,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0183",
+      "id": "arxiv-yolov4-p0170",
       "section": "References",
       "pageNumbers": [
         15
@@ -3772,7 +3512,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0184",
+      "id": "arxiv-yolov4-p0171",
       "section": "References",
       "pageNumbers": [
         15
@@ -3791,7 +3531,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0185",
+      "id": "arxiv-yolov4-p0172",
       "section": "References",
       "pageNumbers": [
         15
@@ -3810,7 +3550,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0186",
+      "id": "arxiv-yolov4-p0173",
       "section": "References",
       "pageNumbers": [
         15
@@ -3829,7 +3569,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0187",
+      "id": "arxiv-yolov4-p0174",
       "section": "References",
       "pageNumbers": [
         15
@@ -3848,7 +3588,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0188",
+      "id": "arxiv-yolov4-p0175",
       "section": "References",
       "pageNumbers": [
         15
@@ -3867,7 +3607,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0189",
+      "id": "arxiv-yolov4-p0176",
       "section": "References",
       "pageNumbers": [
         15
@@ -3886,7 +3626,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0190",
+      "id": "arxiv-yolov4-p0177",
       "section": "References",
       "pageNumbers": [
         15
@@ -3905,7 +3645,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0191",
+      "id": "arxiv-yolov4-p0178",
       "section": "References",
       "pageNumbers": [
         15
@@ -3924,7 +3664,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0192",
+      "id": "arxiv-yolov4-p0179",
       "section": "References",
       "pageNumbers": [
         15
@@ -3943,7 +3683,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0193",
+      "id": "arxiv-yolov4-p0180",
       "section": "References",
       "pageNumbers": [
         15
@@ -3962,7 +3702,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0194",
+      "id": "arxiv-yolov4-p0181",
       "section": "References",
       "pageNumbers": [
         15
@@ -3981,7 +3721,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0195",
+      "id": "arxiv-yolov4-p0182",
       "section": "References",
       "pageNumbers": [
         15
@@ -4000,7 +3740,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0196",
+      "id": "arxiv-yolov4-p0183",
       "section": "References",
       "pageNumbers": [
         15
@@ -4019,7 +3759,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0197",
+      "id": "arxiv-yolov4-p0184",
       "section": "References",
       "pageNumbers": [
         15
@@ -4038,7 +3778,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0198",
+      "id": "arxiv-yolov4-p0185",
       "section": "References",
       "pageNumbers": [
         15
@@ -4057,7 +3797,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0199",
+      "id": "arxiv-yolov4-p0186",
       "section": "References",
       "pageNumbers": [
         15
@@ -4076,7 +3816,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0200",
+      "id": "arxiv-yolov4-p0187",
       "section": "References",
       "pageNumbers": [
         15,
@@ -4096,7 +3836,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0201",
+      "id": "arxiv-yolov4-p0188",
       "section": "References",
       "pageNumbers": [
         16
@@ -4115,7 +3855,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0202",
+      "id": "arxiv-yolov4-p0189",
       "section": "References",
       "pageNumbers": [
         16
@@ -4134,7 +3874,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0203",
+      "id": "arxiv-yolov4-p0190",
       "section": "References",
       "pageNumbers": [
         16
@@ -4153,7 +3893,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0204",
+      "id": "arxiv-yolov4-p0191",
       "section": "References",
       "pageNumbers": [
         16
@@ -4172,7 +3912,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0205",
+      "id": "arxiv-yolov4-p0192",
       "section": "References",
       "pageNumbers": [
         16
@@ -4191,7 +3931,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0206",
+      "id": "arxiv-yolov4-p0193",
       "section": "References",
       "pageNumbers": [
         16
@@ -4210,7 +3950,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0207",
+      "id": "arxiv-yolov4-p0194",
       "section": "References",
       "pageNumbers": [
         16
@@ -4229,7 +3969,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0208",
+      "id": "arxiv-yolov4-p0195",
       "section": "References",
       "pageNumbers": [
         16
@@ -4248,7 +3988,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0209",
+      "id": "arxiv-yolov4-p0196",
       "section": "References",
       "pageNumbers": [
         16
@@ -4267,7 +4007,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0210",
+      "id": "arxiv-yolov4-p0197",
       "section": "References",
       "pageNumbers": [
         16
@@ -4286,7 +4026,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0211",
+      "id": "arxiv-yolov4-p0198",
       "section": "References",
       "pageNumbers": [
         16
@@ -4305,7 +4045,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0212",
+      "id": "arxiv-yolov4-p0199",
       "section": "References",
       "pageNumbers": [
         16
@@ -4324,7 +4064,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0213",
+      "id": "arxiv-yolov4-p0200",
       "section": "References",
       "pageNumbers": [
         16
@@ -4343,7 +4083,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0214",
+      "id": "arxiv-yolov4-p0201",
       "section": "References",
       "pageNumbers": [
         16
@@ -4362,7 +4102,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0215",
+      "id": "arxiv-yolov4-p0202",
       "section": "References",
       "pageNumbers": [
         16
@@ -4381,7 +4121,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0216",
+      "id": "arxiv-yolov4-p0203",
       "section": "References",
       "pageNumbers": [
         16
@@ -4400,7 +4140,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0217",
+      "id": "arxiv-yolov4-p0204",
       "section": "References",
       "pageNumbers": [
         16
@@ -4419,7 +4159,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0218",
+      "id": "arxiv-yolov4-p0205",
       "section": "References",
       "pageNumbers": [
         16
@@ -4438,7 +4178,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0219",
+      "id": "arxiv-yolov4-p0206",
       "section": "References",
       "pageNumbers": [
         16
@@ -4457,7 +4197,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0220",
+      "id": "arxiv-yolov4-p0207",
       "section": "References",
       "pageNumbers": [
         16
@@ -4476,7 +4216,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0221",
+      "id": "arxiv-yolov4-p0208",
       "section": "References",
       "pageNumbers": [
         16
@@ -4495,7 +4235,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0222",
+      "id": "arxiv-yolov4-p0209",
       "section": "References",
       "pageNumbers": [
         16
@@ -4514,7 +4254,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0223",
+      "id": "arxiv-yolov4-p0210",
       "section": "References",
       "pageNumbers": [
         16
@@ -4533,7 +4273,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0224",
+      "id": "arxiv-yolov4-p0211",
       "section": "References",
       "pageNumbers": [
         16
@@ -4552,7 +4292,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0225",
+      "id": "arxiv-yolov4-p0212",
       "section": "References",
       "pageNumbers": [
         16
@@ -4571,7 +4311,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0226",
+      "id": "arxiv-yolov4-p0213",
       "section": "References",
       "pageNumbers": [
         17
@@ -4590,7 +4330,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0227",
+      "id": "arxiv-yolov4-p0214",
       "section": "References",
       "pageNumbers": [
         17
@@ -4609,7 +4349,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0228",
+      "id": "arxiv-yolov4-p0215",
       "section": "References",
       "pageNumbers": [
         17
@@ -4628,7 +4368,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0229",
+      "id": "arxiv-yolov4-p0216",
       "section": "References",
       "pageNumbers": [
         17
@@ -4647,7 +4387,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0230",
+      "id": "arxiv-yolov4-p0217",
       "section": "References",
       "pageNumbers": [
         17
@@ -4666,7 +4406,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0231",
+      "id": "arxiv-yolov4-p0218",
       "section": "References",
       "pageNumbers": [
         17
@@ -4685,7 +4425,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0232",
+      "id": "arxiv-yolov4-p0219",
       "section": "References",
       "pageNumbers": [
         17
@@ -4704,7 +4444,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0233",
+      "id": "arxiv-yolov4-p0220",
       "section": "References",
       "pageNumbers": [
         17
@@ -4723,7 +4463,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0234",
+      "id": "arxiv-yolov4-p0221",
       "section": "References",
       "pageNumbers": [
         17
@@ -4742,7 +4482,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0235",
+      "id": "arxiv-yolov4-p0222",
       "section": "References",
       "pageNumbers": [
         17
@@ -4761,7 +4501,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0236",
+      "id": "arxiv-yolov4-p0223",
       "section": "References",
       "pageNumbers": [
         17
@@ -4780,7 +4520,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0237",
+      "id": "arxiv-yolov4-p0224",
       "section": "References",
       "pageNumbers": [
         17
@@ -4799,7 +4539,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0238",
+      "id": "arxiv-yolov4-p0225",
       "section": "References",
       "pageNumbers": [
         17
@@ -4818,7 +4558,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0239",
+      "id": "arxiv-yolov4-p0226",
       "section": "References",
       "pageNumbers": [
         17
@@ -4837,7 +4577,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0240",
+      "id": "arxiv-yolov4-p0227",
       "section": "References",
       "pageNumbers": [
         17
@@ -4856,7 +4596,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0241",
+      "id": "arxiv-yolov4-p0228",
       "section": "References",
       "pageNumbers": [
         17
@@ -4875,7 +4615,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0242",
+      "id": "arxiv-yolov4-p0229",
       "section": "References",
       "pageNumbers": [
         17
@@ -4894,7 +4634,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0243",
+      "id": "arxiv-yolov4-p0230",
       "section": "References",
       "pageNumbers": [
         17
@@ -4913,7 +4653,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0244",
+      "id": "arxiv-yolov4-p0231",
       "section": "References",
       "pageNumbers": [
         17
@@ -4932,7 +4672,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0245",
+      "id": "arxiv-yolov4-p0232",
       "section": "References",
       "pageNumbers": [
         17
@@ -4951,7 +4691,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0246",
+      "id": "arxiv-yolov4-p0233",
       "section": "References",
       "pageNumbers": [
         17
@@ -4970,7 +4710,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0247",
+      "id": "arxiv-yolov4-p0234",
       "section": "References",
       "pageNumbers": [
         17
@@ -4989,7 +4729,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0248",
+      "id": "arxiv-yolov4-p0235",
       "section": "References",
       "pageNumbers": [
         17
@@ -5008,7 +4748,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0249",
+      "id": "arxiv-yolov4-p0236",
       "section": "References",
       "pageNumbers": [
         17
@@ -5027,7 +4767,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov4-p0250",
+      "id": "arxiv-yolov4-p0237",
       "section": "References",
       "pageNumbers": [
         17
@@ -5048,150 +4788,6 @@
   ],
   "figures": [
     {
-      "id": "yolov4-page-1-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-01-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 1,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-2-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-02-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-6-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-06-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-6-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-06-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-7-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-07-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 7,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-7-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-07-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 7,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-8-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-08-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 8,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov4-page-10-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov4/images/page-10-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
       "id": "yolov4-figure-1-page-1",
       "number": 1,
       "path": "/papers/demo/yolov4/images/figure-01-page-01.png",
@@ -5204,7 +4800,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "YOLOv4: Optimal Speed and Accuracy of Object Detection",
+      "section": "Unsectioned",
       "pageNumber": 1,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -5338,6 +4934,20 @@
   ],
   "tables": [
     {
+      "id": "yolov4-table-1-page-5",
+      "number": 1,
+      "path": "/papers/demo/yolov4/images/table-01-page-05.png",
+      "caption": {
+        "en": "Table 1: Parameters of neural networks for image classiﬁcation.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "2.3. Bag of specials",
+      "pageNumber": 5,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
       "id": "yolov4-table-2-page-8",
       "number": 2,
       "path": "/papers/demo/yolov4/images/table-02-page-08.png",
@@ -5408,6 +5018,20 @@
       "verified": false
     },
     {
+      "id": "yolov4-table-7-page-9",
+      "number": 7,
+      "path": "/papers/demo/yolov4/images/table-07-page-09.png",
+      "caption": {
+        "en": "Table 7: Using different mini-batch size for detector training.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.3. Inﬂuence of different features on Detector training",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
       "id": "yolov4-table-8-page-11",
       "number": 8,
       "path": "/papers/demo/yolov4/images/table-08-page-11.png",
@@ -5451,17 +5075,36 @@
     }
   ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 17,
-    "paragraphCount": 222,
-    "figureImageCount": 16,
-    "tableCount": 8,
-    "tableTextBlocksSkipped": 43,
+    "paragraphCount": 217,
+    "figureImageCount": 8,
+    "tableCount": 10,
+    "tableTextBlocksSkipped": 54,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:46:33.923369+00:00",
-    "tableImageCount": 8
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:11.834285+00:00",
+    "tableImageCount": 10,
+    "figureCaptionsFound": [
+      1,
+      3,
+      4,
+      7,
+      8
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
   },
   "sourceMetadata": {
     "title": "YOLOv4: Optimal Speed and Accuracy of Object Detection",
@@ -5480,5 +5123,6 @@
     "paperUrl": "https://arxiv.org/abs/2004.10934v1",
     "pdfUrl": "https://arxiv.org/pdf/2004.10934v1",
     "arxivId": "2004.10934"
-  }
+  },
+  "localPdfUrl": "/papers/demo/yolov4/paper.pdf"
 }

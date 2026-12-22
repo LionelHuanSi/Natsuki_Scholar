@@ -9,9 +9,10 @@ export const maxDuration = 120;
 
 const ROOT = process.cwd();
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
+const BASE_WRITABLE_ROOT = process.env.VERCEL ? "/tmp/natsuki-scholar" : ROOT;
 const ARXIV_PAPER_ROOT = path.join(ROOT, "public", "papers", "demo");
-const UPLOAD_ROOT = path.join(ROOT, "Mock_Data", "user-papers");
-const TEMP_PDF_ROOT = path.join(ROOT, "scratch", "user-uploads");
+const UPLOAD_ROOT = path.join(BASE_WRITABLE_ROOT, "Mock_Data", "user-papers");
+const TEMP_PDF_ROOT = path.join(BASE_WRITABLE_ROOT, "scratch", "user-uploads");
 
 function buildAcademicPaper(meta: any, extracted: Awaited<ReturnType<typeof extractPdf>>, id: string) {
   return {

@@ -7,6 +7,7 @@
   "relevance": "",
   "paragraphs": [
     "DINO: DETR with Improved DeNoising Anchor",
+    "arXiv:2203.03605v4 [cs.CV] 11 Jul 2022",
     "Boxes for End-to-End Object Detection",
     "Hao Zhang1,3∗†, Feng Li1,3∗†, Shilong Liu2,3∗†, Lei Zhang3‡, Hang Su2, Jun Zhu2, Lionel M. Ni1,4, Heung-Yeung Shum1,3",
     "1The Hong Kong University of Science and Technology. 2Dept. of CST., BNRist Center, Institute for AI, Tsinghua University. 3International Digital Economy Academy (IDEA). 4The Hong Kong University of Science and Technology (Guangzhou). {hzhangcx,fliay}@connect.ust.hk {liusl20}@mails.tsinghua.edu.cn {suhangss,dcszj}@mail.tsinghua.edu.cn",
@@ -16,7 +17,7 @@
     "1 Introduction",
     "Object detection is a fundamental task in computer vision. Remarkable progress has been accomplished by classical convolution-based object detection algo-",
     "∗Equal contribution. Listing order is random. † This work was done when Hao Zhang, Feng Li, and Shilong Liu were interns at",
-    "arXiv:2203.03605v4 [cs.CV] 11 Jul 2022",
+    "IDEA. ‡ Corresponding author.",
     "Fig. 1. AP on COCO compared with other detection models. (a) Comparison to models with a ResNet-50 backbone w.r.t. training epochs. Models marked with DC5 use a dilated larger resolution feature map. Other models use multi-scale features. (b) Comparison to SOTA models w.r.t. pre-training data size and model size. SOTA models are from the COCO test-dev leaderboard. In the legend we list the backbone pretraining data size (first number) and detection pre-training data size (second number). ∗means the data size is not disclosed.",
     "rithms [31,35,19,2,12]. Despite that such algorithms normally include handdesigned components like anchor generation and non-maximum suppression (NMS), they yield the best detection models such as DyHead [7], Swin [23] and SwinV2 [22] with HTC++ [4], as evidenced on the COCO test-dev leaderboard [1].",
     "In contrast to classical detection algorithms, DETR [3] is a novel Transformerbased detection algorithm. It eliminates the need of hand-designed components and achieves comparable performance with optimized classical detectors like Faster RCNN [31]. Different from previous detectors, DETR models object detection as a set prediction task and assigns labels by bipartite graph matching. It leverages learnable queries to probe the existence of objects and combine features from an image feature map, which behaves like soft ROI pooling [21].",
@@ -40,15 +41,9 @@
     "As studied in Conditional DETR [25] and DAB-DETR [21], it becomes clear that queries in DETR [3] are formed by two parts: a positional part and a content part, which are referred to as positional queries and content queries in this paper. DAB-DETR [21] explicitly formulates each positional query in DETR as a 4D anchor box (x, y, w, h), where x and y are the center coordinates of the box and w and h correspond to its width and height. Such an explicit anchor box formulation makes it easy to dynamically refine anchor boxes layer by layer in the decoder.",
     "DN-DETR [17] introduces a denoising (DN) training method to accelerate the training convergence of DETR-like models. It shows that the slow convergence problem in DETR is caused by the instability of bipartite matching. To mitigate this problem, DN-DETR proposes to additionally feed noised ground-truth (GT) labels and boxes into the Transformer decoder and train the model to reconstruct the ground-truth ones. The added noise (∆x, ∆y, ∆w, ∆h) is constrained by |∆x| < λw",
     "2 , |∆y| < λh 2 , |∆w| < λw, and |∆y| < λh, where (x, y, w, h) denotes",
-    "Encoder Layers x N Decoder Layers x M",
     "Query Selection Matching CDN",
-    "Multi-Scale Features",
-    "Positional Embeddings",
-    "Init Anchors",
-    "Pos Neg",
-    "GT+Noise",
+    "Encoder Layers x N Decoder Layers x M",
     "Learnable Content Queries Flatten",
-    "Key& Value",
     "Fig. 2. The framework of our proposed DINO model. Our improvements are mainly in the Transformer encoder and decoder. The top-K encoder features in the last layer are selected to initialize the positional queries for the Transformer decoder, whereas the content queries are kept as learnable parameters. Our decoder also contains a Contrastive DeNoising (CDN) part with both positive and negative samples.",
     "a GT box and λ1 is a hyper-parameter to control the scale of noise. Since DNDETR follows DAB-DETR to view decoder queries as anchors, a noised GT box can be viewed as a special anchor with a GT box nearby as λ is usually small. In addition to the orginal DETR queries, DN-DETR adds a DN part which feeds noised GT labels and boxes into the decoder to provide an auxiliary DN loss. The DN loss effectively stabilizes and speeds up the DETR training and can be plugged into any DETR-like models.",
     "Deformable DETR [41] is another early work to speed up the convergence of DETR. To compute deformable attention, it introduces the concept of reference point so that deformable attention can attend to a small set of key sampling points around a reference. The reference point concept makes it possible to develop several techniques to further improve the DETR performance. The first technique is query selection2, which selects features and reference boxes from the encoder as inputs to the decoder directly. The second technique is iterative bounding box refinement with a careful gradient detachment design between two decoder layers. We call this gradient detachment technique “look forward once” in our paper.",
@@ -64,39 +59,14 @@
     "i). ai is the initial anchor box of the decoder whose refined box after the last decoder layer is assigned to bi during matching. Then we have",
     "frac {1}{k } \\sum \\le f t \\{\\ math op {t o pK}\\lef t (\\left \\{\\lVert b_0-a_0 \\rVert _{1}, \\lVert b_1-a_1 \\rVert _{1}, ..., \\lVert b_{N-1}-a_{N-1} \\rVert _{1}\\right \\},k\\right )\\right \\} (1)",
     "where ∥bi −ai∥1 is the l1 distance between bi and ai and topK(x, k) is a function that returns the set of k largest elements in x. The reason why we select the top-K elements is that the confusion problem is more likely to happen when the GT box is matched with a farther anchor. As shown in (a) and (b) of Fig. 4, DN is good enough for selecting a good anchor overall. However, CDN finds better anchors for small objects. Fig. 4 (c) shows that CDN queries lead to an improvement of +1.3 AP over DN queries on small objects in 12 epochs with ResNet-50 and multi-scale features.",
-    "DN DINO",
-    "DN DINO",
-    "7.0 7.5 8.0 8.5 9.0 9.5 10.0 10.5 11.0 epoch",
-    "DN DINO",
     "Fig. 4. (a) and (b) ATD(100) on all objects and small objects respectively. (c) The AP on small objects.",
     "3.4 Mixed Query Selection",
     "In DETR [3] and DN-DETR [17], decoder queries are static embeddings without taking any encoder features from an individual image, as shown in Fig. 5 (a). They learn anchors (in DN-DETR and DAB-DETR) or positional queries (in DETR) from training data directly and set the content queries as all 0 vectors. Deformable DETR [41] learns both the positional and content queries, which is another implementation of static query initialization. To further improve the performance, Deformable DETR [41] has a query selection variant (called ”twostage” in [41]), which select top K encoder features from the last encoder layer as priors to enhance decoder queries. As shown in Fig. 5 (b), both the positional and content queries are generated by a linear transform of the selected features. In addition, these selected features are fed to an auxiliary detection head to get predicted boxes, which are used to initialize reference boxes. Similarly, Efficient DETR [39] also selects top K features based on the objectiveness (class) score of each encoder feature.",
-    "Encoder",
-    "Query Selection",
-    "Decoder",
-    "Static Content Queries",
-    "Dynamic Anchors",
-    "Encoder",
-    "Query Selection",
-    "Decoder",
-    "Dynamic Anchors and",
-    "Content Queries",
-    "Encoder Decoder",
     "Static Anchors and Content Queries",
     "(a) Static Queries (b) Pure Query Selection (c) Mixed Query Selection",
     "Fig. 5. Comparison of three different query initialization methods. The term “static” means that they will keep the same for different images in inference. A common implementation for these static queries is to make them learnable.",
     "The dynamic 4D anchor box formulation of queries in our model makes it closely related to decoder positional queries, which can be improved by query selection. We follow the above practice and propose a mixed query selection approach. As shown in Fig. 5 (c), we only initialize anchor boxes using the position information associated with the selected top-K features, but leave the content queries static as before. Note that Deformable DETR [41] utilizes the top-K features to enhance not only the positional queries but also the content queries. As the selected features are preliminary content features without further refinement, they could be ambiguous and misleading to the decoder. For example, a selected feature may contain multiple objects or be only part of an object. In contrast, our mixed query selection approach only enhances the positional queries with top-K selected features and keeps the content queries learnable as before. It helps the model to use better positional information to pool more comprehensive content features from the encoder.",
     "3.5 Look Forward Twice",
-    "Layer",
-    "Δ𝑏𝑖",
-    "Layer",
-    "Δ𝑏𝑖+1",
-    "Δ𝑏𝑖−1",
-    "Layer",
-    "Δ𝑏𝑖",
-    "Layer",
-    "Δ𝑏𝑖+1",
-    "Δ𝑏𝑖−1",
     "(a) Look Forward Once (b) Look Forward Twice",
     "Fig. 6. Comparison of box update in Deformable DETR and our method.",
     "We propose a new way to box prediction in this section. The iterative box refinement in Deformable DETR [41] blocks gradient back propagation to stabilize training. We name the method look forward once since the parameters of layer i are updated based on the auxiliary loss of boxes bi only, as shown in Fig. 6 (a). However, we conjecture that the improved box information from a later layer could be more helpful to correct the box prediction in its adjacent early layer. Hence we propose another way called look forward twice to perform box update, where the parameters of layer-i are influenced by losses of both layer-i and layer-(i + 1), as shown in Fig. 6 (b). For each predicted offset ∆bi, it will be used to update box twice, one for b′",
@@ -113,9 +83,6 @@
     "3 We use normalized forms of boxes in our model, hence each value of a box is a float between 0 and 1. Given two boxes, we sum them after inverse sigmoid and then transform the summation by sigmoid. Refer to Deformable DETR [41] Sec. A.3 for more details.",
     "Implementation Details: DINO is composed of a backbone, a Transformer encoder, a Transformer decoder, and multiple prediction heads. In appendix D, we provide more implementation details, including all the hyper-parameters and engineering techniques used in our models for those who want to reproduce our results. We will release the code after the blind review.",
     "4.2 Main Results",
-    "Model Epochs AP AP50 AP75 APS APM APL GFLOPS Params FPS Faster-RCNN(5scale) [30] 12 37.9 58.8 41.1 22.4 41.1 49.1 207 40M 21∗",
-    "DETR(DC5) [3] 12 15.5 29.4 14.5 4.3 15.1 26.7 225 41M 20 Deformable DETR(4scale)[41] 12 41.1 − − − − 196 40M 24 DAB-DETR(DC5)† [21] 12 38.0 60.3 39.8 19.2 40.9 55.4 256 44M 17 Dynamic DETR(5scale) [8] 12 42.9 61.0 46.3 24.6 44.9 54.4 − 58M − Dynamic Head(5scale) [7] 12 43.0 60.7 46.8 24.7 46.4 53.9 − − − HTC(5scale) [4] 12 42.3 − − − − − 441 80M 5∗",
-    "DN-Deformable-DETR(4scale)† [17] 12 43.4 61.9 47.2 24.8 46.8 59.4 265 48M 23 DINO-4scale† 12 49.0(+5.6) 66.6 53.5 32.0(+7.2) 52.3 63.0 279 47M 24 DINO-5scale† 12 49.4(+6.0) 66.9 53.8 32.3(+7.5) 52.5 63.9 860 47M 10",
     "Table 1. Results for DINO and other detection models with the ResNet50 backbone on COCO val2017 trained with 12 epochs (the so called 1× setting). For models without multi-scale features, we test their GFLOPS and FPS for their best model ResNet-50DC5. DINO uses 900 queries. † indicates models that use 900 queries or 300 queries with 3 patterns which has similar effect with 900 queries. Other DETR-like models except DETR (100 queries) uses 300 queries. ∗indicates that they are tested using the mmdetection [5] framework.",
     "12-epoch setting: With our improved anchor box denoising and training losses, the training process can be significantly accelerated. As shown in Table 1, we compare our method with strong baselines including both convolution-based methods [30,4,7] and DETR-like methods [3,41,8,21,17]. For a fair comparison, we report both GFLOPS and FPS tested on the same A100 NVIDIA GPU for all the models listed in Table 1. All methods except for DETR and DAB-DETR use multi-scale features. For those without multi-scale features, we report their results with ResNet-DC5 which has a better performance for its use of a dilated larger resolution feature map. Since some methods adopt 5 scales of feature maps and some adopt 4, we report our results with both 4 and 5 scales of feature maps.",
     "As shown in Table 1, our method yields an improvement of +5.6 AP under the same setting using ResNet-50 with 4-scale feature maps and +6.0 AP with 5-scale feature maps. Our 4-scale model does not introduce much overhead in computation and the number of parameters. Moreover, our method performs especially well for small objects, gaining +7.2 AP with 4 scales and +7.5 AP with 5 scales. Note that the results of our models with ResNet-50 backbone are higher than those in the first version of our paper due to engineering techniques. Comparison with the best models with a ResNet-50 backbone: To",
@@ -123,18 +90,9 @@
     "Table 2. Results for DINO and other detection models with the ResNet-50 backbone on COCO val2017 trained with more epochs (24, 36, or more).",
     "Fig. 7. Training convergence curves evaluated on COCO val2017 for DINO and two previous state-of-the-art models with ResNet-50 using multi-scale features.",
     "validate the effectiveness of our method in improving both convergence speed and performance, we compare our method with several strong baselines using the same ResNet-50 backbone. Despite the most common 50-epoch setting, we adopt the 24 (2×) and 36 (3×) epoch settings since our method converges faster and yields only a smaller additional gain with 50-epoch training. The results in Table 2 show that, using only 24 epochs, our method achieves an improvement of +1.8 AP and +2.7 AP with 4 and 5 scales, respectively. Moreover, using 36 epochs in the 3× setting, the improvement increases to +2.3 and +2.6 AP with 4 and 5 scales, respectively. The detailed convergence curve comparison is shown in Fig. 7.",
-    "Method Params Backbone Pre-training",
-    "Dataset",
-    "Detection Pre-training",
-    "Dataset",
     "Use Mask End-to-end val2017 (AP) test-dev (AP)",
-    "SwinL [23] 284M IN-22K-14M O365 ✓ 57.1 58.0 57.7 58.7",
-    "DyHead [7] ≥284M IN-22K-14M Unknown* − 58.4 − 60.6",
-    "Soft Teacher+SwinL [38] 284M IN-22K-14M O365 ✓ 60.1 60.7 − 61.3",
-    "GLIP [18] ≥284M IN-22K-14M FourODs [18],GoldG+ [18,15] − 60.8 − 61.5",
-    "Florence-CoSwin-H[40] ≥637M FLD-900M [40] FLD-9M [40] − 62.0 − 62.4",
-    "SwinV2-G [22] 3.0B IN-22K-ext-70M [22] O365 ✓ 61.9 62.5 − 63.1",
-    "DINO-SwinL(Ours) 218M IN-22K-14M O365 ✓ 63.1 63.2 63.2 63.3",
+    "Method Params Backbone Pre-training",
+    "w/o TTA w/ TTA w/o TTA w/ TTA",
     "Table 3. Comparison of the best detection models on MS-COCO. Similar to DETR [3], we use the term “end-to-end” to indicate if a model is free from hand-crafted components like RPN and NMS. The term “use mask” means whether a model is trained with instance segmentation annotations. We use the terms “IN” and “O365” to denote the ImageNet [9] and Objects365 [33] datasets, respectively. Note that “O365” is a subset of “FourODs” and “FLD-9M”. * DyHead does not disclose the details of the datasets used for model pre-training.",
     "4.3 Comparison with SOTA Models",
     "To compare with SOTA results, we use the publicly available SwinL [23] backbone pre-trained on ImageNet-22K. We first pre-train DINO on the Objects365 [33] dataset and then fine-tune it on COCO. As shown in Table 3, DINO achieves the best results of 63.2AP and 63.3AP on COCO val2017 and test-dev, which demonstrate its strong scalability to larger model size and data size. Note that all the previous SOTA models in Table 3 do not use Transformer decoderbased detection heads (HTC++ [4] and DyHead [7]). It is the first time that an end-to-end Transformer detector is established as a SOTA model on the leaderboard [1]. Compared with the previous SOTA models, we use a much smaller model size (1/15 parameters compared with SwinV2-G [22]), backbone pre-training data size (1/60 images compared with Florence), and detection pretraining data size (1/5 images compared with Florence), while achieving better results. In addition, our reported performance without test time augmentation (TTA) is a neat result without bells and whistles. These results effectively show the superior detection performance of DINO compared with traditional detectors.",
@@ -149,25 +107,24 @@
     "1. Papers with code - coco test-dev benchmark (object detection). 2. Alexey Bochkovskiy, Chien-Yao Wang, and Hong-Yuan Mark Liao. Yolov4: Optimal speed and accuracy of object detection. arXiv preprint arXiv:2004.10934, 2020. 3. Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-to-end object detection with transformers. In European conference on computer vision, pages 213–229. Springer, 2020. 4. Kai Chen, Jiangmiao Pang, Jiaqi Wang, Yu Xiong, Xiaoxiao Li, Shuyang Sun, Wansen Feng, Ziwei Liu, Jianping Shi, Wanli Ouyang, et al. Hybrid task cascade for instance segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 4974–4983, 2019. 5. Kai Chen, Jiaqi Wang, Jiangmiao Pang, Yuhang Cao, Yu Xiong, Xiaoxiao Li, Shuyang Sun, Wansen Feng, Ziwei Liu, Jiarui Xu, et al. Mmdetection: Open mmlab detection toolbox and benchmark. arXiv preprint arXiv:1906.07155, 2019. 6. Tianqi Chen, Bing Xu, Chiyuan Zhang, and Carlos Guestrin. Training deep nets with sublinear memory cost. arXiv preprint arXiv:1604.06174, 2016. 7. Xiyang Dai, Yinpeng Chen, Bin Xiao, Dongdong Chen, Mengchen Liu, Lu Yuan, and Lei Zhang. Dynamic head: Unifying object detection heads with attentions. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 7373–7382, 2021. 8. Xiyang Dai, Yinpeng Chen, Jianwei Yang, Pengchuan Zhang, Lu Yuan, and Lei Zhang. Dynamic detr: End-to-end object detection with dynamic attention. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV), pages 2988–2997, October 2021. 9. Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale hierarchical image database. In 2009 IEEE conference on computer vision and pattern recognition, pages 248–255. Ieee, 2009. 10. Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pretraining of deep bidirectional transformers for language understanding. arXiv preprint arXiv:1810.04805, 2018. 11. Peng Gao, Minghang Zheng, Xiaogang Wang, Jifeng Dai, and Hongsheng Li. Fast convergence of detr with spatially modulated co-attention. arXiv preprint arXiv:2101.07448, 2021. 12. Zheng Ge, Songtao Liu, Feng Wang, Zeming Li, and Jian Sun. Yolox: Exceeding yolo series in 2021. arXiv preprint arXiv:2107.08430, 2021. 13. Kaiming He, Georgia Gkioxari, Piotr Doll´ar, and Ross Girshick. Mask r-cnn. In Proceedings of the IEEE international conference on computer vision, pages 2961– 2969, 2017. 14. Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In 2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR), pages 770–778, 2016. 15. Aishwarya Kamath, Mannat Singh, Yann LeCun, Ishan Misra, Gabriel Synnaeve, and Nicolas Carion. Mdetr – modulated detection for end-to-end multi-modal understanding. arXiv: Computer Vision and Pattern Recognition, 2021. 16. Diederik P Kingma and Jimmy Ba. Adam: A method for stochastic optimization. arXiv preprint arXiv:1412.6980, 2014. 17. Feng Li, Hao Zhang, Shilong Liu, Jian Guo, Lionel M Ni, and Lei Zhang. Dndetr: Accelerate detr training by introducing query denoising. arXiv preprint arXiv:2203.01305, 2022.",
     "18. Liunian Harold Li, Pengchuan Zhang, Haotian Zhang, Jianwei Yang, Chunyuan Li, Yiwu Zhong, Lijuan Wang, Lu Yuan, Lei Zhang, Jenq-Neng Hwang, et al. Grounded language-image pre-training. arXiv preprint arXiv:2112.03857, 2021. 19. Tsung-Yi Lin, Priya Goyal, Ross Girshick, Kaiming He, and Piotr Dollar. Focal loss for dense object detection. IEEE Transactions on Pattern Analysis and Machine Intelligence, 42(2):318–327, 2020. 20. Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In European conference on computer vision, pages 740–755. Springer, 2014. 21. Shilong Liu, Feng Li, Hao Zhang, Xiao Yang, Xianbiao Qi, Hang Su, Jun Zhu, and Lei Zhang. DAB-DETR: Dynamic anchor boxes are better queries for DETR. arXiv preprint arXiv:2201.12329, 2022. 22. Ze Liu, Han Hu, Yutong Lin, Zhuliang Yao, Zhenda Xie, Yixuan Wei, Jia Ning, Yue Cao, Zheng Zhang, Li Dong, et al. Swin transformer v2: Scaling up capacity and resolution. arXiv preprint arXiv:2111.09883, 2021. 23. Ze Liu, Yutong Lin, Yue Cao, Han Hu, Yixuan Wei, Zheng Zhang, Stephen Lin, and Baining Guo. Swin transformer: Hierarchical vision transformer using shifted windows. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 10012–10022, 2021. 24. Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. arXiv preprint arXiv:1711.05101, 2017. 25. Depu Meng, Xiaokang Chen, Zejia Fan, Gang Zeng, Houqiang Li, Yuhui Yuan, Lei Sun, and Jingdong Wang. Conditional detr for fast training convergence. arXiv preprint arXiv:2108.06152, 2021. 26. Paulius Micikevicius, Sharan Narang, Jonah Alben, Gregory Diamos, Erich Elsen, David Garcia, Boris Ginsburg, Michael Houston, Oleksii Kuchaiev, Ganesh Venkatesh, and Hao Wu. Mixed precision training, 2018. 27. Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. In International Conference on Machine Learning, 2021. 28. Joseph Redmon and Ali Farhadi. Yolo9000: better, faster, stronger. In Proceedings of the IEEE conference on computer vision and pattern recognition, pages 7263– 7271, 2017. 29. Joseph Redmon and Ali Farhadi. Yolov3: An incremental improvement. arXiv preprint arXiv:1804.02767, 2018. 30. Shaoqing Ren, Kaiming He, Ross Girshick, and Jian Sun. Faster r-cnn: Towards real-time object detection with region proposal networks. Advances in neural information processing systems, 28, 2015. 31. Shaoqing Ren, Kaiming He, Ross Girshick, and Jian Sun. Faster r-cnn: Towards real-time object detection with region proposal networks. IEEE Transactions on Pattern Analysis and Machine Intelligence, 39(6):1137–1149, 2017. 32. Hamid Rezatofighi, Nathan Tsoi, JunYoung Gwak, Amir Sadeghian, Ian Reid, and Silvio Savarese. Generalized intersection over union: A metric and a loss for bounding box regression. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 658–666, 2019. 33. Shuai Shao, Zeming Li, Tianyuan Zhang, Chao Peng, Gang Yu, Xiangyu Zhang, Jing Li, and Jian Sun. Objects365: A large-scale, high-quality dataset for object detection. In Proceedings of the IEEE/CVF international conference on computer vision, pages 8430–8439, 2019.",
     "34. Zhiqing Sun, Shengcao Cao, Yiming Yang, and Kris Kitani. Rethinking transformer-based set prediction for object detection. arXiv preprint arXiv:2011.10881, 2020. 35. Zhi Tian, Chunhua Shen, Hao Chen, and Tong He. Fcos: Fully convolutional onestage object detection. In 2019 IEEE/CVF International Conference on Computer Vision (ICCV), pages 9627–9636, 2019. 36. Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N Gomez, Lukasz Kaiser, and Illia Polosukhin. Attention is all you need. In Advances in neural information processing systems, pages 5998–6008, 2017. 37. Yingming Wang, Xiangyu Zhang, Tong Yang, and Jian Sun. Anchor detr: Query design for transformer-based detector. arXiv preprint arXiv:2109.07107, 2021. 38. Mengde Xu, Zheng Zhang, Han Hu, Jianfeng Wang, Lijuan Wang, Fangyun Wei, Xiang Bai, and Zicheng Liu. End-to-end semi-supervised object detection with soft teacher. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 3060–3069, 2021. 39. Zhuyu Yao, Jiangbo Ai, Boxun Li, and Chi Zhang. Efficient detr: Improving endto-end object detector with dense prior. arXiv preprint arXiv:2104.01318, 2021. 40. Lu Yuan, Dongdong Chen, Yi-Ling Chen, Noel Codella, Xiyang Dai, Jianfeng Gao, Houdong Hu, Xuedong Huang, Boxin Li, Chunyuan Li, et al. Florence: A new foundation model for computer vision. arXiv preprint arXiv:2111.11432, 2021. 41. Xizhou Zhu, Weijie Su, Lewei Lu, Bin Li, Xiaogang Wang, and Jifeng Dai. Deformable detr: Deformable transformers for end-to-end object detection. In ICLR 2021: The Ninth International Conference on Learning Representations, 2021.",
+    "A Test Time Augmentations (TTA)",
     "We aim to build an end-to-end detector that is free from hand-crafted components. However, to compare with traditional detection models, we also explore the use of TTA in DETR-like models. We only use it in our large model with the SwinL backbone. Our TTA does not obtain an inspiring gain compared with traditional detectors, but we hope our exploration may provide some insights for future studies.",
     "We adopt multi-scale test and horizontal flip as TTA. However, the way of ensembling different augmentations in our method is different from that in traditional methods which usually output duplicate boxes. In traditional methods, the ensembling is done by first gathering predictions from all augmentations and ranked by a confidence score. Then, duplicate boxes are found and eliminated by NMS or box voting. The reason why predictions from all augmentations are gathered first is that duplicate boxes appear not only among different augmentations but also within one augmentation. This ensembling method decreases the performance for our method since DETR-like methods are not prone to output duplicate boxes since their set-based prediction loss inhibits duplicate predictions and ensembling may incorrectly remove true positive predictions [3]. To address this issue, we designed a one-to-one ensembling method. Assume we have n augmentations Aug0, Aug1, ..., Augn−1, where Augi has predictions Oi and a pre-defined hyper-parameter weight wi. Oi =",
     "0, li 0, si 0), (bi 1, li 1, si 1), ..., (bi m−1, li",
     "j denote the j-th boundbox, label and score, respectively. We let Aug0 be the main augmentation which is the most reliable one. For each prediction in O0, we select the prediction with the highest IOU from predictions of each of other augmentations O1, ..., On−1 and make sure the IOU is higher than a predefined threshold. Finally, we ensemble the selected boxes through weighted average as follows",
-    "I^i}\\sum",
     "_{i=o}^{n-1} I^iw^is^i_{idx(i)}b^i_{idx(i)} (3)",
     "where Ii = 1 when there is at least one box in Oi with IOU higher than the threshold and Ii = 0 otherwise. idx(i) denotes the index of the selected box in Oi.",
     "B Training Efficiency",
     "We provide the GPU memory and training time for our base model in Table 5. All results are reported on 8 Nvidia A100 GPUs with ResNet-50 [14]. The results demonstrate that our models are not only effective but also efficient for training.",
     "Model Batch Size per GPU Traning Time GPU Mem. Epoch AP Faster RCNN [30]* 8 ∼60min/ep 13GB 108 42.0 DETR [3] 8 ∼16min/ep 26GB 300 41.2 Deformable DETR [41]⋆ 2 ∼55min/ep 16GB 50 45.4 DINO(Ours) 2 ∼55min/ep 16GB 12 47.9",
     "Table 5. Training efficieny for different models with ResNet-50 backbone. All models are trianed with 8 Nvidia A100 GPUs. All results are reported by us. * The results of Faster RCNN are tested with the mmdetection framework. ⋆We use the vanilla Deformable DETR without two-stage and bbox refinement during testing.",
-    "# Encoder/Decoder 6/6 4/6 3/6 2/6 6/4 6/2 2/4 2/2 AP 47.4 46.2 45.8 45.4 46.0 44.4 44.1 41.2",
     "Table 6. Ablation on the numbers of encoder layers and decoder layers with the ResNet-50 backbone on COCO val2017. We use the 12-epoch setting and 100 DN queries without negative samples here.",
     "C Additional Analysis on our Model Components",
     "Analysis on the Number of Encoder and Decoder Layers: We also investigate the influence of varying numbers of encoder and decoder layers. As shown in Table 6, decreasing the number of decoder layers hurts the performance more significantly. For example, using the same 6 encoder layers while decreasing the number of decoder layers from 6 to 2 leads to a 3.0 AP drop. This performance drop is expected as the boxes are dynamically updated and refined through each decoder layer to get the final results. Moreover, we also observe that compared with other DETR-like models like Dynamic DETR [7] whose performance drops by 13.8AP (29.1 vs 42.9) when decreasing the number of decoder layers to 2, the performance drop of DINO is much smaller. This is because our mixed query selection approach feeds the selected boxes from the encoder to enhance the decoder queries. Therefore, the decoder queries are well initialized and not deeply coupled with decoder layer refinement.",
-    "# Denoising query 100 CDN 1000 DN 200 DN 100 DN 50 DN 10 DN No DN AP 47.9 47.6 47.4 47.4 46.7 46.0 45.1",
     "Table 7. Ablation on number of denoising queries with the ResNet-50 backbone on COCO validation. Note that 100 CND query pairs contains 200 queries which are 100 positive and 100 negative queries.",
     "Analysis on Query Denoising: We continue to investigate the influence of query denoising by varying the number of denoising queries. We use the optimized dynamic denoising group (detailed in Appendix D.1). As shown in Table 7, when we use less than 100 denoising queries, increasing the number can lead to a significant performance improvement. However, continuing to increase the DN number after 100 yields only a small additional or even worse performance improvement. We also analysis the effect of the number of encoder and decoder Layers in Appendix C.",
     "D More Implementation Details",
+    "D.1 Dynamic DN groups",
     "In DN-DETR, all the GT objects (label+box) in one image are collected as one GT group for denoising. To improve the DN training efficiency, multiple noised versions of the GT group in an image are used during training. In DN-DETR, the number of groups is set to five or ten according to different model sizes. As DETR-like models adopt mini-batch training, the total number of DN queries for each image in one batch is padded to the largest one in the batch. Considering that the number of objects in one image in COCO dataset ranges from 1 to 80, this design is inefficient and results in excessive memory consumption. To address this problem, we propose to fix the number of DN queries and dynamically adjust the number of groups for each image according to its number of objects.",
     "D.2 Large-Scale Model Pre-trianing",
     "Objects365 [33] is a large-scale detection data set with over 1.7M annotated images for training and 80, 000 annotated images for validation. To use the data more efficiently, We select the first 5, 000 out of 80, 000 validation images as our validation set and add the others to training. We pre-train DINO on Objects365 for 26 epochs using 64 Nvidia A100 GPUs and fine-tune the model on COCO for 18 epochs using 16 Nvidia A100 GPUS. Each GPU has a local batch size of 1 image only. In the fine-tuning stage, we enlarge the image size to 1.5× (i.e., with max size 1200 × 2000). This adds around 0.5 AP to the final result. To reduce the GPU memory usage, we leverage checkpointing [6] and mixed precision [26] during training. Moreover, we use 1000 DN queries for this large model.",
@@ -205,7 +162,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-dino-p0001",
-      "section": "DINO: DETR with Improved DeNoising Anchor",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -220,11 +177,30 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-dino-p0002",
-      "section": "Boxes for End-to-End Object Detection",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:2203.03605v4 [cs.CV] 11 Jul 2022",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-dino-p0003",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -239,11 +215,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0003",
-      "section": "Boxes for End-to-End Object Detection",
+      "id": "arxiv-dino-p0004",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -261,8 +237,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0004",
-      "section": "Boxes for End-to-End Object Detection",
+      "id": "arxiv-dino-p0005",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -280,8 +256,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0005",
-      "section": "Boxes for End-to-End Object Detection",
+      "id": "arxiv-dino-p0006",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -299,15 +275,15 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0006",
-      "section": "Boxes for End-to-End Object Detection",
+      "id": "arxiv-dino-p0007",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
       "text": "Abstract. We present DINO (DETR with Improved deNoising anchOr boxes), a state-of-the-art end-to-end object detector. DINO improves over previous DETR-like models in performance and efficiency by using a contrastive way for denoising training, a mixed query selection method for anchor initialization, and a look forward twice scheme for box prediction. DINO achieves 49.4AP in 12 epochs and 51.3AP in 24 epochs on COCO with a ResNet-50 backbone and multi-scale features, yielding a significant improvement of +6.0AP and +2.7AP, respectively, compared to DN-DETR, the previous best DETR-like model. DINO scales well in both model size and data size. Without bells and whistles, after pre-training on the Objects365 dataset with a SwinL backbone, DINO obtains the best results on both COCO val2017 (63.2AP) and test-dev (63.3AP). Compared to other models on the leaderboard, DINO significantly reduces its model size and pre-training data size while achieving better results. Our code will be available at https: //github.com/IDEACVR/DINO.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "DINO (DETR cải tiến khung neo khử nhiễu) nâng cấp mạnh mẽ cả hiệu năng lẫn tốc độ hội tụ của họ DETR nhờ ba kỹ thuật: huấn luyện khử nhiễu đối nghịch (CDN), chọn truy vấn hỗn hợp khởi tạo khung neo và cơ chế look-forward-twice. Với ResNet-50 đa tỉ lệ trên COCO, DINO đạt 49.4 AP sau 12 epoch và 51.3 AP sau 24 epoch (+6.0 / +2.7 AP so với DN-DETR).",
+        "ja": "対照的デノイジング学習（CDN）・混合クエリ選択・Look-Forward-Twice方式を備えたDINOを提案する。ResNet-50マルチスケール特徴によりCOCOで12エポック49.4 AP・24エポック51.3 APを達成し、DN-DETRを大きく上回った。"
       },
       "explanation": {
         "vi": null,
@@ -318,8 +294,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0007",
-      "section": "Keywords: Object Detection; Detection Transformer; End-to-End Detector",
+      "id": "arxiv-dino-p0008",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -334,10 +310,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0008",
+      "id": "arxiv-dino-p0009",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -356,7 +332,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0009",
+      "id": "arxiv-dino-p0010",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -375,7 +351,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0010",
+      "id": "arxiv-dino-p0011",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -394,12 +370,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0011",
+      "id": "arxiv-dino-p0012",
       "section": "1 Introduction",
       "pageNumbers": [
         1
       ],
-      "text": "arXiv:2203.03605v4 [cs.CV] 11 Jul 2022",
+      "text": "IDEA. ‡ Corresponding author.",
       "translations": {
         "vi": null,
         "ja": null
@@ -413,7 +389,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0012",
+      "id": "arxiv-dino-p0013",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -434,7 +410,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0013",
+      "id": "arxiv-dino-p0014",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -453,7 +429,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0014",
+      "id": "arxiv-dino-p0015",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -472,7 +448,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0015",
+      "id": "arxiv-dino-p0016",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -491,7 +467,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0016",
+      "id": "arxiv-dino-p0017",
       "section": "1 Introduction",
       "pageNumbers": [
         2,
@@ -511,7 +487,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0017",
+      "id": "arxiv-dino-p0018",
       "section": "1 Introduction",
       "pageNumbers": [
         3
@@ -532,7 +508,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0018",
+      "id": "arxiv-dino-p0019",
       "section": "1 Introduction",
       "pageNumbers": [
         3
@@ -551,7 +527,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0019",
+      "id": "arxiv-dino-p0020",
       "section": "1 Introduction",
       "pageNumbers": [
         3,
@@ -573,7 +549,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0020",
+      "id": "arxiv-dino-p0021",
       "section": "1 Introduction",
       "pageNumbers": [
         4
@@ -592,7 +568,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0021",
+      "id": "arxiv-dino-p0022",
       "section": "1 Introduction",
       "pageNumbers": [
         4
@@ -611,7 +587,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0022",
+      "id": "arxiv-dino-p0023",
       "section": "2 Related Work",
       "pageNumbers": [
         4
@@ -630,7 +606,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0023",
+      "id": "arxiv-dino-p0024",
       "section": "2.1 Classical Object Detectors",
       "pageNumbers": [
         4
@@ -649,7 +625,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0024",
+      "id": "arxiv-dino-p0025",
       "section": "2.1 Classical Object Detectors",
       "pageNumbers": [
         4
@@ -668,7 +644,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0025",
+      "id": "arxiv-dino-p0026",
       "section": "2.2 DETR and Its Variants",
       "pageNumbers": [
         4
@@ -687,7 +663,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0026",
+      "id": "arxiv-dino-p0027",
       "section": "2.2 DETR and Its Variants",
       "pageNumbers": [
         4
@@ -706,7 +682,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0027",
+      "id": "arxiv-dino-p0028",
       "section": "2.2 DETR and Its Variants",
       "pageNumbers": [
         5
@@ -725,7 +701,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0028",
+      "id": "arxiv-dino-p0029",
       "section": "2.3 Large-scale Pre-training for Object Detection",
       "pageNumbers": [
         5
@@ -744,7 +720,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0029",
+      "id": "arxiv-dino-p0030",
       "section": "2.3 Large-scale Pre-training for Object Detection",
       "pageNumbers": [
         5
@@ -763,7 +739,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0030",
+      "id": "arxiv-dino-p0031",
       "section": "3 DINO: DETR with Improved DeNoising Anchor Boxes",
       "pageNumbers": [
         5
@@ -782,7 +758,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0031",
+      "id": "arxiv-dino-p0032",
       "section": "3.1 Preliminaries",
       "pageNumbers": [
         5
@@ -801,7 +777,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0032",
+      "id": "arxiv-dino-p0033",
       "section": "3.1 Preliminaries",
       "pageNumbers": [
         5
@@ -820,7 +796,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0033",
+      "id": "arxiv-dino-p0034",
       "section": "3.1 Preliminaries",
       "pageNumbers": [
         5
@@ -839,7 +815,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0034",
+      "id": "arxiv-dino-p0035",
       "section": "3.1 Preliminaries",
       "pageNumbers": [
         5
@@ -858,7 +834,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0035",
+      "id": "arxiv-dino-p0036",
+      "section": "3.1 Preliminaries",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Query Selection Matching CDN",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-dino-p0037",
       "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
@@ -877,122 +872,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0036",
-      "section": "Query Selection Matching CDN",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Query Selection Matching CDN",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0037",
-      "section": "Multi-Scale Features",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Multi-Scale Features",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
       "id": "arxiv-dino-p0038",
-      "section": "Positional Embeddings",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Positional Embeddings",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0039",
-      "section": "Init Anchors",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Init Anchors",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0040",
-      "section": "Pos Neg",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Pos Neg",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0041",
-      "section": "GT+Noise",
-      "pageNumbers": [
-        6
-      ],
-      "text": "GT+Noise",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0042",
-      "section": "Learnable Content Queries Flatten",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1007,30 +888,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0043",
-      "section": "Key& Value",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Key& Value",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0044",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0039",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1050,8 +912,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0045",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0040",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1069,8 +931,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0046",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0041",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1088,8 +950,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0047",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0042",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1107,8 +969,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0048",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0043",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         6
       ],
@@ -1126,8 +988,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0049",
-      "section": "Key& Value",
+      "id": "arxiv-dino-p0044",
+      "section": "3.1 Preliminaries",
       "pageNumbers": [
         7
       ],
@@ -1145,7 +1007,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0050",
+      "id": "arxiv-dino-p0045",
       "section": "3.2 Model Overview",
       "pageNumbers": [
         7
@@ -1164,7 +1026,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0051",
+      "id": "arxiv-dino-p0046",
       "section": "3.2 Model Overview",
       "pageNumbers": [
         7
@@ -1185,7 +1047,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0052",
+      "id": "arxiv-dino-p0047",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         7
@@ -1204,7 +1066,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0053",
+      "id": "arxiv-dino-p0048",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         7,
@@ -1226,7 +1088,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0054",
+      "id": "arxiv-dino-p0049",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         8
@@ -1247,7 +1109,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0055",
+      "id": "arxiv-dino-p0050",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         8,
@@ -1270,7 +1132,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0056",
+      "id": "arxiv-dino-p0051",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         9
@@ -1289,7 +1151,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0057",
+      "id": "arxiv-dino-p0052",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         9
@@ -1308,7 +1170,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0058",
+      "id": "arxiv-dino-p0053",
       "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         9
@@ -1329,84 +1191,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0059",
-      "section": "DN DINO",
-      "pageNumbers": [
-        9
-      ],
-      "text": "DN DINO",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0060",
-      "section": "DN DINO",
-      "pageNumbers": [
-        9
-      ],
-      "text": "DN DINO",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0061",
-      "section": "DN DINO",
-      "pageNumbers": [
-        9
-      ],
-      "text": "7.0 7.5 8.0 8.5 9.0 9.5 10.0 10.5 11.0 epoch",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0062",
-      "section": "DN DINO",
-      "pageNumbers": [
-        9
-      ],
-      "text": "DN DINO",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0063",
-      "section": "DN DINO",
+      "id": "arxiv-dino-p0054",
+      "section": "3.3 Contrastive DeNoising Training",
       "pageNumbers": [
         9
       ],
@@ -1426,7 +1212,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0064",
+      "id": "arxiv-dino-p0055",
       "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         9
@@ -1445,7 +1231,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0065",
+      "id": "arxiv-dino-p0056",
       "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         9
@@ -1466,217 +1252,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0066",
-      "section": "Encoder",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Encoder",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0067",
-      "section": "Query Selection",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Query Selection",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0068",
-      "section": "Decoder",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Decoder",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0069",
-      "section": "Static Content Queries",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Static Content Queries",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0070",
-      "section": "Dynamic Anchors",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Dynamic Anchors",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0071",
-      "section": "Encoder",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Encoder",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0072",
-      "section": "Query Selection",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Query Selection",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0073",
-      "section": "Decoder",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Decoder",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0074",
-      "section": "Dynamic Anchors and",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Dynamic Anchors and",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0075",
-      "section": "Content Queries",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Content Queries",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0076",
-      "section": "Encoder Decoder",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Encoder Decoder",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0077",
-      "section": "Static Anchors and Content Queries",
+      "id": "arxiv-dino-p0057",
+      "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         10
       ],
@@ -1691,11 +1268,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0078",
-      "section": "Static Anchors and Content Queries",
+      "id": "arxiv-dino-p0058",
+      "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         10
       ],
@@ -1713,8 +1290,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0079",
-      "section": "Static Anchors and Content Queries",
+      "id": "arxiv-dino-p0059",
+      "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         10
       ],
@@ -1734,8 +1311,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0080",
-      "section": "Static Anchors and Content Queries",
+      "id": "arxiv-dino-p0060",
+      "section": "3.4 Mixed Query Selection",
       "pageNumbers": [
         10
       ],
@@ -1755,7 +1332,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0081",
+      "id": "arxiv-dino-p0061",
       "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         10
@@ -1774,198 +1351,8 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0082",
-      "section": "Layer",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Layer",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0083",
-      "section": "Δ𝑏𝑖",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0084",
-      "section": "Layer",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Layer",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0085",
-      "section": "Δ𝑏𝑖+1",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖+1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0086",
-      "section": "Δ𝑏𝑖−1",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖−1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0087",
-      "section": "Layer",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Layer",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0088",
-      "section": "Δ𝑏𝑖",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0089",
-      "section": "Layer",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Layer",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0090",
-      "section": "Δ𝑏𝑖+1",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖+1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0091",
-      "section": "Δ𝑏𝑖−1",
-      "pageNumbers": [
-        10
-      ],
-      "text": "Δ𝑏𝑖−1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0092",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0062",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         10
       ],
@@ -1983,8 +1370,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0093",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0063",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         10
       ],
@@ -2004,8 +1391,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0094",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0064",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2025,8 +1412,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0095",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0065",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2044,8 +1431,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0096",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0066",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2063,8 +1450,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0097",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0067",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2082,8 +1469,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0098",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0068",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2101,8 +1488,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0099",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0069",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2120,8 +1507,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0100",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0070",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2139,8 +1526,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0101",
-      "section": "Δ𝑏𝑖−1",
+      "id": "arxiv-dino-p0071",
+      "section": "3.5 Look Forward Twice",
       "pageNumbers": [
         11
       ],
@@ -2158,7 +1545,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0102",
+      "id": "arxiv-dino-p0072",
       "section": "4 Experiments",
       "pageNumbers": [
         11
@@ -2177,7 +1564,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0103",
+      "id": "arxiv-dino-p0073",
       "section": "4.1 Setup",
       "pageNumbers": [
         11
@@ -2196,7 +1583,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0104",
+      "id": "arxiv-dino-p0074",
       "section": "4.1 Setup",
       "pageNumbers": [
         11
@@ -2215,7 +1602,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0105",
+      "id": "arxiv-dino-p0075",
       "section": "4.1 Setup",
       "pageNumbers": [
         11
@@ -2234,7 +1621,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0106",
+      "id": "arxiv-dino-p0076",
       "section": "4.1 Setup",
       "pageNumbers": [
         12
@@ -2253,7 +1640,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0107",
+      "id": "arxiv-dino-p0077",
       "section": "4.2 Main Results",
       "pageNumbers": [
         12
@@ -2272,64 +1659,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0108",
-      "section": "4.2 Main Results",
-      "pageNumbers": [
-        12
-      ],
-      "text": "Model Epochs AP AP50 AP75 APS APM APL GFLOPS Params FPS Faster-RCNN(5scale) [30] 12 37.9 58.8 41.1 22.4 41.1 49.1 207 40M 21∗",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0109",
-      "section": "4.2 Main Results",
-      "pageNumbers": [
-        12
-      ],
-      "text": "DETR(DC5) [3] 12 15.5 29.4 14.5 4.3 15.1 26.7 225 41M 20 Deformable DETR(4scale)[41] 12 41.1 − − − − 196 40M 24 DAB-DETR(DC5)† [21] 12 38.0 60.3 39.8 19.2 40.9 55.4 256 44M 17 Dynamic DETR(5scale) [8] 12 42.9 61.0 46.3 24.6 44.9 54.4 − 58M − Dynamic Head(5scale) [7] 12 43.0 60.7 46.8 24.7 46.4 53.9 − − − HTC(5scale) [4] 12 42.3 − − − − − 441 80M 5∗",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0110",
-      "section": "4.2 Main Results",
-      "pageNumbers": [
-        12
-      ],
-      "text": "DN-Deformable-DETR(4scale)† [17] 12 43.4 61.9 47.2 24.8 46.8 59.4 265 48M 23 DINO-4scale† 12 49.0(+5.6) 66.6 53.5 32.0(+7.2) 52.3 63.0 279 47M 24 DINO-5scale† 12 49.4(+6.0) 66.9 53.8 32.3(+7.5) 52.5 63.9 860 47M 10",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0111",
+      "id": "arxiv-dino-p0078",
       "section": "4.2 Main Results",
       "pageNumbers": [
         12
@@ -2348,7 +1678,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0112",
+      "id": "arxiv-dino-p0079",
       "section": "4.2 Main Results",
       "pageNumbers": [
         12
@@ -2367,7 +1697,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0113",
+      "id": "arxiv-dino-p0080",
       "section": "4.2 Main Results",
       "pageNumbers": [
         12
@@ -2386,7 +1716,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0114",
+      "id": "arxiv-dino-p0081",
       "section": "4.2 Main Results",
       "pageNumbers": [
         13
@@ -2405,7 +1735,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0115",
+      "id": "arxiv-dino-p0082",
       "section": "4.2 Main Results",
       "pageNumbers": [
         13
@@ -2424,7 +1754,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0116",
+      "id": "arxiv-dino-p0083",
       "section": "4.2 Main Results",
       "pageNumbers": [
         13
@@ -2445,7 +1775,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0117",
+      "id": "arxiv-dino-p0084",
       "section": "4.2 Main Results",
       "pageNumbers": [
         13
@@ -2466,7 +1796,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0118",
+      "id": "arxiv-dino-p0085",
+      "section": "4.2 Main Results",
+      "pageNumbers": [
+        14
+      ],
+      "text": "Use Mask End-to-end val2017 (AP) test-dev (AP)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-dino-p0086",
       "section": "Method Params Backbone Pre-training",
       "pageNumbers": [
         14
@@ -2485,69 +1834,12 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0119",
-      "section": "Dataset",
+      "id": "arxiv-dino-p0087",
+      "section": "Method Params Backbone Pre-training",
       "pageNumbers": [
         14
       ],
-      "text": "Dataset",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0120",
-      "section": "Detection Pre-training",
-      "pageNumbers": [
-        14
-      ],
-      "text": "Detection Pre-training",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0121",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "Dataset",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0122",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "Use Mask End-to-end val2017 (AP) test-dev (AP)",
+      "text": "w/o TTA w/ TTA w/o TTA w/ TTA",
       "translations": {
         "vi": null,
         "ja": null
@@ -2561,141 +1853,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0123",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "SwinL [23] 284M IN-22K-14M O365 ✓ 57.1 58.0 57.7 58.7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0124",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "DyHead [7] ≥284M IN-22K-14M Unknown* − 58.4 − 60.6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0125",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "Soft Teacher+SwinL [38] 284M IN-22K-14M O365 ✓ 60.1 60.7 − 61.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0126",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "GLIP [18] ≥284M IN-22K-14M FourODs [18],GoldG+ [18,15] − 60.8 − 61.5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0127",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "Florence-CoSwin-H[40] ≥637M FLD-900M [40] FLD-9M [40] − 62.0 − 62.4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0128",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "SwinV2-G [22] 3.0B IN-22K-ext-70M [22] O365 ✓ 61.9 62.5 − 63.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0129",
-      "section": "Dataset",
-      "pageNumbers": [
-        14
-      ],
-      "text": "DINO-SwinL(Ours) 218M IN-22K-14M O365 ✓ 63.1 63.2 63.2 63.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0130",
-      "section": "Dataset",
+      "id": "arxiv-dino-p0088",
+      "section": "Method Params Backbone Pre-training",
       "pageNumbers": [
         14
       ],
@@ -2713,7 +1872,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0131",
+      "id": "arxiv-dino-p0089",
       "section": "4.3 Comparison with SOTA Models",
       "pageNumbers": [
         14
@@ -2732,7 +1891,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0132",
+      "id": "arxiv-dino-p0090",
       "section": "4.3 Comparison with SOTA Models",
       "pageNumbers": [
         14
@@ -2751,7 +1910,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0133",
+      "id": "arxiv-dino-p0091",
       "section": "4.4 Ablation",
       "pageNumbers": [
         14
@@ -2770,7 +1929,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0134",
+      "id": "arxiv-dino-p0092",
       "section": "4.4 Ablation",
       "pageNumbers": [
         14
@@ -2789,7 +1948,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0135",
+      "id": "arxiv-dino-p0093",
       "section": "4.4 Ablation",
       "pageNumbers": [
         15
@@ -2808,7 +1967,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0136",
+      "id": "arxiv-dino-p0094",
       "section": "4.4 Ablation",
       "pageNumbers": [
         15
@@ -2827,7 +1986,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0137",
+      "id": "arxiv-dino-p0095",
       "section": "5 Conclusion",
       "pageNumbers": [
         15
@@ -2846,7 +2005,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0138",
+      "id": "arxiv-dino-p0096",
       "section": "5 Conclusion",
       "pageNumbers": [
         15
@@ -2865,7 +2024,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0139",
+      "id": "arxiv-dino-p0097",
       "section": "5 Conclusion",
       "pageNumbers": [
         15
@@ -2886,7 +2045,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0140",
+      "id": "arxiv-dino-p0098",
       "section": "References",
       "pageNumbers": [
         16
@@ -2905,7 +2064,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0141",
+      "id": "arxiv-dino-p0099",
       "section": "References",
       "pageNumbers": [
         16
@@ -2924,7 +2083,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0142",
+      "id": "arxiv-dino-p0100",
       "section": "References",
       "pageNumbers": [
         17
@@ -2943,7 +2102,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0143",
+      "id": "arxiv-dino-p0101",
       "section": "References",
       "pageNumbers": [
         18
@@ -2962,8 +2121,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0144",
-      "section": "References",
+      "id": "arxiv-dino-p0102",
+      "section": "A Test Time Augmentations (TTA)",
+      "pageNumbers": [
+        19
+      ],
+      "text": "A Test Time Augmentations (TTA)",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-dino-p0103",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -2981,8 +2159,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0145",
-      "section": "References",
+      "id": "arxiv-dino-p0104",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -3000,8 +2178,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0146",
-      "section": "References",
+      "id": "arxiv-dino-p0105",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -3019,8 +2197,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0147",
-      "section": "References",
+      "id": "arxiv-dino-p0106",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -3038,27 +2216,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0148",
-      "section": "I^i}\\sum",
-      "pageNumbers": [
-        19
-      ],
-      "text": "I^i}\\sum",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-dino-p0149",
-      "section": "I^i}\\sum",
+      "id": "arxiv-dino-p0107",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -3076,8 +2235,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0150",
-      "section": "I^i}\\sum",
+      "id": "arxiv-dino-p0108",
+      "section": "A Test Time Augmentations (TTA)",
       "pageNumbers": [
         19
       ],
@@ -3095,7 +2254,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0151",
+      "id": "arxiv-dino-p0109",
       "section": "B Training Efficiency",
       "pageNumbers": [
         19
@@ -3114,7 +2273,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0152",
+      "id": "arxiv-dino-p0110",
       "section": "B Training Efficiency",
       "pageNumbers": [
         19
@@ -3133,7 +2292,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0153",
+      "id": "arxiv-dino-p0111",
       "section": "B Training Efficiency",
       "pageNumbers": [
         20
@@ -3152,7 +2311,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0154",
+      "id": "arxiv-dino-p0112",
       "section": "B Training Efficiency",
       "pageNumbers": [
         20
@@ -3171,26 +2330,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0155",
-      "section": "B Training Efficiency",
-      "pageNumbers": [
-        20
-      ],
-      "text": "# Encoder/Decoder 6/6 4/6 3/6 2/6 6/4 6/2 2/4 2/2 AP 47.4 46.2 45.8 45.4 46.0 44.4 44.1 41.2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0156",
+      "id": "arxiv-dino-p0113",
       "section": "B Training Efficiency",
       "pageNumbers": [
         20
@@ -3209,8 +2349,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0157",
-      "section": "B Training Efficiency",
+      "id": "arxiv-dino-p0114",
+      "section": "C Additional Analysis on our Model Components",
       "pageNumbers": [
         20
       ],
@@ -3225,11 +2365,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0158",
-      "section": "B Training Efficiency",
+      "id": "arxiv-dino-p0115",
+      "section": "C Additional Analysis on our Model Components",
       "pageNumbers": [
         20
       ],
@@ -3247,27 +2387,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0159",
-      "section": "B Training Efficiency",
-      "pageNumbers": [
-        20
-      ],
-      "text": "# Denoising query 100 CDN 1000 DN 200 DN 100 DN 50 DN 10 DN No DN AP 47.9 47.6 47.4 47.4 46.7 46.0 45.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-dino-p0160",
-      "section": "B Training Efficiency",
+      "id": "arxiv-dino-p0116",
+      "section": "C Additional Analysis on our Model Components",
       "pageNumbers": [
         20
       ],
@@ -3285,8 +2406,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0161",
-      "section": "B Training Efficiency",
+      "id": "arxiv-dino-p0117",
+      "section": "C Additional Analysis on our Model Components",
       "pageNumbers": [
         20,
         21
@@ -3305,7 +2426,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0162",
+      "id": "arxiv-dino-p0118",
       "section": "D More Implementation Details",
       "pageNumbers": [
         21
@@ -3324,8 +2445,27 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0163",
-      "section": "D More Implementation Details",
+      "id": "arxiv-dino-p0119",
+      "section": "D.1 Dynamic DN groups",
+      "pageNumbers": [
+        21
+      ],
+      "text": "D.1 Dynamic DN groups",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-dino-p0120",
+      "section": "D.1 Dynamic DN groups",
       "pageNumbers": [
         21
       ],
@@ -3343,7 +2483,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0164",
+      "id": "arxiv-dino-p0121",
       "section": "D.2 Large-Scale Model Pre-trianing",
       "pageNumbers": [
         21
@@ -3362,7 +2502,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0165",
+      "id": "arxiv-dino-p0122",
       "section": "D.2 Large-Scale Model Pre-trianing",
       "pageNumbers": [
         21
@@ -3381,7 +2521,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0166",
+      "id": "arxiv-dino-p0123",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         21
@@ -3400,7 +2540,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0167",
+      "id": "arxiv-dino-p0124",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         21
@@ -3419,7 +2559,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0168",
+      "id": "arxiv-dino-p0125",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         21
@@ -3438,7 +2578,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0169",
+      "id": "arxiv-dino-p0126",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         21
@@ -3457,7 +2597,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0170",
+      "id": "arxiv-dino-p0127",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         22
@@ -3476,7 +2616,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0171",
+      "id": "arxiv-dino-p0128",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         22
@@ -3495,7 +2635,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0172",
+      "id": "arxiv-dino-p0129",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         22
@@ -3514,7 +2654,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0173",
+      "id": "arxiv-dino-p0130",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         22
@@ -3533,7 +2673,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0174",
+      "id": "arxiv-dino-p0131",
       "section": "D.3 Other Implementation Details",
       "pageNumbers": [
         22
@@ -3552,7 +2692,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0175",
+      "id": "arxiv-dino-p0132",
       "section": "D.4 Detailed Hyper-parameters",
       "pageNumbers": [
         22
@@ -3571,7 +2711,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-dino-p0176",
+      "id": "arxiv-dino-p0133",
       "section": "D.4 Detailed Hyper-parameters",
       "pageNumbers": [
         22
@@ -3590,7 +2730,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0177",
+      "id": "arxiv-dino-p0134",
       "section": "D.4 Detailed Hyper-parameters",
       "pageNumbers": [
         23
@@ -3609,7 +2749,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-dino-p0178",
+      "id": "arxiv-dino-p0135",
       "section": "D.4 Detailed Hyper-parameters",
       "pageNumbers": [
         23
@@ -3629,222 +2769,6 @@
     }
   ],
   "figures": [
-    {
-      "id": "dino-page-2-image-1",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-02-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-2-image-2",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-02-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-1",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-2",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-4",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-04.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-5",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-05.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-6",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-06.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-7",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-07.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-6-image-8",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-06-image-08.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-13-image-1",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-13-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 13,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-15-image-1",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-15-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 15,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "dino-page-15-image-2",
-      "number": null,
-      "path": "/papers/demo/dino/images/page-15-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 15,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
     {
       "id": "dino-figure-1-page-2",
       "number": 1,
@@ -3930,7 +2854,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Encoder",
+      "section": "3.4 Mixed Query Selection",
       "pageNumber": 10,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -3948,7 +2872,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Encoder",
+      "section": "3.4 Mixed Query Selection",
       "pageNumber": 10,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -3990,19 +2914,152 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "dino-table-1-page-12",
+      "number": 1,
+      "path": "/papers/demo/dino/images/table-01-page-12.png",
+      "caption": {
+        "en": "Table 1. Results for DINO and other detection models with the ResNet50 backbone on COCO val2017 trained with 12 epochs (the so called 1× setting). For models without multi-scale features, we test their GFLOPS and FPS for their best model ResNet-50DC5. DINO uses 900 queries. † indicates models that use 900 queries or 300 queries with 3 patterns which has similar effect with 900 queries. Other DETR-like models except DETR (100 queries) uses 300 queries. ∗indicates that they are tested using the mmdetection [5] framework.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.1 Setup",
+      "pageNumber": 12,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-2-page-13",
+      "number": 2,
+      "path": "/papers/demo/dino/images/table-02-page-13.png",
+      "caption": {
+        "en": "Table 2. Results for DINO and other detection models with the ResNet-50 backbone on COCO val2017 trained with more epochs (24, 36, or more).",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Main Results",
+      "pageNumber": 13,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-3-page-14",
+      "number": 3,
+      "path": "/papers/demo/dino/images/table-03-page-14.png",
+      "caption": {
+        "en": "Table 3. Comparison of the best detection models on MS-COCO. Similar to DETR [3], we use the term “end-to-end” to indicate if a model is free from hand-crafted components like RPN and NMS. The term “use mask” means whether a model is trained with instance segmentation annotations. We use the terms “IN” and “O365” to denote the ImageNet [9] and Objects365 [33] datasets, respectively. Note that “O365” is a subset of “FourODs” and “FLD-9M”. * DyHead does not disclose the details of the datasets used for model pre-training.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.2 Main Results",
+      "pageNumber": 14,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-4-page-15",
+      "number": 4,
+      "path": "/papers/demo/dino/images/table-04-page-15.png",
+      "caption": {
+        "en": "Table 4. Ablation comparison of the proposed algorithm components. We use the terms “QS”, “CDN”, and “LFT” to denote “Query Selection”, “Contrastive De-Noising Training”, and “Look Forward Twice”, respectively.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4.4 Ablation",
+      "pageNumber": 15,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-5-page-20",
+      "number": 5,
+      "path": "/papers/demo/dino/images/table-05-page-20.png",
+      "caption": {
+        "en": "Table 5. Training efficieny for different models with ResNet-50 backbone. All models are trianed with 8 Nvidia A100 GPUs. All results are reported by us. * The results of Faster RCNN are tested with the mmdetection framework. ⋆We use the vanilla Deformable DETR without two-stage and bbox refinement during testing.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "B Training Efficiency",
+      "pageNumber": 20,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-6-page-20",
+      "number": 6,
+      "path": "/papers/demo/dino/images/table-06-page-20.png",
+      "caption": {
+        "en": "Table 6. Ablation on the numbers of encoder layers and decoder layers with the ResNet-50 backbone on COCO val2017. We use the 12-epoch setting and 100 DN queries without negative samples here.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "B Training Efficiency",
+      "pageNumber": 20,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-7-page-20",
+      "number": 7,
+      "path": "/papers/demo/dino/images/table-07-page-20.png",
+      "caption": {
+        "en": "Table 7. Ablation on number of denoising queries with the ResNet-50 backbone on COCO validation. Note that 100 CND query pairs contains 200 queries which are 100 positive and 100 negative queries.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "B Training Efficiency",
+      "pageNumber": 20,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "dino-table-8-page-23",
+      "number": 8,
+      "path": "/papers/demo/dino/images/table-08-page-23.png",
+      "caption": {
+        "en": "Table 8. Hyper-parameters used in our models.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "D.4 Detailed Hyper-parameters",
+      "pageNumber": 23,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 23,
-    "paragraphCount": 114,
-    "figureImageCount": 20,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 0,
+    "paragraphCount": 108,
+    "figureImageCount": 8,
+    "tableCount": 8,
+    "tableTextBlocksSkipped": 15,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:02.383495+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:23.445857+00:00",
+    "tableImageCount": 8,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
   },
   "sourceMetadata": {
     "title": "DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection",
@@ -4025,5 +3082,6 @@
     "paperUrl": "https://arxiv.org/abs/2203.03605v4",
     "pdfUrl": "https://arxiv.org/pdf/2203.03605v4",
     "arxivId": "2203.03605"
-  }
+  },
+  "localPdfUrl": "/papers/demo/dino/paper.pdf"
 }

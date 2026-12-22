@@ -132,6 +132,21 @@ export function useContextualHelp(paper: AcademicPaper | null, lang: "vi" | "ja"
     setStates({ explain: EMPTY, translate: EMPTY });
   }, [abortAll]);
 
+  /** Khôi phục trực tiếp giải thích / bản dịch đã lưu khi người dùng mở lại từ Lịch sử. */
+  const restore = useCallback(
+    (ctx: SelectionContext, target: HelpMode, savedText: string, meta: ContextMeta) => {
+      abortAll();
+      contextRef.current = ctx;
+      setContext(ctx);
+      setMode(target);
+      setStates({
+        explain: target === "explain" ? { status: "done", text: savedText, meta, error: "", retryable: false, prompt: "" } : EMPTY,
+        translate: target === "translate" ? { status: "done", text: savedText, meta, error: "", retryable: false, prompt: "" } : EMPTY,
+      });
+    },
+    [abortAll]
+  );
+
   // Đổi ngôn ngữ: chạy lại tab đang mở theo ngôn ngữ mới
   const firstLang = useRef(true);
   useEffect(() => {
@@ -154,5 +169,5 @@ export function useContextualHelp(paper: AcademicPaper | null, lang: "vi" | "ja"
 
   useEffect(() => abortAll, [abortAll]);
 
-  return { context, mode, states, current: states[mode], start, switchMode, ask, retry, reset };
+  return { context, mode, states, current: states[mode], start, switchMode, ask, retry, reset, restore };
 }
