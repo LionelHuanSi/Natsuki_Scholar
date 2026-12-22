@@ -27,6 +27,9 @@ export interface PaperCardDTO {
   citations: number;
   sourceUrl: string;
   pdfUrl: string;
+  keyFindings?: string[];
+  keyFindingsJa?: string[];
+  pageCount?: number;
 }
 
 export interface KeywordDTO {

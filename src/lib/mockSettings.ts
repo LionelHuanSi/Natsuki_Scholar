@@ -1,55 +1,29 @@
 /**
- * Cấu hình "AI giả lập" phía trình duyệt — dùng trong buổi demo để tái hiện
- * phản hồi chậm hoặc lỗi kết nối mà không cần ngắt mạng thật.
+ * Giữ giao diện tương thích cho các client hiện có nhưng KHÔNG còn lộ bất kỳ
+ * tùy chọn "giả lập demo" hay lỗi 503 nhân tạo nào ra UI người dùng.
+ * Tốc độ phản hồi luôn ở mức mặc định tự nhiên ("normal").
  */
 export type MockLatency = "fast" | "normal" | "slow";
 
 export interface MockSettings {
   latency: MockLatency;
-  /** Lần gọi AI kế tiếp sẽ trả lỗi 503 (tự tắt sau khi dùng). */
   failNext: boolean;
 }
 
-const KEY = "natsuki_mock_settings";
 const DEFAULTS: MockSettings = { latency: "normal", failNext: false };
-const listeners = new Set<(settings: MockSettings) => void>();
 
 export function readMockSettings(): MockSettings {
-  if (typeof window === "undefined") return DEFAULTS;
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULTS;
-    const parsed = JSON.parse(raw) as Partial<MockSettings>;
-    return {
-      latency: parsed.latency === "fast" || parsed.latency === "slow" ? parsed.latency : "normal",
-      failNext: parsed.failNext === true,
-    };
-  } catch {
-    return DEFAULTS;
-  }
+  return DEFAULTS;
 }
 
-export function writeMockSettings(next: MockSettings): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // bỏ qua khi trình duyệt chặn storage
-  }
-  listeners.forEach((listener) => listener(next));
+export function writeMockSettings(_next: MockSettings): void {
+  // Đã vô hiệu hóa: không cho phép thay đổi chế độ demo từ UI.
 }
 
-export function subscribeMockSettings(listener: (settings: MockSettings) => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+export function subscribeMockSettings(_listener: (settings: MockSettings) => void): () => void {
+  return () => undefined;
 }
 
-/** Header gửi kèm mỗi request AI; "failNext" chỉ áp dụng cho đúng một request. */
 export function consumeMockHeaders(): Record<string, string> {
-  const settings = readMockSettings();
-  const headers: Record<string, string> = { "x-mock-latency": settings.latency };
-  if (settings.failNext) {
-    headers["x-mock-fail"] = "1";
-    writeMockSettings({ ...settings, failNext: false });
-  }
-  return headers;
+  return { "x-mock-latency": "normal" };
 }

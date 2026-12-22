@@ -232,8 +232,132 @@ export function buildContextFromText(text: string, paragraphs: string[] = []): S
   };
 }
 
+/** Chuẩn hóa để so khớp text PDF (bỏ ligature, gạch nối ngắt dòng, dấu tách rời). */
+function normPdfMatch(text: string): string {
+  return text
+    .replace(/\u00ad/g, "")
+    .replace(/ﬁ/g, "fi")
+    .replace(/ﬂ/g, "fl")
+    .replace(/ﬀ/g, "ff")
+    .replace(/ﬃ/g, "ffi")
+    .replace(/ﬄ/g, "ffl")
+    .replace(/´\s*([a-zA-Z])/g, "$1")
+    .replace(/([A-Za-z])-\s+([a-z])/g, "$1$2")
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+export interface SectionRecordLike {
+  section: string;
+  pageNumbers: number[];
+  text: string;
+  kind?: string;
+}
+
+function resolveSectionFromRecords(
+  selectedText: string,
+  pageNum: number,
+  records: SectionRecordLike[]
+): string {
+  if (!records.length) return "";
+  const normSel = normPdfMatch(selectedText);
+  if (normSel.length < 4) return "";
+  const probe = normSel.slice(0, Math.min(48, normSel.length));
+  const selTokens = new Set(normSel.split(" ").filter((t) => t.length >= 4));
+
+  const cleanSec = (s: string) => {
+    const t = s
+      .replace(/\u00ad/g, "")
+      .replace(/ﬁ/g, "fi")
+      .replace(/ﬂ/g, "fl")
+      .replace(/ﬀ/g, "ff")
+      .replace(/ﬃ/g, "ffi")
+      .replace(/ﬄ/g, "ffl")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!t || /^unsectioned$/i.test(t)) return "";
+    return t.length > 90 ? `${t.slice(0, 88)}…` : t;
+  };
+
+  // Một số PDF 2 cột bị trình trích xuất gán nhầm phần nối cột đầu trang 1 (bắt đầu chữ thường) vào Abstract
+  const fixWrappedIntroSection = (matchedText: string, sec: string, rPages: number[]) => {
+    if (
+      /^abstract$/i.test(sec) &&
+      rPages.includes(1) &&
+      /^[a-z]/.test((matchedText || "").trim())
+    ) {
+      const introOnPage1 = records.find(
+        (rec) =>
+          Array.isArray(rec.pageNumbers) &&
+          rec.pageNumbers.includes(1) &&
+          /introduction/i.test(rec.section || "")
+      );
+      if (introOnPage1) return cleanSec(introOnPage1.section);
+    }
+    return sec;
+  };
+
+  // 1) Ưu tiên các đoạn nằm trên đúng trang đang bôi đen (hoặc trang liền kề)
+  const localRecords =
+    pageNum > 0
+      ? records.filter((r) => Array.isArray(r.pageNumbers) && r.pageNumbers.some((p) => Math.abs(p - pageNum) <= 1))
+      : records;
+  const searchPools = [localRecords, records];
+
+  for (const pool of searchPools) {
+    // Khớp trực tiếp theo substring đã bỏ gạch nối
+    for (const r of pool) {
+      const sec = cleanSec(r.section || "");
+      if (!sec) continue;
+      if (normPdfMatch(r.text || "").includes(probe)) {
+        return fixWrappedIntroSection(r.text || "", sec, r.pageNumbers || []);
+      }
+    }
+    // Khớp theo tỷ lệ token trùng nhau (an toàn khi user kéo qua 2 đoạn/cột)
+    if (selTokens.size >= 3) {
+      let bestSec = "";
+      let bestScore = 0;
+      let bestText = "";
+      let bestPages: number[] = [];
+      for (const r of pool) {
+        const sec = cleanSec(r.section || "");
+        if (!sec) continue;
+        const rTokens = new Set(normPdfMatch(r.text || "").split(" ").filter((t) => t.length >= 4));
+        if (!rTokens.size) continue;
+        let overlap = 0;
+        selTokens.forEach((tk) => {
+          if (rTokens.has(tk)) overlap += 1;
+        });
+        const score = overlap / Math.min(selTokens.size, 12);
+        if (score > bestScore && overlap >= 3) {
+          bestScore = score;
+          bestSec = sec;
+          bestText = r.text || "";
+          bestPages = r.pageNumbers || [];
+        }
+      }
+      if (bestSec && bestScore >= 0.35) return fixWrappedIntroSection(bestText, bestSec, bestPages);
+    }
+  }
+
+  // 2) Fallback: lấy section của record đầu tiên có mặt trên đúng trang đó
+  if (pageNum > 0) {
+    const onPage = records.find(
+      (r) => Array.isArray(r.pageNumbers) && r.pageNumbers.includes(pageNum) && cleanSec(r.section || "")
+    );
+    if (onPage) return cleanSec(onPage.section);
+  }
+  return "";
+}
+
 /** Đọc selection hiện tại của trình duyệt và dựng ngữ cảnh đầy đủ. */
-export function extractSelectionContext(paragraphs: string[] = [], maxChars = Infinity): SelectionContext | null {
+export function extractSelectionContext(
+  paragraphs: string[] = [],
+  maxChars = Infinity,
+  paragraphRecords: SectionRecordLike[] = []
+): SelectionContext | null {
   if (typeof window === "undefined") return null;
 
   const selection = window.getSelection();
@@ -270,6 +394,32 @@ export function extractSelectionContext(paragraphs: string[] = [], maxChars = In
       prevParagraph: findNeighborParagraph(block, -1, boundary),
       nextParagraph: findNeighborParagraph(block, 1, boundary),
       paragraphIndex: paragraphIndexOf(block),
+    };
+  }
+
+  // Hỗ trợ bôi đen trực tiếp trên PDF.js TextLayer (mỗi chữ là <span> trong [data-pdf-page])
+  const startEl = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+  const pdfPageEl = startEl?.closest<HTMLElement>("[data-pdf-page]");
+  if (pdfPageEl) {
+    const pageNum = Number(pdfPageEl.dataset.pdfPage || 0);
+    const pageText = normalize(pdfPageEl.textContent ?? "");
+    const resolvedSection = resolveSectionFromRecords(selectedText, pageNum, paragraphRecords);
+    const idx = normPdfMatch(pageText).indexOf(normPdfMatch(selectedText).slice(0, 40));
+    const approxCenter = idx >= 0 ? Math.min(pageText.length, idx) : 0;
+    const start = Math.max(0, approxCenter - 320);
+    const end = Math.min(pageText.length, approxCenter + selectedText.length + 320);
+    const windowParagraph = pageText.slice(start, end).trim() || selectedText;
+    const prevStart = Math.max(0, start - 280);
+    const nextEnd = Math.min(pageText.length, end + 280);
+
+    return {
+      selectedText,
+      paragraph: windowParagraph,
+      paragraphId: shortHash(`p${pageNum}|${selectedText.slice(0, 80)}`),
+      section: resolvedSection,
+      prevParagraph: start > prevStart ? pageText.slice(prevStart, start).trim() : "",
+      nextParagraph: nextEnd > end ? pageText.slice(end, nextEnd).trim() : "",
+      paragraphIndex: pageNum > 0 ? pageNum : 1,
     };
   }
 

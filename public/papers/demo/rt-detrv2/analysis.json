@@ -6,11 +6,10 @@
   "venue": "arXiv preprint",
   "relevance": "",
   "paragraphs": [
-    "arXiv:2407.17140v1 [cs.CV] 24 Jul 2024",
     "RT-DETRv2: Improved Baseline with Bag-of-Freebies for",
     "Real-Time Detection Transformer",
-    "Technical Report",
     "Wenyu Lv1 Yian Zhao2 Qinyao Chang1 Kui Huang1 Guanzhong Wang1 Yi Liu1",
+    "arXiv:2407.17140v1 [cs.CV] 24 Jul 2024",
     "1Baidu Inc. 2Peking University Shenzhen Graduate School",
     "lvwenyu01@baidu.com zhaoyian@stu.pku.edu.cn",
     "Abstract",
@@ -31,9 +30,9 @@
     "Scale-adaptive hyperparameters customization. We also observe that the scaled RT-DETRs of different sizes are trained with the same optimizer hyperparameters, resulting in their sub-optimal performance. Therefore, we propose scale-adaptive hyperparameters customization for scaled RT-DETRs. Considering that the pre-trained backbone for light detector (e.g., ResNet18 (He et al. [2016])) has lower feature quality, we increase its learning rate. On the contrary, the pre-trained backbone with large detector (e.g., ResNet101 (He et al. [2016])) has higher feature quality and we decrease its learning rate.",
     "3 Experiment",
     "3.1 Implementation Details",
-    "Table 1: The hyperparameters of RT-DETRv2.",
-    "RT-DETRv2-S ResNet18 1e-4 1e-4 RT-DETRv2-M ResNet34 5e-5 1e-4 RT-DETRv2-L ResNet50 1e-5 1e-4 RT-DETRv2-X ResNet101 1e-6 1e-4",
     "As with RT-DETR, we use ResNet (He et al. [2016]) pretrained on ImageNet as the backbone and train RT-DETRv2 with the AdamW (Loshchilov and Hutter [2018]) optimizer with a batch size of 16 and apply the exponential moving average (EMA) with ema_decay = 0.9999. For the optional discrete sampling, we ﬁrst pre-train 6× with the grid_sample operator and then ﬁnetune 1× with the discrete_sampleoperator. For scale-adaptive hyperparameters customization, the hyperparameters are shown in Tab. 1, where lr represents the learning rate.",
+    "Table 1: The hyperparameters of RT-DETRv2.",
+    "Model Backbone lrbackbone lrdet",
     "3.2 Evaluation",
     "RT-DETRv2 is trained on COCO (Lin et al. [2014]) train2017 and validated on COCO val2017 dataset. We report the standard AP metrics (averaged over uniformly sampled IoU thresholds ranging from 0.50 −0.95 with a step size of 0.05), and APval",
     "50 commonly used in real scenarios.",
@@ -42,18 +41,14 @@
     "The comparison with RT-DETR(Zhao et al. [2024]) is shown in Tab. 2. RT-DETRv2 outperforms RT-DETR at different scales of detectors without loss of speed.",
     "Table 2: Comparison of RT-DETR and RT-DETRv2. The FPS is reported on T4 GPU with TensorRT FP16. For evaluation, all input sizes are ﬁxed on 640 × 640.",
     "Model Backbone Dataset #Params (M) FPSbs=1 APval APval",
-    "50 RT-DETR-S ResNet18 COCO 20 217 46.5 63.8 RT-DETR-M ResNet34 COCO 31 161 48.9 66.8 RT-DETR-M∗ ResNet50 COCO 36 145 51.3 69.6 RT-DETR-L ResNet50 COCO 42 108 53.1 71.3 RT-DETR-X ResNet101 COCO 76 74 54.3 72.7",
-    "RT-DETRv2-S ResNet18 COCO 20 217 47.9 (↑1.4) 64.9 (↑1.1) RT-DETRv2-M ResNet34 COCO 31 161 49.9 (↑1.0) 67.5 (↑0.7) RT-DETRv2-M∗ ResNet50 COCO 36 145 51.9 (↑0.6) 69.9 (↑0.3) RT-DETRv2-L ResNet50 COCO 42 108 53.4 (↑0.3) 71.6 (↑0.3) RT-DETRv2-X ResNet101 COCO 76 74 54.3 (↑0.0) 72.8 (↑0.1)",
     "3.4 Ablations",
     "Ablation on sampling points. We perform an ablation study on the total number of sampling points of the grid_sample operator. The total number of sampling points is calculated as num_head×num_point×num_query× num_decoder, where num_point represents the sum of sampling points for each scale feature in each grid. The results show that reducing the number of sampling points does not cause a signiﬁcant degradation in the performance, cf. Tab. 3. This means that practical application is unlikely to be affected in most industrial scenarios.",
     "Table 3: Ablation on sampling points.",
     "Model Sampling method #Points APval APval",
-    "50 RT-DETRv2-S grid_sample 86,400 47.9 64.9 RT-DETRv2-S grid_sample 64,800 47.8 64.8 (↓0.1) RT-DETRv2-S grid_sample 43,200 47.7 64.7 (↓0.2) RT-DETRv2-S grid_sample 21,600 47.3 64.3 (↓0.6)",
     "Ablation on discrete sampling. We then remove the grid_sample and replace it with discrete_sample for the ablation. The results show that this operation does not cause a noticeable reduction in APval",
     "50 , but does eliminate the deployment constraints of the DETRs, cf. Tab. 4.",
     "Table 4: Ablation on discrete sampling.",
     "Model Backbone Sampling method APval APval",
-    "50 RT-DETRv2-S ResNet18 discrete_sample 47.4 64.8 (↓0.1) RT-DETRv2-M ResNet34 discrete_sample 49.2 67.1 (↓0.4) RT-DETRv2-M∗ ResNet50 discrete_sample 51.4 69.7 (↓0.2) RT-DETRv2-L ResNet50 discrete_sample 52.9 71.3 (↓0.3)",
     "4 Conclusion",
     "In this report, we propose RT-DETRv2, an improved real-time detection Transformer. RT-DETRv2 opens up a set of bag-of-freebies to increase the ﬂexibility and practicality of RT-DETR, optimizing the training strategy to achieve enhanced performance without loss of speed. We hope that this report will provide insights for the DETR family and broaden the scope of RT-DETR applications.",
     "RT-DETRv2: Improved Baseline with Bag-of-Freebies for Real-Time Detection Transformer",
@@ -97,7 +92,7 @@
       "pageNumbers": [
         1
       ],
-      "text": "arXiv:2407.17140v1 [cs.CV] 24 Jul 2024",
+      "text": "RT-DETRv2: Improved Baseline with Bag-of-Freebies for",
       "translations": {
         "vi": null,
         "ja": null
@@ -112,26 +107,7 @@
     },
     {
       "id": "arxiv-rt-detrv2-p0002",
-      "section": "RT-DETRv2: Improved Baseline with Bag-of-Freebies for",
-      "pageNumbers": [
-        1
-      ],
-      "text": "RT-DETRv2: Improved Baseline with Bag-of-Freebies for",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0003",
-      "section": "Real-Time Detection Transformer",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -146,30 +122,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0004",
-      "section": "Technical Report",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Technical Report",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0005",
-      "section": "Technical Report",
+      "id": "arxiv-rt-detrv2-p0003",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -187,8 +144,27 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0006",
-      "section": "Technical Report",
+      "id": "arxiv-rt-detrv2-p0004",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:2407.17140v1 [cs.CV] 24 Jul 2024",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-rt-detrv2-p0005",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -206,8 +182,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0007",
-      "section": "Technical Report",
+      "id": "arxiv-rt-detrv2-p0006",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -225,7 +201,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0008",
+      "id": "arxiv-rt-detrv2-p0007",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -244,15 +220,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0009",
+      "id": "arxiv-rt-detrv2-p0008",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "In this report, we present RT-DETRv2, an improved Real-Time DEtection TRansformer (RT-DETR). RT-DETRv2 builds upon the previous state-of-the-art real-time detector, RT-DETR, and opens up a set of bag-of-freebies for ﬂexibility and practicality, as well as optimizing the training strategy to achieve enhanced performance. To improve the ﬂexibility, we suggest setting a distinct number of sampling points for features at different scales in the deformable attention to achieve selective multiscale feature extraction by the decoder. To enhance practicality, we propose an optional discrete sampling operator to replace the grid_sample operator that is speciﬁc to RT-DETR compared to YOLOs. This removes the deployment constraints typically associated with DETRs. For the training",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Trong báo cáo này, chúng tôi trình bày RT-DETRv2 — phiên bản nâng cấp của RT-DETR. Để tăng tính thực tiễn triển khai, chúng tôi đề xuất toán tử lấy mẫu rời rạc tùy chọn thay thế cho grid_sample vốn đặc thù của RT-DETR, kèm theo chiến lược tăng cường dữ liệu động và tinh chỉnh siêu tham số thích ứng theo kích cỡ giúp nâng độ chính xác mà không làm giảm tốc độ.",
+        "ja": "RT-DETRを改良したRT-DETRv2を提示する。実装上の互換性を高める離散サンプリング演算子の導入に加え、動的データ拡張とスケール適応ハイパーパラメータ最適化により速度を落とさず精度を向上させた。"
       },
       "explanation": {
         "vi": null,
@@ -263,7 +239,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0010",
+      "id": "arxiv-rt-detrv2-p0009",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -282,7 +258,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0011",
+      "id": "arxiv-rt-detrv2-p0010",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -301,7 +277,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0012",
+      "id": "arxiv-rt-detrv2-p0011",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -320,7 +296,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0013",
+      "id": "arxiv-rt-detrv2-p0012",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -339,7 +315,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0014",
+      "id": "arxiv-rt-detrv2-p0013",
       "section": "1 Introduction",
       "pageNumbers": [
         1
@@ -358,7 +334,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0015",
+      "id": "arxiv-rt-detrv2-p0014",
       "section": "1 Introduction",
       "pageNumbers": [
         2
@@ -377,7 +353,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0016",
+      "id": "arxiv-rt-detrv2-p0015",
       "section": "2 Method",
       "pageNumbers": [
         2
@@ -396,7 +372,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0017",
+      "id": "arxiv-rt-detrv2-p0016",
       "section": "2 Method",
       "pageNumbers": [
         2
@@ -415,7 +391,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0018",
+      "id": "arxiv-rt-detrv2-p0017",
       "section": "2.1 Framework",
       "pageNumbers": [
         2
@@ -434,7 +410,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0019",
+      "id": "arxiv-rt-detrv2-p0018",
       "section": "2.1 Framework",
       "pageNumbers": [
         2
@@ -453,7 +429,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0020",
+      "id": "arxiv-rt-detrv2-p0019",
       "section": "2.1 Framework",
       "pageNumbers": [
         2
@@ -472,7 +448,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0021",
+      "id": "arxiv-rt-detrv2-p0020",
       "section": "2.2 Training Scheme",
       "pageNumbers": [
         2
@@ -491,7 +467,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0022",
+      "id": "arxiv-rt-detrv2-p0021",
       "section": "2.2 Training Scheme",
       "pageNumbers": [
         2
@@ -510,7 +486,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0023",
+      "id": "arxiv-rt-detrv2-p0022",
       "section": "2.2 Training Scheme",
       "pageNumbers": [
         2
@@ -529,7 +505,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0024",
+      "id": "arxiv-rt-detrv2-p0023",
       "section": "3 Experiment",
       "pageNumbers": [
         2
@@ -548,7 +524,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0025",
+      "id": "arxiv-rt-detrv2-p0024",
       "section": "3.1 Implementation Details",
       "pageNumbers": [
         2
@@ -565,6 +541,25 @@
       "terms": [],
       "relatedFigures": [],
       "kind": "heading"
+    },
+    {
+      "id": "arxiv-rt-detrv2-p0025",
+      "section": "3.1 Implementation Details",
+      "pageNumbers": [
+        2
+      ],
+      "text": "As with RT-DETR, we use ResNet (He et al. [2016]) pretrained on ImageNet as the backbone and train RT-DETRv2 with the AdamW (Loshchilov and Hutter [2018]) optimizer with a batch size of 16 and apply the exponential moving average (EMA) with ema_decay = 0.9999. For the optional discrete sampling, we ﬁrst pre-train 6× with the grid_sample operator and then ﬁnetune 1× with the discrete_sampleoperator. For scale-adaptive hyperparameters customization, the hyperparameters are shown in Tab. 1, where lr represents the learning rate.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-rt-detrv2-p0026",
@@ -587,11 +582,11 @@
     },
     {
       "id": "arxiv-rt-detrv2-p0027",
-      "section": "3.1 Implementation Details",
+      "section": "Model Backbone lrbackbone lrdet",
       "pageNumbers": [
         2
       ],
-      "text": "RT-DETRv2-S ResNet18 1e-4 1e-4 RT-DETRv2-M ResNet34 5e-5 1e-4 RT-DETRv2-L ResNet50 1e-5 1e-4 RT-DETRv2-X ResNet101 1e-6 1e-4",
+      "text": "Model Backbone lrbackbone lrdet",
       "translations": {
         "vi": null,
         "ja": null
@@ -602,29 +597,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
       "id": "arxiv-rt-detrv2-p0028",
-      "section": "3.1 Implementation Details",
-      "pageNumbers": [
-        2
-      ],
-      "text": "As with RT-DETR, we use ResNet (He et al. [2016]) pretrained on ImageNet as the backbone and train RT-DETRv2 with the AdamW (Loshchilov and Hutter [2018]) optimizer with a batch size of 16 and apply the exponential moving average (EMA) with ema_decay = 0.9999. For the optional discrete sampling, we ﬁrst pre-train 6× with the grid_sample operator and then ﬁnetune 1× with the discrete_sampleoperator. For scale-adaptive hyperparameters customization, the hyperparameters are shown in Tab. 1, where lr represents the learning rate.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0029",
       "section": "3.2 Evaluation",
       "pageNumbers": [
         2
@@ -643,7 +619,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0030",
+      "id": "arxiv-rt-detrv2-p0029",
       "section": "3.2 Evaluation",
       "pageNumbers": [
         2
@@ -662,7 +638,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0031",
+      "id": "arxiv-rt-detrv2-p0030",
       "section": "3.2 Evaluation",
       "pageNumbers": [
         2
@@ -681,7 +657,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0032",
+      "id": "arxiv-rt-detrv2-p0031",
       "section": "3.2 Evaluation",
       "pageNumbers": [
         3
@@ -700,7 +676,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0033",
+      "id": "arxiv-rt-detrv2-p0032",
       "section": "3.3 Results",
       "pageNumbers": [
         3
@@ -719,7 +695,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0034",
+      "id": "arxiv-rt-detrv2-p0033",
       "section": "3.3 Results",
       "pageNumbers": [
         3
@@ -738,7 +714,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0035",
+      "id": "arxiv-rt-detrv2-p0034",
       "section": "3.3 Results",
       "pageNumbers": [
         3
@@ -757,7 +733,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0036",
+      "id": "arxiv-rt-detrv2-p0035",
       "section": "3.3 Results",
       "pageNumbers": [
         3
@@ -776,45 +752,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0037",
-      "section": "3.3 Results",
-      "pageNumbers": [
-        3
-      ],
-      "text": "50 RT-DETR-S ResNet18 COCO 20 217 46.5 63.8 RT-DETR-M ResNet34 COCO 31 161 48.9 66.8 RT-DETR-M∗ ResNet50 COCO 36 145 51.3 69.6 RT-DETR-L ResNet50 COCO 42 108 53.1 71.3 RT-DETR-X ResNet101 COCO 76 74 54.3 72.7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0038",
-      "section": "3.3 Results",
-      "pageNumbers": [
-        3
-      ],
-      "text": "RT-DETRv2-S ResNet18 COCO 20 217 47.9 (↑1.4) 64.9 (↑1.1) RT-DETRv2-M ResNet34 COCO 31 161 49.9 (↑1.0) 67.5 (↑0.7) RT-DETRv2-M∗ ResNet50 COCO 36 145 51.9 (↑0.6) 69.9 (↑0.3) RT-DETRv2-L ResNet50 COCO 42 108 53.4 (↑0.3) 71.6 (↑0.3) RT-DETRv2-X ResNet101 COCO 76 74 54.3 (↑0.0) 72.8 (↑0.1)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0039",
+      "id": "arxiv-rt-detrv2-p0036",
       "section": "3.4 Ablations",
       "pageNumbers": [
         3
@@ -833,7 +771,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0040",
+      "id": "arxiv-rt-detrv2-p0037",
       "section": "3.4 Ablations",
       "pageNumbers": [
         3
@@ -852,7 +790,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0041",
+      "id": "arxiv-rt-detrv2-p0038",
       "section": "3.4 Ablations",
       "pageNumbers": [
         3
@@ -871,8 +809,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0042",
-      "section": "3.4 Ablations",
+      "id": "arxiv-rt-detrv2-p0039",
+      "section": "Model Sampling method #Points APval APval",
       "pageNumbers": [
         3
       ],
@@ -887,30 +825,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0043",
-      "section": "3.4 Ablations",
-      "pageNumbers": [
-        3
-      ],
-      "text": "50 RT-DETRv2-S grid_sample 86,400 47.9 64.9 RT-DETRv2-S grid_sample 64,800 47.8 64.8 (↓0.1) RT-DETRv2-S grid_sample 43,200 47.7 64.7 (↓0.2) RT-DETRv2-S grid_sample 21,600 47.3 64.3 (↓0.6)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0044",
-      "section": "3.4 Ablations",
+      "id": "arxiv-rt-detrv2-p0040",
+      "section": "Model Sampling method #Points APval APval",
       "pageNumbers": [
         3
       ],
@@ -928,8 +847,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0045",
-      "section": "3.4 Ablations",
+      "id": "arxiv-rt-detrv2-p0041",
+      "section": "Model Sampling method #Points APval APval",
       "pageNumbers": [
         3
       ],
@@ -947,8 +866,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0046",
-      "section": "3.4 Ablations",
+      "id": "arxiv-rt-detrv2-p0042",
+      "section": "Model Sampling method #Points APval APval",
       "pageNumbers": [
         3
       ],
@@ -966,8 +885,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0047",
-      "section": "3.4 Ablations",
+      "id": "arxiv-rt-detrv2-p0043",
+      "section": "Model Backbone Sampling method APval APval",
       "pageNumbers": [
         3
       ],
@@ -982,29 +901,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0048",
-      "section": "3.4 Ablations",
-      "pageNumbers": [
-        3
-      ],
-      "text": "50 RT-DETRv2-S ResNet18 discrete_sample 47.4 64.8 (↓0.1) RT-DETRv2-M ResNet34 discrete_sample 49.2 67.1 (↓0.4) RT-DETRv2-M∗ ResNet50 discrete_sample 51.4 69.7 (↓0.2) RT-DETRv2-L ResNet50 discrete_sample 52.9 71.3 (↓0.3)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-rt-detrv2-p0049",
+      "id": "arxiv-rt-detrv2-p0044",
       "section": "4 Conclusion",
       "pageNumbers": [
         3
@@ -1023,7 +923,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0050",
+      "id": "arxiv-rt-detrv2-p0045",
       "section": "4 Conclusion",
       "pageNumbers": [
         3
@@ -1042,7 +942,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0051",
+      "id": "arxiv-rt-detrv2-p0046",
       "section": "4 Conclusion",
       "pageNumbers": [
         4
@@ -1061,7 +961,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0052",
+      "id": "arxiv-rt-detrv2-p0047",
       "section": "References",
       "pageNumbers": [
         4
@@ -1080,7 +980,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-rt-detrv2-p0053",
+      "id": "arxiv-rt-detrv2-p0048",
       "section": "References",
       "pageNumbers": [
         4
@@ -1099,7 +999,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0054",
+      "id": "arxiv-rt-detrv2-p0049",
       "section": "References",
       "pageNumbers": [
         4
@@ -1118,7 +1018,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0055",
+      "id": "arxiv-rt-detrv2-p0050",
       "section": "References",
       "pageNumbers": [
         4
@@ -1137,7 +1037,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0056",
+      "id": "arxiv-rt-detrv2-p0051",
       "section": "References",
       "pageNumbers": [
         4
@@ -1156,7 +1056,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0057",
+      "id": "arxiv-rt-detrv2-p0052",
       "section": "References",
       "pageNumbers": [
         4
@@ -1175,7 +1075,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0058",
+      "id": "arxiv-rt-detrv2-p0053",
       "section": "References",
       "pageNumbers": [
         4
@@ -1194,7 +1094,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0059",
+      "id": "arxiv-rt-detrv2-p0054",
       "section": "References",
       "pageNumbers": [
         4
@@ -1213,7 +1113,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0060",
+      "id": "arxiv-rt-detrv2-p0055",
       "section": "References",
       "pageNumbers": [
         4
@@ -1232,7 +1132,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0061",
+      "id": "arxiv-rt-detrv2-p0056",
       "section": "References",
       "pageNumbers": [
         4
@@ -1251,7 +1151,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0062",
+      "id": "arxiv-rt-detrv2-p0057",
       "section": "References",
       "pageNumbers": [
         4
@@ -1270,7 +1170,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0063",
+      "id": "arxiv-rt-detrv2-p0058",
       "section": "References",
       "pageNumbers": [
         4
@@ -1289,7 +1189,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0064",
+      "id": "arxiv-rt-detrv2-p0059",
       "section": "References",
       "pageNumbers": [
         4
@@ -1308,7 +1208,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0065",
+      "id": "arxiv-rt-detrv2-p0060",
       "section": "References",
       "pageNumbers": [
         4
@@ -1327,7 +1227,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-rt-detrv2-p0066",
+      "id": "arxiv-rt-detrv2-p0061",
       "section": "References",
       "pageNumbers": [
         4
@@ -1347,19 +1247,83 @@
     }
   ],
   "figures": [],
-  "tables": [],
+  "tables": [
+    {
+      "id": "rt-detrv2-table-1-page-2",
+      "number": 1,
+      "path": "/papers/demo/rt-detrv2/images/table-01-page-02.png",
+      "caption": {
+        "en": "Table 1: The hyperparameters of RT-DETRv2.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "1 Introduction",
+      "pageNumber": 2,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv2-table-2-page-3",
+      "number": 2,
+      "path": "/papers/demo/rt-detrv2/images/table-02-page-03.png",
+      "caption": {
+        "en": "Table 2: Comparison of RT-DETR and RT-DETRv2. The FPS is reported on T4 GPU with TensorRT FP16. For evaluation, all input sizes are ﬁxed on 640 × 640.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "3.2 Evaluation",
+      "pageNumber": 3,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv2-table-3-page-3",
+      "number": 3,
+      "path": "/papers/demo/rt-detrv2/images/table-03-page-03.png",
+      "caption": {
+        "en": "Table 3: Ablation on sampling points.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "3.2 Evaluation",
+      "pageNumber": 3,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "rt-detrv2-table-4-page-3",
+      "number": 4,
+      "path": "/papers/demo/rt-detrv2/images/table-04-page-03.png",
+      "caption": {
+        "en": "Table 4: Ablation on discrete sampling.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "3.2 Evaluation",
+      "pageNumber": 3,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 4,
-    "paragraphCount": 51,
+    "paragraphCount": 46,
     "figureImageCount": 0,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 0,
+    "tableCount": 4,
+    "tableTextBlocksSkipped": 5,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:09.586183+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:30.865262+00:00",
+    "tableImageCount": 4,
+    "figureCaptionsFound": [],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4
+    ]
   },
   "sourceMetadata": {
     "title": "RT-DETRv2: Improved Baseline with Bag-of-Freebies for Real-Time Detection Transformer",
@@ -1380,5 +1344,6 @@
     "paperUrl": "https://arxiv.org/abs/2407.17140v1",
     "pdfUrl": "https://arxiv.org/pdf/2407.17140v1",
     "arxivId": "2407.17140"
-  }
+  },
+  "localPdfUrl": "/papers/demo/rt-detrv2/paper.pdf"
 }

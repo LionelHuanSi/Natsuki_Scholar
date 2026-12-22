@@ -10,14 +10,14 @@
     "Chien-Yao Wang1, Alexey Bochkovskiy, and Hong-Yuan Mark Liao1",
     "1Institute of Information Science, Academia Sinica, Taiwan",
     "kinyiu@iis.sinica.edu.tw, alexeyab84@gmail.com, and liao@iis.sinica.edu.tw",
+    "arXiv:2207.02696v1 [cs.CV] 6 Jul 2022",
     "Abstract",
     "YOLOv7 surpasses all known object detectors in both speed and accuracy in the range from 5 FPS to 160 FPS and has the highest accuracy 56.8% AP among all known real-time object detectors with 30 FPS or higher on GPU V100. YOLOv7-E6 object detector (56 FPS V100, 55.9% AP) outperforms both transformer-based detector SWINL Cascade-Mask R-CNN (9.2 FPS A100, 53.9% AP) by 509% in speed and 2% in accuracy, and convolutionalbased detector ConvNeXt-XL Cascade-Mask R-CNN (8.6 FPS A100, 55.2% AP) by 551% in speed and 0.7% AP in accuracy, as well as YOLOv7 outperforms: YOLOR, YOLOX, Scaled-YOLOv4, YOLOv5, DETR, Deformable DETR, DINO-5scale-R50, ViT-Adapter-B and many other object detectors in speed and accuracy. Moreover, we train YOLOv7 only on MS COCO dataset from scratch without using any other datasets or pre-trained weights. Source code is released in https://github.com/WongKinYiu/yolov7.",
+    "Figure 1: Comparison with other real-time object detectors, our proposed methods achieve state-of-the-arts performance.",
+    "opment of MCUNet [49, 48] and NanoDet [54] focused on producing low-power single-chip and improving the inference speed on edge CPU. As for methods such as YOLOX [21] and YOLOR [81], they focus on improving the inference speed of various GPUs. More recently, the development of real-time object detector has focused on the design of efﬁcient architecture. As for real-time object detectors that can be used on CPU [54, 88, 84, 83], their design is mostly based on MobileNet [28, 66, 27], ShufﬂeNet [92, 55], or GhostNet [25]. Another mainstream real-time object detectors are developed for GPU [81, 21, 97], they mostly use ResNet [26], DarkNet [63], or DLA [87], and then use the CSPNet [80] strategy to optimize the architecture. The development direction of the proposed methods in this paper are different from that of the current mainstream real-time object detectors. In addition to architecture optimization, our proposed methods will focus on the optimization of the training process. Our focus will be on some optimized modules and optimization methods which may strengthen the training cost for improving the accuracy of object detection, but without increasing the inference cost. We call the proposed modules and optimization methods trainable bag-of-freebies.",
     "1. Introduction",
     "Real-time object detection is a very important topic in computer vision, as it is often a necessary component in computer vision systems. For example, multi-object tracking [94, 93], autonomous driving [40, 18], robotics [35, 58], medical image analysis [34, 46], etc. The computing devices that execute real-time object detection is usually some mobile CPU or GPU, as well as various neural processing units (NPU) developed by major manufacturers. For example, the Apple neural engine (Apple), the neural compute stick (Intel), Jetson AI edge devices (Nvidia), the edge TPU (Google), the neural processing engine (Qualcomm), the AI processing unit (MediaTek), and the AI SoCs (Kneron), are all NPUs. Some of the above mentioned edge devices focus on speeding up different operations such as vanilla convolution, depth-wise convolution, or MLP operations. In this paper, the real-time object detector we proposed mainly hopes that it can support both mobile GPU and GPU devices from the edge to the cloud.",
     "In recent years, the real-time object detector is still developed for different edge device. For example, the devel-",
-    "Figure 1: Comparison with other real-time object detectors, our proposed methods achieve state-of-the-arts performance.",
-    "opment of MCUNet [49, 48] and NanoDet [54] focused on producing low-power single-chip and improving the inference speed on edge CPU. As for methods such as YOLOX [21] and YOLOR [81], they focus on improving the inference speed of various GPUs. More recently, the development of real-time object detector has focused on the design of efﬁcient architecture. As for real-time object detectors that can be used on CPU [54, 88, 84, 83], their design is mostly based on MobileNet [28, 66, 27], ShufﬂeNet [92, 55], or GhostNet [25]. Another mainstream real-time object detectors are developed for GPU [81, 21, 97], they mostly use ResNet [26], DarkNet [63], or DLA [87], and then use the CSPNet [80] strategy to optimize the architecture. The development direction of the proposed methods in this paper are different from that of the current mainstream real-time object detectors. In addition to architecture optimization, our proposed methods will focus on the optimization of the training process. Our focus will be on some optimized modules and optimization methods which may strengthen the training cost for improving the accuracy of object detection, but without increasing the inference cost. We call the proposed modules and optimization methods trainable bag-of-freebies.",
-    "arXiv:2207.02696v1 [cs.CV] 6 Jul 2022",
     "Recently, model re-parameterization [13, 12, 29] and dynamic label assignment [20, 17, 42] have become important topics in network training and object detection. Mainly after the above new concepts are proposed, the training of object detector evolves many new issues. In this paper, we will present some of the new issues we have discovered and devise effective methods to address them. For model reparameterization, we analyze the model re-parameterization strategies applicable to layers in different networks with the concept of gradient propagation path, and propose planned re-parameterized model. In addition, when we discover that with dynamic label assignment technology, the training of model with multiple output layers will generate new issues. That is: “How to assign dynamic targets for the outputs of different branches?” For this problem, we propose a new label assignment method called coarse-to-ﬁne lead guided label assignment.",
     "The contributions of this paper are summarized as follows: (1) we design several trainable bag-of-freebies methods, so that real-time object detection can greatly improve the detection accuracy without increasing the inference cost; (2) for the evolution of object detection methods, we found two new issues, namely how re-parameterized module replaces original module, and how dynamic label assignment strategy deals with assignment to different output layers. In addition, we also propose methods to address the difﬁculties arising from these issues; (3) we propose “extend” and “compound scaling” methods for the real-time object detector that can effectively utilize parameters and computation; and (4) the method we proposed can effectively reduce about 40% parameters and 50% computation of state-of-the-art real-time object detector, and has faster inference speed and higher detection accuracy.",
     "2. Related work",
@@ -38,11 +38,11 @@
     "Figure 3: Model scaling for concatenation-based models. From (a) to (b), we observe that when depth scaling is performed on concatenation-based models, the output width of a computational block also increases. This phenomenon will cause the input width of the subsequent transmission layer to increase. Therefore, we propose (c), that is, when performing model scaling on concatenationbased models, only the depth in a computational block needs to be scaled, and the remaining of transmission layer is performed with corresponding width scaling.",
     "The above methods are mainly used in architectures such as PlainNet or ResNet. When these architectures are in executing scaling up or scaling down, the in-degree and out-degree of each layer will not change, so we can independently analyze the impact of each scaling factor on the amount of parameters and computation. However, if these methods are applied to the concatenation-based architecture, we will ﬁnd that when scaling up or scaling down is performed on depth, the in-degree of a translation layer which is immediately after a concatenation-based computational block will decrease or increase, as shown in Figure 3 (a) and (b).",
     "It can be inferred from the above phenomenon that we cannot analyze different scaling factors separately for a concatenation-based model but must be considered together. Take scaling-up depth as an example, such an action will cause a ratio change between the input channel and output channel of a transition layer, which may lead to a decrease in the hardware usage of the model. Therefore, we must propose the corresponding compound model scaling method for a concatenation-based model. When we scale the depth factor of a computational block, we must also calculate the change of the output channel of that block. Then, we will perform width factor scaling with the same amount of change on the transition layers, and the result is shown in Figure 3 (c). Our proposed compound scaling method can maintain the properties that the model had at the initial design and maintains the optimal structure.",
+    "Figure 4: Planned re-parameterized model. In the proposed planned re-parameterized model, we found that a layer with residual or concatenation connections, its RepConv should not have identity connection. Under these circumstances, it can be replaced by RepConvN that contains no identity connections.",
+    "RepConv actually combines 3 × 3 convolution, 1 × 1 convolution, and identity connection in one convolutional layer. After analyzing the combination and corresponding performance of RepConv and different architectures, we ﬁnd that the identity connection in RepConv destroys the residual in ResNet and the concatenation in DenseNet, which provides more diversity of gradients for different feature maps. For the above reasons, we use RepConv without identity connection (RepConvN) to design the architecture of planned re-parameterized convolution. In our thinking, when a convolutional layer with residual or concatenation is replaced by re-parameterized convolution, there should be no identity connection. Figure 4 shows an example of our designed “planned re-parameterized convolution” used in PlainNet and ResNet. As for the complete planned re-parameterized convolution experiment in residual-based model and concatenation-based model, it will be presented in the ablation study session.",
     "4. Trainable bag-of-freebies",
     "4.1. Planned re-parameterized convolution",
     "Although RepConv [13] has achieved excellent performance on the VGG [68], when we directly apply it to ResNet [26] and DenseNet [32] and other architectures, its accuracy will be signiﬁcantly reduced. We use gradient ﬂow propagation paths to analyze how re-parameterized convolution should be combined with different network. We also designed planned re-parameterized convolution accordingly.",
-    "Figure 4: Planned re-parameterized model. In the proposed planned re-parameterized model, we found that a layer with residual or concatenation connections, its RepConv should not have identity connection. Under these circumstances, it can be replaced by RepConvN that contains no identity connections.",
-    "RepConv actually combines 3 × 3 convolution, 1 × 1 convolution, and identity connection in one convolutional layer. After analyzing the combination and corresponding performance of RepConv and different architectures, we ﬁnd that the identity connection in RepConv destroys the residual in ResNet and the concatenation in DenseNet, which provides more diversity of gradients for different feature maps. For the above reasons, we use RepConv without identity connection (RepConvN) to design the architecture of planned re-parameterized convolution. In our thinking, when a convolutional layer with residual or concatenation is replaced by re-parameterized convolution, there should be no identity connection. Figure 4 shows an example of our designed “planned re-parameterized convolution” used in PlainNet and ResNet. As for the complete planned re-parameterized convolution experiment in residual-based model and concatenation-based model, it will be presented in the ablation study session.",
     "Figure 5: Coarse for auxiliary and ﬁne for lead head label assigner. Compare with normal model (a), the schema in (b) has auxiliary head. Different from the usual independent label assigner (c), we propose (d) lead head guided label assigner and (e) coarse-to-ﬁne lead head guided label assigner. The proposed label assigner is optimized by lead head prediction and the ground truth to get the labels of training lead head and auxiliary head at the same time. The detailed coarse-to-ﬁne implementation method and constraint design details will be elaborated in Apendix.",
     "4.2. Coarse for auxiliary and ﬁne for lead loss",
     "Deep supervision [38] is a technique that is often used in training deep networks. Its main concept is to add extra auxiliary head in the middle layers of the network, and the shallow network weights with assistant loss as the guide. Even for architectures such as ResNet [26] and DenseNet [32] which usually converge well, deep supervision [70, 98, 67, 47, 82, 65, 86, 50] can still signiﬁcantly improve the performance of the model on many tasks. Figure 5 (a) and (b) show, respectively, the object detector architecture “without” and “with” deep supervision. In this paper, we call the head responsible for the ﬁnal output as the lead head, and the head used to assist training is called auxiliary head.",
@@ -57,6 +57,7 @@
     "75 APval",
     "S APval",
     "M APval",
+    "L YOLOv4 [3] 64.4M 142.8G 640 49.7% 68.2% 54.3% 32.9% 54.8% 63.7% YOLOR-u5 (r6.1) [81] 46.5M 109.1G 640 50.2% 68.7% 54.6% 33.2% 55.5% 63.7% YOLOv4-CSP [79] 52.9M 120.4G 640 50.3% 68.6% 54.9% 34.2% 55.6% 65.1% YOLOR-CSP [81] 52.9M 120.4G 640 50.8% 69.5% 55.3% 33.7% 56.0% 65.4% YOLOv7 36.9M 104.7G 640 51.2% 69.7% 55.5% 35.2% 56.0% 66.7% improvement -43% -15% - +0.4 +0.2 +0.2 +1.5 = +1.3",
     "that of ﬁne label, it may produce bad prior at ﬁnal prediction. Therefore, in order to make those extra coarse positive grids have less impact, we put restrictions in the decoder, so that the extra coarse positive grids cannot produce soft label perfectly. The mechanism mentioned above allows the importance of ﬁne label and coarse label to be dynamically adjusted during the learning process, and makes the optimizable upper bound of ﬁne label always higher than coarse label.",
     "4.3. Other trainable bag-of-freebies",
     "In this section we will list some trainable bag-offreebies. These freebies are some of the tricks we used in training, but the original concepts were not proposed by us. The training details of these freebies will be elaborated in the Appendix, including (1) Batch normalization in conv-bn-activation topology: This part mainly connects batch normalization layer directly to convolutional layer. The purpose of this is to integrate the mean and variance of batch normalization into the bias and weight of convolutional layer at the inference stage. (2) Implicit knowledge in YOLOR [81] combined with convolution feature map in addition and multiplication manner: Implicit knowledge in YOLOR can be simpliﬁed to a vector by pre-computing at the inference stage. This vector can be combined with the bias and weight of the previous or subsequent convolutional layer. (3) EMA model: EMA is a technique used in mean teacher [75], and in our system we use EMA model purely as the ﬁnal inference model.",
@@ -123,8 +124,13 @@
     "Table 9: More comparison (batch=1, no-TRT, without extra object detection training data)",
     "Model #Param. FLOPs Size FPSV 100 APtest / APval APtest",
     "50 APtest",
+    "YOLOv7 36.9M 104.7G 640 161 51.4% / 51.2% 69.7% 55.9% YOLOv5-N (r6.1) [23] 1.9M 4.5G 640 159 - / 28.0% - - YOLOv5-S (r6.1) [23] 7.2M 16.5G 640 156 - / 37.4% - - PPYOLOE-M [85] 23.4M 49.9G 640 123 48.9% / 48.6% 66.5% 53.0% YOLOv5-N6 (r6.1) [23] 3.2M 18.4G 1280 123 - / 36.0% - - YOLOv5-S6 (r6.1) [23] 12.6M 67.2G 1280 122 - / 44.8% - - YOLOv5-M (r6.1) [23] 21.2M 49.0G 640 122 - / 45.4% - - YOLOv7-X 71.3M 189.9G 640 114 53.1% / 52.9% 71.2% 57.8% YOLOR-CSP [81] 52.9M 120.4G 640 106 51.1% / 50.8% 69.6% 55.7% YOLOX-S [21] 9.0M 26.8G 640 102 40.5% / 40.5% - -",
+    "YOLOv5-L (r6.1) [23] 46.5M 109.1G 640 99 - / 49.0% - - YOLOv5-M6 (r6.1) [23] 35.7M 200.0G 1280 90 - / 51.3% - - YOLOR-CSP-X [81] 96.9M 226.8G 640 87 53.0% / 52.7% 71.4% 57.9% YOLOv7-W6 70.4M 360.0G 1280 84 54.9% / 54.6% 72.6% 60.1% YOLOv5-X (r6.1) [23] 86.7M 205.7G 640 83 - / 50.7% - - YOLOX-M [21] 25.3M 73.8G 640 81 47.2% / 46.9% - - PPYOLOE-L [85] 52.2M 110.1G 640 78 51.4% / 50.9% 68.9% 55.6% YOLOR-P6 [81] 37.2M 325.6G 1280 76 53.9% / 53.5% 71.4% 58.9% YOLOX-L [21] 54.2M 155.6G 640 69 50.1% / 49.7% - - YOLOR-W6 [81] 79.8G 453.2G 1280 66 55.2% / 54.8% 72.7% 60.5% YOLOv5-L6 (r6.1) [23] 76.8M 445.6G 1280 63 - / 53.7% - -",
+    "YOLOX-X [21] 99.1M 281.9G 640 58 51.5% / 51.1% - - YOLOv7-E6 97.2M 515.2G 1280 56 56.0% / 55.9% 73.5% 61.2% YOLOR-E6 [81] 115.8M 683.2G 1280 45 55.8% / 55.7% 73.4% 61.1% PPYOLOE-X [85] 98.4M 206.6G 640 45 52.2% / 51.9% 69.9% 56.5% YOLOv7-D6 154.7M 806.8G 1280 44 56.6% / 56.3% 74.0% 61.8% YOLOv5-X6 (r6.1) [23] 140.7M 839.2G 1280 38 - / 55.0% - - YOLOv7-E6E 151.7M 843.2G 1280 36 56.8% / 56.8% 74.4% 62.1% YOLOR-D6 [81] 151.7M 935.6G 1280 34 56.5% / 56.1% 74.1% 61.9%",
+    "F-RCNN-R101-FPN+ [5] 60.0M 246.0G 1333 20 - / 44.0% - - Deformable DETR [100] 40.0M 173.0G - 19 - / 46.2% - - Swin-B (C-M-RCNN) [52] 145.0M 982.0G 1333 11.6 - / 51.9% - - DETR DC5-R101 [5] 60.0M 253.0G 1333 10 - / 44.9% - - EfﬁcientDet-D7x [74] 77.0M 410.0G 1536 6.5 55.1% / 54.4% 72.4% 58.4% Dual-Swin-T (C-M-RCNN) [47] 113.8M 836.0G 1333 6.5 - / 53.6% - - ViT-Adapter-B [7] 122.0M 997.0G - 4.4 - / 50.8% - - Dual-Swin-B (HTC) [47] 235.0M - 1600 2.5 58.7% / 58.4% - - Dual-Swin-L (HTC) [47] 453.0M - 1600 1.5 59.4% / 59.1% - -",
     "Model #Param. FLOPs Size FPSA100 APtest / APval APtest",
     "50 APtest",
+    "DN-Deformable-DETR [41] 48.0M 265.0G 1333 23.0 - / 48.6% - - ConvNeXt-B (C-M-RCNN) [53] - 964.0G 1280 11.5 - / 54.0% 73.1% 58.8% Swin-B (C-M-RCNN) [52] - 982.0G 1280 10.7 - / 53.0% 71.8% 57.5% DINO-5scale (R50) [89] 47.0M 860.0G 1333 10.0 - / 51.0% - - ConvNeXt-L (C-M-RCNN) [53] - 1354.0G 1280 10.0 - / 54.8% 73.8% 59.8% Swin-L (C-M-RCNN) [52] - 1382.0G 1280 9.2 - / 53.9% 72.4% 58.8% ConvNeXt-XL (C-M-RCNN) [53] - 1898.0G 1280 8.6 - / 55.2% 74.2% 59.9%",
     "8. More comparison YOLOv7 surpasses all known object detectors in both speed and accuracy in the range from 5 FPS to 160 FPS and has the highest accuracy 56.8% AP test-dev / 56.8% AP min-val among all known real-time object detectors with 30 FPS or higher on GPU V100. YOLOv7-E6 object detector (56 FPS V100, 55.9% AP) outperforms both transformerbased detector SWIN-L Cascade-Mask R-CNN (9.2 FPS A100, 53.9% AP) by 509% in speed and 2% in accuracy,",
     "and convolutional-based detector ConvNeXt-XL CascadeMask R-CNN (8.6 FPS A100, 55.2% AP) by 551% in speed and 0.7% AP in accuracy, as well as YOLOv7 outperforms: YOLOR, YOLOX, Scaled-YOLOv4, YOLOv5, DETR, Deformable DETR, DINO-5scale-R50, ViT-Adapter-B and many other object detectors in speed and accuracy. More over, we train YOLOv7 only on MS COCO dataset from scratch without using any other datasets or pre-trained weights.",
     "Figure 9: Comparison with other object detectors.",
@@ -132,7 +138,6 @@
     "Table 10: Comparison of different setting.",
     "Model Presicion IoU threshold APval",
     "* Similar to meituan/YOLOv6 and PPYOLOE, our model could get higher AP when set higher IoU threshold.",
-    "The maximum accuracy of the YOLOv7-E6E (56.8% AP) real-time model is +13.7% AP higher than the current most accurate meituan/YOLOv6-s model (43.1% AP) on COCO dataset. Our YOLOv7-tiny (35.2% AP, 0.4 ms) model is +25% faster and +0.2% AP higher than meituan/YOLOv6-n (35.0% AP, 0.5 ms) under identical conditions on COCO dataset and V100 GPU with batch=32.",
     "Figure 11: Comparison with other real-time object detectors.",
     "References",
     "[1] anonymous. Designing network design strategies. anony-",
@@ -270,7 +275,7 @@
     },
     {
       "id": "arxiv-yolov7-p0002",
-      "section": "Chien-Yao Wang1, Alexey Bochkovskiy, and Hong-Yuan Mark Liao1",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -285,11 +290,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-yolov7-p0003",
-      "section": "Chien-Yao Wang1, Alexey Bochkovskiy, and Hong-Yuan Mark Liao1",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -308,7 +313,7 @@
     },
     {
       "id": "arxiv-yolov7-p0004",
-      "section": "Chien-Yao Wang1, Alexey Bochkovskiy, and Hong-Yuan Mark Liao1",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -327,6 +332,25 @@
     },
     {
       "id": "arxiv-yolov7-p0005",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:2207.02696v1 [cs.CV] 6 Jul 2022",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0006",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -345,15 +369,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0006",
+      "id": "arxiv-yolov7-p0007",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "YOLOv7 surpasses all known object detectors in both speed and accuracy in the range from 5 FPS to 160 FPS and has the highest accuracy 56.8% AP among all known real-time object detectors with 30 FPS or higher on GPU V100. YOLOv7-E6 object detector (56 FPS V100, 55.9% AP) outperforms both transformer-based detector SWINL Cascade-Mask R-CNN (9.2 FPS A100, 53.9% AP) by 509% in speed and 2% in accuracy, and convolutionalbased detector ConvNeXt-XL Cascade-Mask R-CNN (8.6 FPS A100, 55.2% AP) by 551% in speed and 0.7% AP in accuracy, as well as YOLOv7 outperforms: YOLOR, YOLOX, Scaled-YOLOv4, YOLOv5, DETR, Deformable DETR, DINO-5scale-R50, ViT-Adapter-B and many other object detectors in speed and accuracy. Moreover, we train YOLOv7 only on MS COCO dataset from scratch without using any other datasets or pre-trained weights. Source code is released in https://github.com/WongKinYiu/yolov7.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "YOLOv7 vượt mọi bộ phát hiện đối tượng đã biết về cả tốc độ lẫn độ chính xác trong dải 5–160 FPS và đạt 56.8% AP cao nhất nhóm thời gian thực ≥ 30 FPS trên GPU V100. YOLOv7-E6 đạt 55.9% AP ở 56 FPS V100, nhanh hơn SWIN-L 509% và ConvNeXt-XL 551%. Toàn bộ mô hình được huấn luyện từ đầu trên MS COCO không dùng dữ liệu hay trọng số tiền huấn luyện ngoài.",
+        "ja": "YOLOv7は5〜160 FPSの範囲で既存の全検出器を上回り、V100上で30 FPS以上のリアルタイム検出器最高の56.8% APを達成した。追加データや事前学習重みを用いずMS COCOのみでゼロから学習している。"
       },
       "explanation": {
         "vi": null,
@@ -362,67 +386,10 @@
       "terms": [],
       "relatedFigures": [],
       "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov7-p0007",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "1. Introduction",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
     },
     {
       "id": "arxiv-yolov7-p0008",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Real-time object detection is a very important topic in computer vision, as it is often a necessary component in computer vision systems. For example, multi-object tracking [94, 93], autonomous driving [40, 18], robotics [35, 58], medical image analysis [34, 46], etc. The computing devices that execute real-time object detection is usually some mobile CPU or GPU, as well as various neural processing units (NPU) developed by major manufacturers. For example, the Apple neural engine (Apple), the neural compute stick (Intel), Jetson AI edge devices (Nvidia), the edge TPU (Google), the neural processing engine (Qualcomm), the AI processing unit (MediaTek), and the AI SoCs (Kneron), are all NPUs. Some of the above mentioned edge devices focus on speeding up different operations such as vanilla convolution, depth-wise convolution, or MLP operations. In this paper, the real-time object detector we proposed mainly hopes that it can support both mobile GPU and GPU devices from the edge to the cloud.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov7-p0009",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "In recent years, the real-time object detector is still developed for different edge device. For example, the devel-",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov7-p0010",
-      "section": "1. Introduction",
+      "section": "Abstract",
       "pageNumbers": [
         1
       ],
@@ -442,8 +409,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0011",
-      "section": "1. Introduction",
+      "id": "arxiv-yolov7-p0009",
+      "section": "Abstract",
       "pageNumbers": [
         1
       ],
@@ -461,12 +428,50 @@
       "kind": "paragraph"
     },
     {
+      "id": "arxiv-yolov7-p0010",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "1. Introduction",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0011",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "Real-time object detection is a very important topic in computer vision, as it is often a necessary component in computer vision systems. For example, multi-object tracking [94, 93], autonomous driving [40, 18], robotics [35, 58], medical image analysis [34, 46], etc. The computing devices that execute real-time object detection is usually some mobile CPU or GPU, as well as various neural processing units (NPU) developed by major manufacturers. For example, the Apple neural engine (Apple), the neural compute stick (Intel), Jetson AI edge devices (Nvidia), the edge TPU (Google), the neural processing engine (Qualcomm), the AI processing unit (MediaTek), and the AI SoCs (Kneron), are all NPUs. Some of the above mentioned edge devices focus on speeding up different operations such as vanilla convolution, depth-wise convolution, or MLP operations. In this paper, the real-time object detector we proposed mainly hopes that it can support both mobile GPU and GPU devices from the edge to the cloud.",
+      "translations": {
+        "vi": "Phát hiện đối tượng thời gian thực là chủ đề rất quan trọng trong thị giác máy tính (theo dõi đa đối tượng, xe tự lái, robot, y tế). Phần lớn thiết bị thực thi là CPU/GPU di động hoặc NPU. YOLOv7 được thiết kế nhằm hỗ trợ hiệu quả cả GPU di động lẫn GPU đám mây.",
+        "ja": "リアルタイム物体検出は自動運転・追跡・ロボティクス等の重要基盤であり、モバイルCPU/GPUやNPUで実行される。YOLOv7はエッジからクラウドまで各種GPUでの高速動作を狙っている。"
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
       "id": "arxiv-yolov7-p0012",
       "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
-      "text": "arXiv:2207.02696v1 [cs.CV] 6 Jul 2022",
+      "text": "In recent years, the real-time object detector is still developed for different edge device. For example, the devel-",
       "translations": {
         "vi": null,
         "ja": null
@@ -717,8 +722,8 @@
       ],
       "text": "In most of the literature on designing the efﬁcient architectures, the main considerations are no more than the number of parameters, the amount of computation, and the computational density. Starting from the characteristics of memory access cost, Ma et al. [55] also analyzed the inﬂuence of the input/output channel ratio, the number of branches of the architecture, and the element-wise operation on the network inference speed. Doll´ar et al. [15] additionally considered activation when performing model scaling, that is, to put more consideration on the number of elements in the output tensors of convolutional layers. The design of CSPVoVNet [79] in Figure 2 (b) is a variation of VoVNet [39]. In addition to considering the aforementioned basic designing concerns, the architecture of CSPVoVNet [79] also analyzes the gradient path, in order to enable the weights of different layers to learn more diverse features. The gradient analysis approach described above makes inferences faster and more accurate. ELAN [1] in Figure 2 (c) considers the following design strategy – “How to design an efﬁcient network?.” They came out with a conclusion: By controlling the shortest longest gradient path, a deeper network can learn and converge effectively. In this paper, we propose Extended-ELAN (E-ELAN) based on ELAN and its main architecture is shown in Figure 2 (d).",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Trong phần lớn tài liệu thiết kế kiến trúc hiệu quả, các yếu tố chính thường chỉ là số tham số, khối lượng tính toán và mật độ tính toán. Ma và cộng sự còn phân tích chi phí truy cập bộ nhớ (tỉ lệ kênh vào/ra, số nhánh, phép toán element-wise). Dollár và cộng sự chú trọng thêm kích thước tensor đầu ra của hàm kích hoạt khi co giãn mô hình. Dựa trên phân tích đường truyền gradient của CSPVoVNet và ELAN, chúng tôi đề xuất E-ELAN nhằm mở rộng–trộn–gộp kênh mà không phá vỡ đường truyền gradient gốc.",
+        "ja": "効率的アーキテクチャ設計の大半はパラメータ数・計算量・計算密度に注目してきた。Maらはメモリアクセスコスト（入出力チャネル比・分岐数・要素演算）、Dollárらは活性化テンソル要素数を重視した。本論文はELANの勾配経路解析に基づき、元の勾配経路を損なわずに学習能力を高めるE-ELANを提案する。"
       },
       "explanation": {
         "vi": null,
@@ -757,8 +762,8 @@
       ],
       "text": "E-ELAN uses expand, shufﬂe, merge cardinality to achieve the ability to continuously enhance the learning ability of the network without destroying the original gradient path. In terms of architecture, E-ELAN only changes the architecture in computational block, while the architecture of transition layer is completely unchanged. Our strategy is to use group convolution to expand the channel and cardinality of computational blocks. We will apply the same group parameter and channel multiplier to all the computational blocks of a computational layer. Then, the feature map calculated by each computational block will be shufﬂed into g groups according to the set group parameter g, and then concatenate them together. At this time, the number of channels in each group of feature map will be the same as the number of channels in the original architecture. Finally, we add g groups of feature maps to perform merge cardinality. In addition to maintaining the original ELAN design architecture, E-ELAN can also guide different groups of computational blocks to learn more diverse features.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "E-ELAN sử dụng ba thao tác mở rộng, trộn và gộp bậc lực lượng (expand, shuffle, merge cardinality) để liên tục nâng khả năng học của mạng mà không phá vỡ đường truyền gradient gốc. E-ELAN chỉ thay đổi kiến trúc bên trong khối tính toán, giữ nguyên hoàn toàn tầng chuyển tiếp (transition layer) bằng cách dùng tích chập nhóm (group convolution).",
+        "ja": "E-ELANは拡張・シャッフル・カーディナリティ統合を用いて元の勾配経路を維持しつつ学習能力を高める。遷移層は変更せず、計算ブロック内にグループ畳み込みを導入する。"
       },
       "explanation": {
         "vi": null,
@@ -871,64 +876,7 @@
     },
     {
       "id": "arxiv-yolov7-p0033",
-      "section": "4. Trainable bag-of-freebies",
-      "pageNumbers": [
-        4
-      ],
-      "text": "4. Trainable bag-of-freebies",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov7-p0034",
-      "section": "4.1. Planned re-parameterized convolution",
-      "pageNumbers": [
-        4
-      ],
-      "text": "4.1. Planned re-parameterized convolution",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov7-p0035",
-      "section": "4.1. Planned re-parameterized convolution",
-      "pageNumbers": [
-        4
-      ],
-      "text": "Although RepConv [13] has achieved excellent performance on the VGG [68], when we directly apply it to ResNet [26] and DenseNet [32] and other architectures, its accuracy will be signiﬁcantly reduced. We use gradient ﬂow propagation paths to analyze how re-parameterized convolution should be combined with different network. We also designed planned re-parameterized convolution accordingly.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov7-p0036",
-      "section": "4.1. Planned re-parameterized convolution",
+      "section": "3.2. Model scaling for concatenation-based models",
       "pageNumbers": [
         4
       ],
@@ -948,8 +896,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0037",
-      "section": "4.1. Planned re-parameterized convolution",
+      "id": "arxiv-yolov7-p0034",
+      "section": "3.2. Model scaling for concatenation-based models",
       "pageNumbers": [
         4
       ],
@@ -966,6 +914,63 @@
       "relatedFigures": [
         "yolov7-figure-4-page-4"
       ],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0035",
+      "section": "4. Trainable bag-of-freebies",
+      "pageNumbers": [
+        4
+      ],
+      "text": "4. Trainable bag-of-freebies",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0036",
+      "section": "4.1. Planned re-parameterized convolution",
+      "pageNumbers": [
+        4
+      ],
+      "text": "4.1. Planned re-parameterized convolution",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0037",
+      "section": "4.1. Planned re-parameterized convolution",
+      "pageNumbers": [
+        4
+      ],
+      "text": "Although RepConv [13] has achieved excellent performance on the VGG [68], when we directly apply it to ResNet [26] and DenseNet [32] and other architectures, its accuracy will be signiﬁcantly reduced. We use gradient ﬂow propagation paths to analyze how re-parameterized convolution should be combined with different network. We also designed planned re-parameterized convolution accordingly.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
       "kind": "paragraph"
     },
     {
@@ -1149,7 +1154,7 @@
     },
     {
       "id": "arxiv-yolov7-p0047",
-      "section": "4.2. Coarse for auxiliary and ﬁne for lead loss",
+      "section": "Model #Param. FLOPs Size APval APval",
       "pageNumbers": [
         6
       ],
@@ -1164,7 +1169,7 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
       "id": "arxiv-yolov7-p0048",
@@ -1248,7 +1253,7 @@
       "pageNumbers": [
         6
       ],
-      "text": "that of ﬁne label, it may produce bad prior at ﬁnal prediction. Therefore, in order to make those extra coarse positive grids have less impact, we put restrictions in the decoder, so that the extra coarse positive grids cannot produce soft label perfectly. The mechanism mentioned above allows the importance of ﬁne label and coarse label to be dynamically adjusted during the learning process, and makes the optimizable upper bound of ﬁne label always higher than coarse label.",
+      "text": "L YOLOv4 [3] 64.4M 142.8G 640 49.7% 68.2% 54.3% 32.9% 54.8% 63.7% YOLOR-u5 (r6.1) [81] 46.5M 109.1G 640 50.2% 68.7% 54.6% 33.2% 55.5% 63.7% YOLOv4-CSP [79] 52.9M 120.4G 640 50.3% 68.6% 54.9% 34.2% 55.6% 65.1% YOLOR-CSP [81] 52.9M 120.4G 640 50.8% 69.5% 55.3% 33.7% 56.0% 65.4% YOLOv7 36.9M 104.7G 640 51.2% 69.7% 55.5% 35.2% 56.0% 66.7% improvement -43% -15% - +0.4 +0.2 +0.2 +1.5 = +1.3",
       "translations": {
         "vi": null,
         "ja": null
@@ -1263,6 +1268,25 @@
     },
     {
       "id": "arxiv-yolov7-p0053",
+      "section": "M APval",
+      "pageNumbers": [
+        6
+      ],
+      "text": "that of ﬁne label, it may produce bad prior at ﬁnal prediction. Therefore, in order to make those extra coarse positive grids have less impact, we put restrictions in the decoder, so that the extra coarse positive grids cannot produce soft label perfectly. The mechanism mentioned above allows the importance of ﬁne label and coarse label to be dynamically adjusted during the learning process, and makes the optimizable upper bound of ﬁne label always higher than coarse label.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0054",
       "section": "4.3. Other trainable bag-of-freebies",
       "pageNumbers": [
         6
@@ -1281,7 +1305,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0054",
+      "id": "arxiv-yolov7-p0055",
       "section": "4.3. Other trainable bag-of-freebies",
       "pageNumbers": [
         6
@@ -1300,7 +1324,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0055",
+      "id": "arxiv-yolov7-p0056",
       "section": "5. Experiments",
       "pageNumbers": [
         6
@@ -1319,7 +1343,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0056",
+      "id": "arxiv-yolov7-p0057",
       "section": "5.1. Experimental setup",
       "pageNumbers": [
         6
@@ -1338,7 +1362,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0057",
+      "id": "arxiv-yolov7-p0058",
       "section": "5.1. Experimental setup",
       "pageNumbers": [
         6
@@ -1357,7 +1381,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0058",
+      "id": "arxiv-yolov7-p0059",
       "section": "5.1. Experimental setup",
       "pageNumbers": [
         6
@@ -1376,7 +1400,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0059",
+      "id": "arxiv-yolov7-p0060",
       "section": "5.1. Experimental setup",
       "pageNumbers": [
         7
@@ -1395,7 +1419,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0060",
+      "id": "arxiv-yolov7-p0061",
       "section": "5.1. Experimental setup",
       "pageNumbers": [
         7
@@ -1414,7 +1438,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0061",
+      "id": "arxiv-yolov7-p0062",
       "section": "50 APtest",
       "pageNumbers": [
         7
@@ -1433,7 +1457,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0062",
+      "id": "arxiv-yolov7-p0063",
       "section": "75 APtest",
       "pageNumbers": [
         7
@@ -1452,7 +1476,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0063",
+      "id": "arxiv-yolov7-p0064",
       "section": "S APtest",
       "pageNumbers": [
         7
@@ -1471,7 +1495,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0064",
+      "id": "arxiv-yolov7-p0065",
       "section": "M APtest",
       "pageNumbers": [
         7
@@ -1490,7 +1514,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0065",
+      "id": "arxiv-yolov7-p0066",
       "section": "M APtest",
       "pageNumbers": [
         7
@@ -1509,7 +1533,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0066",
+      "id": "arxiv-yolov7-p0067",
       "section": "5.2. Baselines",
       "pageNumbers": [
         7
@@ -1528,7 +1552,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0067",
+      "id": "arxiv-yolov7-p0068",
       "section": "5.2. Baselines",
       "pageNumbers": [
         7
@@ -1547,7 +1571,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0068",
+      "id": "arxiv-yolov7-p0069",
       "section": "5.2. Baselines",
       "pageNumbers": [
         7
@@ -1566,7 +1590,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0069",
+      "id": "arxiv-yolov7-p0070",
       "section": "5.3. Comparison with state-of-the-arts",
       "pageNumbers": [
         7
@@ -1585,7 +1609,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0070",
+      "id": "arxiv-yolov7-p0071",
       "section": "5.3. Comparison with state-of-the-arts",
       "pageNumbers": [
         7
@@ -1604,7 +1628,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0071",
+      "id": "arxiv-yolov7-p0072",
       "section": "5.3. Comparison with state-of-the-arts",
       "pageNumbers": [
         8
@@ -1623,7 +1647,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0072",
+      "id": "arxiv-yolov7-p0073",
       "section": "5.4. Ablation study",
       "pageNumbers": [
         8
@@ -1642,7 +1666,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0073",
+      "id": "arxiv-yolov7-p0074",
       "section": "5.4.1 Proposed compound scaling method",
       "pageNumbers": [
         8
@@ -1661,7 +1685,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0074",
+      "id": "arxiv-yolov7-p0075",
       "section": "5.4.1 Proposed compound scaling method",
       "pageNumbers": [
         8
@@ -1680,7 +1704,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0075",
+      "id": "arxiv-yolov7-p0076",
       "section": "5.4.1 Proposed compound scaling method",
       "pageNumbers": [
         8
@@ -1699,8 +1723,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0076",
-      "section": "5.4.1 Proposed compound scaling method",
+      "id": "arxiv-yolov7-p0077",
+      "section": "Model #Param. FLOPs Size APval APval",
       "pageNumbers": [
         8
       ],
@@ -1715,10 +1739,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0077",
+      "id": "arxiv-yolov7-p0078",
       "section": "50 APval",
       "pageNumbers": [
         8
@@ -1737,7 +1761,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0078",
+      "id": "arxiv-yolov7-p0079",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1756,7 +1780,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0079",
+      "id": "arxiv-yolov7-p0080",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1775,7 +1799,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0080",
+      "id": "arxiv-yolov7-p0081",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1796,7 +1820,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0081",
+      "id": "arxiv-yolov7-p0082",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1815,7 +1839,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0082",
+      "id": "arxiv-yolov7-p0083",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1836,7 +1860,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0083",
+      "id": "arxiv-yolov7-p0084",
       "section": "5.4.2 Proposed planned re-parameterized model",
       "pageNumbers": [
         8
@@ -1855,7 +1879,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0084",
+      "id": "arxiv-yolov7-p0085",
       "section": "Model APval APval",
       "pageNumbers": [
         8
@@ -1874,7 +1898,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0085",
+      "id": "arxiv-yolov7-p0086",
       "section": "50 APval",
       "pageNumbers": [
         8
@@ -1893,7 +1917,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0086",
+      "id": "arxiv-yolov7-p0087",
       "section": "75 APval",
       "pageNumbers": [
         8
@@ -1912,7 +1936,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0087",
+      "id": "arxiv-yolov7-p0088",
       "section": "S APval",
       "pageNumbers": [
         8
@@ -1931,7 +1955,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0088",
+      "id": "arxiv-yolov7-p0089",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -1950,7 +1974,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0089",
+      "id": "arxiv-yolov7-p0090",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -1971,7 +1995,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0090",
+      "id": "arxiv-yolov7-p0091",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -1992,7 +2016,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0091",
+      "id": "arxiv-yolov7-p0092",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -2011,7 +2035,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0092",
+      "id": "arxiv-yolov7-p0093",
       "section": "Model APval APval",
       "pageNumbers": [
         8
@@ -2030,7 +2054,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0093",
+      "id": "arxiv-yolov7-p0094",
       "section": "50 APval",
       "pageNumbers": [
         8
@@ -2049,7 +2073,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0094",
+      "id": "arxiv-yolov7-p0095",
       "section": "75 APval",
       "pageNumbers": [
         8
@@ -2068,7 +2092,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0095",
+      "id": "arxiv-yolov7-p0096",
       "section": "S APval",
       "pageNumbers": [
         8
@@ -2087,7 +2111,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0096",
+      "id": "arxiv-yolov7-p0097",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -2106,7 +2130,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0097",
+      "id": "arxiv-yolov7-p0098",
       "section": "M APval",
       "pageNumbers": [
         9
@@ -2127,7 +2151,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0098",
+      "id": "arxiv-yolov7-p0099",
       "section": "5.4.3 Proposed assistant loss for auxiliary head",
       "pageNumbers": [
         9
@@ -2146,7 +2170,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0099",
+      "id": "arxiv-yolov7-p0100",
       "section": "5.4.3 Proposed assistant loss for auxiliary head",
       "pageNumbers": [
         9
@@ -2167,7 +2191,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0100",
+      "id": "arxiv-yolov7-p0101",
       "section": "5.4.3 Proposed assistant loss for auxiliary head",
       "pageNumbers": [
         9
@@ -2186,31 +2210,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0101",
+      "id": "arxiv-yolov7-p0102",
       "section": "Model Size APval APval",
       "pageNumbers": [
         9
       ],
       "text": "Model Size APval APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov7-p0102",
-      "section": "50 APval",
-      "pageNumbers": [
-        9
-      ],
-      "text": "50 APval",
       "translations": {
         "vi": null,
         "ja": null
@@ -2229,6 +2234,25 @@
       "pageNumbers": [
         9
       ],
+      "text": "50 APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0104",
+      "section": "50 APval",
+      "pageNumbers": [
+        9
+      ],
       "text": "In Table 7 we further analyze the effect of the proposed coarse-to-ﬁne lead guided label assignment method on the decoder of auxiliary head. That is, we compared the results of with/without the introduction of upper bound constraint. Judging from the numbers in the Table, the method of constraining the upper bound of objectness by the distance from the center of the object can achieve better performance.",
       "translations": {
         "vi": null,
@@ -2243,7 +2267,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0104",
+      "id": "arxiv-yolov7-p0105",
       "section": "50 APval",
       "pageNumbers": [
         9
@@ -2262,31 +2286,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0105",
+      "id": "arxiv-yolov7-p0106",
       "section": "Model Size APval APval",
       "pageNumbers": [
         9
       ],
       "text": "Model Size APval APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-yolov7-p0106",
-      "section": "50 APval",
-      "pageNumbers": [
-        9
-      ],
-      "text": "50 APval",
       "translations": {
         "vi": null,
         "ja": null
@@ -2305,6 +2310,25 @@
       "pageNumbers": [
         9
       ],
+      "text": "50 APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0108",
+      "section": "50 APval",
+      "pageNumbers": [
+        9
+      ],
       "text": "Since the proposed YOLOv7 uses multiple pyramids to jointly predict object detection results, we can directly connect auxiliary head to the pyramid in the middle layer for training. This type of training can make up for information that may be lost in the next level pyramid prediction. For the above reasons, we designed partial auxiliary head in the proposed E-ELAN architecture. Our approach is to connect auxiliary head after one of the sets of feature map before merging cardinality, and this connection can make the weight of the newly generated set of feature map not directly updated by assistant loss. Our design allows each pyramid of lead head to still get information from objects with different sizes. Table 8 shows the results obtained using two different methods, i.e., coarse-to-ﬁne lead guided and partial coarse-to-ﬁne lead guided methods. Obviously, the partial coarse-to-ﬁne lead guided method has a better auxiliary effect.",
       "translations": {
         "vi": null,
@@ -2319,7 +2343,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0108",
+      "id": "arxiv-yolov7-p0109",
       "section": "50 APval",
       "pageNumbers": [
         9
@@ -2338,7 +2362,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0109",
+      "id": "arxiv-yolov7-p0110",
       "section": "Model Size APval APval",
       "pageNumbers": [
         9
@@ -2357,7 +2381,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0110",
+      "id": "arxiv-yolov7-p0111",
       "section": "50 APval",
       "pageNumbers": [
         9
@@ -2376,7 +2400,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0111",
+      "id": "arxiv-yolov7-p0112",
       "section": "6. Conclusions",
       "pageNumbers": [
         9
@@ -2395,7 +2419,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0112",
+      "id": "arxiv-yolov7-p0113",
       "section": "6. Conclusions",
       "pageNumbers": [
         9
@@ -2414,7 +2438,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0113",
+      "id": "arxiv-yolov7-p0114",
       "section": "7. Acknowledgements",
       "pageNumbers": [
         9
@@ -2433,7 +2457,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0114",
+      "id": "arxiv-yolov7-p0115",
       "section": "7. Acknowledgements",
       "pageNumbers": [
         9
@@ -2452,7 +2476,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0115",
+      "id": "arxiv-yolov7-p0116",
       "section": "7. Acknowledgements",
       "pageNumbers": [
         10
@@ -2471,7 +2495,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0116",
+      "id": "arxiv-yolov7-p0117",
       "section": "7. Acknowledgements",
       "pageNumbers": [
         10
@@ -2490,7 +2514,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0117",
+      "id": "arxiv-yolov7-p0118",
       "section": "50 APtest",
       "pageNumbers": [
         10
@@ -2509,12 +2533,12 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0118",
+      "id": "arxiv-yolov7-p0119",
       "section": "50 APtest",
       "pageNumbers": [
         10
       ],
-      "text": "Model #Param. FLOPs Size FPSA100 APtest / APval APtest",
+      "text": "YOLOv7 36.9M 104.7G 640 161 51.4% / 51.2% 69.7% 55.9% YOLOv5-N (r6.1) [23] 1.9M 4.5G 640 159 - / 28.0% - - YOLOv5-S (r6.1) [23] 7.2M 16.5G 640 156 - / 37.4% - - PPYOLOE-M [85] 23.4M 49.9G 640 123 48.9% / 48.6% 66.5% 53.0% YOLOv5-N6 (r6.1) [23] 3.2M 18.4G 1280 123 - / 36.0% - - YOLOv5-S6 (r6.1) [23] 12.6M 67.2G 1280 122 - / 44.8% - - YOLOv5-M (r6.1) [23] 21.2M 49.0G 640 122 - / 45.4% - - YOLOv7-X 71.3M 189.9G 640 114 53.1% / 52.9% 71.2% 57.8% YOLOR-CSP [81] 52.9M 120.4G 640 106 51.1% / 50.8% 69.6% 55.7% YOLOX-S [21] 9.0M 26.8G 640 102 40.5% / 40.5% - -",
       "translations": {
         "vi": null,
         "ja": null
@@ -2528,31 +2552,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0119",
-      "section": "50 APtest",
-      "pageNumbers": [
-        10
-      ],
-      "text": "50 APtest",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
       "id": "arxiv-yolov7-p0120",
       "section": "50 APtest",
       "pageNumbers": [
         10
       ],
-      "text": "8. More comparison YOLOv7 surpasses all known object detectors in both speed and accuracy in the range from 5 FPS to 160 FPS and has the highest accuracy 56.8% AP test-dev / 56.8% AP min-val among all known real-time object detectors with 30 FPS or higher on GPU V100. YOLOv7-E6 object detector (56 FPS V100, 55.9% AP) outperforms both transformerbased detector SWIN-L Cascade-Mask R-CNN (9.2 FPS A100, 53.9% AP) by 509% in speed and 2% in accuracy,",
+      "text": "YOLOv5-L (r6.1) [23] 46.5M 109.1G 640 99 - / 49.0% - - YOLOv5-M6 (r6.1) [23] 35.7M 200.0G 1280 90 - / 51.3% - - YOLOR-CSP-X [81] 96.9M 226.8G 640 87 53.0% / 52.7% 71.4% 57.9% YOLOv7-W6 70.4M 360.0G 1280 84 54.9% / 54.6% 72.6% 60.1% YOLOv5-X (r6.1) [23] 86.7M 205.7G 640 83 - / 50.7% - - YOLOX-M [21] 25.3M 73.8G 640 81 47.2% / 46.9% - - PPYOLOE-L [85] 52.2M 110.1G 640 78 51.4% / 50.9% 68.9% 55.6% YOLOR-P6 [81] 37.2M 325.6G 1280 76 53.9% / 53.5% 71.4% 58.9% YOLOX-L [21] 54.2M 155.6G 640 69 50.1% / 49.7% - - YOLOR-W6 [81] 79.8G 453.2G 1280 66 55.2% / 54.8% 72.7% 60.5% YOLOv5-L6 (r6.1) [23] 76.8M 445.6G 1280 63 - / 53.7% - -",
       "translations": {
         "vi": null,
         "ja": null
@@ -2571,7 +2576,7 @@
       "pageNumbers": [
         10
       ],
-      "text": "and convolutional-based detector ConvNeXt-XL CascadeMask R-CNN (8.6 FPS A100, 55.2% AP) by 551% in speed and 0.7% AP in accuracy, as well as YOLOv7 outperforms: YOLOR, YOLOX, Scaled-YOLOv4, YOLOv5, DETR, Deformable DETR, DINO-5scale-R50, ViT-Adapter-B and many other object detectors in speed and accuracy. More over, we train YOLOv7 only on MS COCO dataset from scratch without using any other datasets or pre-trained weights.",
+      "text": "YOLOX-X [21] 99.1M 281.9G 640 58 51.5% / 51.1% - - YOLOv7-E6 97.2M 515.2G 1280 56 56.0% / 55.9% 73.5% 61.2% YOLOR-E6 [81] 115.8M 683.2G 1280 45 55.8% / 55.7% 73.4% 61.1% PPYOLOE-X [85] 98.4M 206.6G 640 45 52.2% / 51.9% 69.9% 56.5% YOLOv7-D6 154.7M 806.8G 1280 44 56.6% / 56.3% 74.0% 61.8% YOLOv5-X6 (r6.1) [23] 140.7M 839.2G 1280 38 - / 55.0% - - YOLOv7-E6E 151.7M 843.2G 1280 36 56.8% / 56.8% 74.4% 62.1% YOLOR-D6 [81] 151.7M 935.6G 1280 34 56.5% / 56.1% 74.1% 61.9%",
       "translations": {
         "vi": null,
         "ja": null
@@ -2586,6 +2591,120 @@
     },
     {
       "id": "arxiv-yolov7-p0122",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "F-RCNN-R101-FPN+ [5] 60.0M 246.0G 1333 20 - / 44.0% - - Deformable DETR [100] 40.0M 173.0G - 19 - / 46.2% - - Swin-B (C-M-RCNN) [52] 145.0M 982.0G 1333 11.6 - / 51.9% - - DETR DC5-R101 [5] 60.0M 253.0G 1333 10 - / 44.9% - - EfﬁcientDet-D7x [74] 77.0M 410.0G 1536 6.5 55.1% / 54.4% 72.4% 58.4% Dual-Swin-T (C-M-RCNN) [47] 113.8M 836.0G 1333 6.5 - / 53.6% - - ViT-Adapter-B [7] 122.0M 997.0G - 4.4 - / 50.8% - - Dual-Swin-B (HTC) [47] 235.0M - 1600 2.5 58.7% / 58.4% - - Dual-Swin-L (HTC) [47] 453.0M - 1600 1.5 59.4% / 59.1% - -",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0123",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "Model #Param. FLOPs Size FPSA100 APtest / APval APtest",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0124",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "50 APtest",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-yolov7-p0125",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "DN-Deformable-DETR [41] 48.0M 265.0G 1333 23.0 - / 48.6% - - ConvNeXt-B (C-M-RCNN) [53] - 964.0G 1280 11.5 - / 54.0% 73.1% 58.8% Swin-B (C-M-RCNN) [52] - 982.0G 1280 10.7 - / 53.0% 71.8% 57.5% DINO-5scale (R50) [89] 47.0M 860.0G 1333 10.0 - / 51.0% - - ConvNeXt-L (C-M-RCNN) [53] - 1354.0G 1280 10.0 - / 54.8% 73.8% 59.8% Swin-L (C-M-RCNN) [52] - 1382.0G 1280 9.2 - / 53.9% 72.4% 58.8% ConvNeXt-XL (C-M-RCNN) [53] - 1898.0G 1280 8.6 - / 55.2% 74.2% 59.9%",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0126",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "8. More comparison YOLOv7 surpasses all known object detectors in both speed and accuracy in the range from 5 FPS to 160 FPS and has the highest accuracy 56.8% AP test-dev / 56.8% AP min-val among all known real-time object detectors with 30 FPS or higher on GPU V100. YOLOv7-E6 object detector (56 FPS V100, 55.9% AP) outperforms both transformerbased detector SWIN-L Cascade-Mask R-CNN (9.2 FPS A100, 53.9% AP) by 509% in speed and 2% in accuracy,",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0127",
+      "section": "50 APtest",
+      "pageNumbers": [
+        10
+      ],
+      "text": "and convolutional-based detector ConvNeXt-XL CascadeMask R-CNN (8.6 FPS A100, 55.2% AP) by 551% in speed and 0.7% AP in accuracy, as well as YOLOv7 outperforms: YOLOR, YOLOX, Scaled-YOLOv4, YOLOv5, DETR, Deformable DETR, DINO-5scale-R50, ViT-Adapter-B and many other object detectors in speed and accuracy. More over, we train YOLOv7 only on MS COCO dataset from scratch without using any other datasets or pre-trained weights.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-yolov7-p0128",
       "section": "50 APtest",
       "pageNumbers": [
         11
@@ -2606,7 +2725,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0123",
+      "id": "arxiv-yolov7-p0129",
       "section": "50 APtest",
       "pageNumbers": [
         11
@@ -2627,7 +2746,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0124",
+      "id": "arxiv-yolov7-p0130",
       "section": "50 APtest",
       "pageNumbers": [
         11
@@ -2646,8 +2765,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0125",
-      "section": "50 APtest",
+      "id": "arxiv-yolov7-p0131",
+      "section": "Model Presicion IoU threshold APval",
       "pageNumbers": [
         11
       ],
@@ -2662,11 +2781,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0126",
-      "section": "50 APtest",
+      "id": "arxiv-yolov7-p0132",
+      "section": "Model Presicion IoU threshold APval",
       "pageNumbers": [
         11
       ],
@@ -2684,27 +2803,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0127",
-      "section": "50 APtest",
-      "pageNumbers": [
-        11
-      ],
-      "text": "The maximum accuracy of the YOLOv7-E6E (56.8% AP) real-time model is +13.7% AP higher than the current most accurate meituan/YOLOv6-s model (43.1% AP) on COCO dataset. Our YOLOv7-tiny (35.2% AP, 0.4 ms) model is +25% faster and +0.2% AP higher than meituan/YOLOv6-n (35.0% AP, 0.5 ms) under identical conditions on COCO dataset and V100 GPU with batch=32.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-yolov7-p0128",
-      "section": "50 APtest",
+      "id": "arxiv-yolov7-p0133",
+      "section": "Model Presicion IoU threshold APval",
       "pageNumbers": [
         11
       ],
@@ -2724,7 +2824,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0129",
+      "id": "arxiv-yolov7-p0134",
       "section": "References",
       "pageNumbers": [
         12
@@ -2743,7 +2843,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-yolov7-p0130",
+      "id": "arxiv-yolov7-p0135",
       "section": "References",
       "pageNumbers": [
         12
@@ -2762,7 +2862,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0131",
+      "id": "arxiv-yolov7-p0136",
       "section": "References",
       "pageNumbers": [
         12
@@ -2781,7 +2881,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0132",
+      "id": "arxiv-yolov7-p0137",
       "section": "References",
       "pageNumbers": [
         12
@@ -2800,7 +2900,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0133",
+      "id": "arxiv-yolov7-p0138",
       "section": "References",
       "pageNumbers": [
         12
@@ -2819,7 +2919,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0134",
+      "id": "arxiv-yolov7-p0139",
       "section": "References",
       "pageNumbers": [
         12
@@ -2838,7 +2938,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0135",
+      "id": "arxiv-yolov7-p0140",
       "section": "References",
       "pageNumbers": [
         12
@@ -2857,7 +2957,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0136",
+      "id": "arxiv-yolov7-p0141",
       "section": "References",
       "pageNumbers": [
         12
@@ -2876,7 +2976,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0137",
+      "id": "arxiv-yolov7-p0142",
       "section": "References",
       "pageNumbers": [
         12
@@ -2895,7 +2995,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0138",
+      "id": "arxiv-yolov7-p0143",
       "section": "References",
       "pageNumbers": [
         12
@@ -2914,7 +3014,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0139",
+      "id": "arxiv-yolov7-p0144",
       "section": "References",
       "pageNumbers": [
         12
@@ -2933,7 +3033,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0140",
+      "id": "arxiv-yolov7-p0145",
       "section": "References",
       "pageNumbers": [
         12
@@ -2952,7 +3052,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0141",
+      "id": "arxiv-yolov7-p0146",
       "section": "References",
       "pageNumbers": [
         12
@@ -2971,7 +3071,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0142",
+      "id": "arxiv-yolov7-p0147",
       "section": "References",
       "pageNumbers": [
         12
@@ -2990,7 +3090,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0143",
+      "id": "arxiv-yolov7-p0148",
       "section": "References",
       "pageNumbers": [
         12
@@ -3009,7 +3109,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0144",
+      "id": "arxiv-yolov7-p0149",
       "section": "References",
       "pageNumbers": [
         12
@@ -3028,7 +3128,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0145",
+      "id": "arxiv-yolov7-p0150",
       "section": "References",
       "pageNumbers": [
         12
@@ -3047,7 +3147,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0146",
+      "id": "arxiv-yolov7-p0151",
       "section": "References",
       "pageNumbers": [
         12
@@ -3066,7 +3166,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0147",
+      "id": "arxiv-yolov7-p0152",
       "section": "References",
       "pageNumbers": [
         12
@@ -3085,7 +3185,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0148",
+      "id": "arxiv-yolov7-p0153",
       "section": "References",
       "pageNumbers": [
         12
@@ -3104,7 +3204,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0149",
+      "id": "arxiv-yolov7-p0154",
       "section": "References",
       "pageNumbers": [
         12
@@ -3123,7 +3223,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0150",
+      "id": "arxiv-yolov7-p0155",
       "section": "References",
       "pageNumbers": [
         12
@@ -3142,7 +3242,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0151",
+      "id": "arxiv-yolov7-p0156",
       "section": "References",
       "pageNumbers": [
         12
@@ -3161,7 +3261,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0152",
+      "id": "arxiv-yolov7-p0157",
       "section": "References",
       "pageNumbers": [
         12
@@ -3180,7 +3280,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0153",
+      "id": "arxiv-yolov7-p0158",
       "section": "References",
       "pageNumbers": [
         12
@@ -3199,7 +3299,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0154",
+      "id": "arxiv-yolov7-p0159",
       "section": "References",
       "pageNumbers": [
         12
@@ -3218,7 +3318,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0155",
+      "id": "arxiv-yolov7-p0160",
       "section": "References",
       "pageNumbers": [
         13
@@ -3237,7 +3337,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0156",
+      "id": "arxiv-yolov7-p0161",
       "section": "References",
       "pageNumbers": [
         13
@@ -3256,7 +3356,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0157",
+      "id": "arxiv-yolov7-p0162",
       "section": "References",
       "pageNumbers": [
         13
@@ -3275,7 +3375,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0158",
+      "id": "arxiv-yolov7-p0163",
       "section": "References",
       "pageNumbers": [
         13
@@ -3294,7 +3394,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0159",
+      "id": "arxiv-yolov7-p0164",
       "section": "References",
       "pageNumbers": [
         13
@@ -3313,7 +3413,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0160",
+      "id": "arxiv-yolov7-p0165",
       "section": "References",
       "pageNumbers": [
         13
@@ -3332,7 +3432,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0161",
+      "id": "arxiv-yolov7-p0166",
       "section": "References",
       "pageNumbers": [
         13
@@ -3351,7 +3451,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0162",
+      "id": "arxiv-yolov7-p0167",
       "section": "References",
       "pageNumbers": [
         13
@@ -3370,7 +3470,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0163",
+      "id": "arxiv-yolov7-p0168",
       "section": "References",
       "pageNumbers": [
         13
@@ -3389,7 +3489,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0164",
+      "id": "arxiv-yolov7-p0169",
       "section": "References",
       "pageNumbers": [
         13
@@ -3408,7 +3508,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0165",
+      "id": "arxiv-yolov7-p0170",
       "section": "References",
       "pageNumbers": [
         13
@@ -3427,7 +3527,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0166",
+      "id": "arxiv-yolov7-p0171",
       "section": "References",
       "pageNumbers": [
         13
@@ -3446,7 +3546,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0167",
+      "id": "arxiv-yolov7-p0172",
       "section": "References",
       "pageNumbers": [
         13
@@ -3465,7 +3565,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0168",
+      "id": "arxiv-yolov7-p0173",
       "section": "References",
       "pageNumbers": [
         13
@@ -3484,7 +3584,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0169",
+      "id": "arxiv-yolov7-p0174",
       "section": "References",
       "pageNumbers": [
         13
@@ -3503,7 +3603,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0170",
+      "id": "arxiv-yolov7-p0175",
       "section": "References",
       "pageNumbers": [
         13
@@ -3522,7 +3622,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0171",
+      "id": "arxiv-yolov7-p0176",
       "section": "References",
       "pageNumbers": [
         13
@@ -3541,7 +3641,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0172",
+      "id": "arxiv-yolov7-p0177",
       "section": "References",
       "pageNumbers": [
         13
@@ -3560,7 +3660,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0173",
+      "id": "arxiv-yolov7-p0178",
       "section": "References",
       "pageNumbers": [
         13
@@ -3579,7 +3679,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0174",
+      "id": "arxiv-yolov7-p0179",
       "section": "References",
       "pageNumbers": [
         13
@@ -3598,7 +3698,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0175",
+      "id": "arxiv-yolov7-p0180",
       "section": "References",
       "pageNumbers": [
         13
@@ -3617,7 +3717,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0176",
+      "id": "arxiv-yolov7-p0181",
       "section": "References",
       "pageNumbers": [
         13
@@ -3636,7 +3736,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0177",
+      "id": "arxiv-yolov7-p0182",
       "section": "References",
       "pageNumbers": [
         13
@@ -3655,7 +3755,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0178",
+      "id": "arxiv-yolov7-p0183",
       "section": "References",
       "pageNumbers": [
         13,
@@ -3675,7 +3775,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0179",
+      "id": "arxiv-yolov7-p0184",
       "section": "References",
       "pageNumbers": [
         14
@@ -3694,7 +3794,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0180",
+      "id": "arxiv-yolov7-p0185",
       "section": "References",
       "pageNumbers": [
         14
@@ -3713,7 +3813,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0181",
+      "id": "arxiv-yolov7-p0186",
       "section": "References",
       "pageNumbers": [
         14
@@ -3732,7 +3832,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0182",
+      "id": "arxiv-yolov7-p0187",
       "section": "References",
       "pageNumbers": [
         14
@@ -3751,7 +3851,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0183",
+      "id": "arxiv-yolov7-p0188",
       "section": "References",
       "pageNumbers": [
         14
@@ -3770,7 +3870,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0184",
+      "id": "arxiv-yolov7-p0189",
       "section": "References",
       "pageNumbers": [
         14
@@ -3789,7 +3889,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0185",
+      "id": "arxiv-yolov7-p0190",
       "section": "References",
       "pageNumbers": [
         14
@@ -3808,7 +3908,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0186",
+      "id": "arxiv-yolov7-p0191",
       "section": "References",
       "pageNumbers": [
         14
@@ -3827,7 +3927,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0187",
+      "id": "arxiv-yolov7-p0192",
       "section": "References",
       "pageNumbers": [
         14
@@ -3846,7 +3946,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0188",
+      "id": "arxiv-yolov7-p0193",
       "section": "References",
       "pageNumbers": [
         14
@@ -3865,7 +3965,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0189",
+      "id": "arxiv-yolov7-p0194",
       "section": "References",
       "pageNumbers": [
         14
@@ -3884,7 +3984,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0190",
+      "id": "arxiv-yolov7-p0195",
       "section": "References",
       "pageNumbers": [
         14
@@ -3903,7 +4003,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0191",
+      "id": "arxiv-yolov7-p0196",
       "section": "References",
       "pageNumbers": [
         14
@@ -3922,7 +4022,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0192",
+      "id": "arxiv-yolov7-p0197",
       "section": "References",
       "pageNumbers": [
         14
@@ -3941,7 +4041,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0193",
+      "id": "arxiv-yolov7-p0198",
       "section": "References",
       "pageNumbers": [
         14
@@ -3960,7 +4060,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0194",
+      "id": "arxiv-yolov7-p0199",
       "section": "References",
       "pageNumbers": [
         14
@@ -3979,7 +4079,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0195",
+      "id": "arxiv-yolov7-p0200",
       "section": "References",
       "pageNumbers": [
         14
@@ -3998,7 +4098,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0196",
+      "id": "arxiv-yolov7-p0201",
       "section": "References",
       "pageNumbers": [
         14
@@ -4017,7 +4117,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0197",
+      "id": "arxiv-yolov7-p0202",
       "section": "References",
       "pageNumbers": [
         14
@@ -4036,7 +4136,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0198",
+      "id": "arxiv-yolov7-p0203",
       "section": "References",
       "pageNumbers": [
         14
@@ -4055,7 +4155,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0199",
+      "id": "arxiv-yolov7-p0204",
       "section": "References",
       "pageNumbers": [
         14
@@ -4074,7 +4174,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0200",
+      "id": "arxiv-yolov7-p0205",
       "section": "References",
       "pageNumbers": [
         14
@@ -4093,7 +4193,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0201",
+      "id": "arxiv-yolov7-p0206",
       "section": "References",
       "pageNumbers": [
         14
@@ -4112,7 +4212,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0202",
+      "id": "arxiv-yolov7-p0207",
       "section": "References",
       "pageNumbers": [
         15
@@ -4131,7 +4231,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0203",
+      "id": "arxiv-yolov7-p0208",
       "section": "References",
       "pageNumbers": [
         15
@@ -4150,7 +4250,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0204",
+      "id": "arxiv-yolov7-p0209",
       "section": "References",
       "pageNumbers": [
         15
@@ -4169,7 +4269,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0205",
+      "id": "arxiv-yolov7-p0210",
       "section": "References",
       "pageNumbers": [
         15
@@ -4188,7 +4288,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0206",
+      "id": "arxiv-yolov7-p0211",
       "section": "References",
       "pageNumbers": [
         15
@@ -4207,7 +4307,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0207",
+      "id": "arxiv-yolov7-p0212",
       "section": "References",
       "pageNumbers": [
         15
@@ -4226,7 +4326,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0208",
+      "id": "arxiv-yolov7-p0213",
       "section": "References",
       "pageNumbers": [
         15
@@ -4245,7 +4345,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0209",
+      "id": "arxiv-yolov7-p0214",
       "section": "References",
       "pageNumbers": [
         15
@@ -4264,7 +4364,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0210",
+      "id": "arxiv-yolov7-p0215",
       "section": "References",
       "pageNumbers": [
         15
@@ -4283,8 +4383,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0211",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0216",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4299,11 +4399,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0212",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0217",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4321,8 +4421,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0213",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0218",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4340,8 +4440,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0214",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0219",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4359,8 +4459,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0215",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0220",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4378,8 +4478,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0216",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0221",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4397,8 +4497,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0217",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0222",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4416,8 +4516,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0218",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0223",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4435,8 +4535,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0219",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0224",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4454,8 +4554,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0220",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0225",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4473,8 +4573,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0221",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0226",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4492,8 +4592,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0222",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0227",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4511,8 +4611,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0223",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0228",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4530,8 +4630,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-yolov7-p0224",
-      "section": "Cui, Wei Ji, Qingqing Dang, Kaipeng Deng, Guanzhong",
+      "id": "arxiv-yolov7-p0229",
+      "section": "References",
       "pageNumbers": [
         15
       ],
@@ -4550,204 +4650,6 @@
     }
   ],
   "figures": [
-    {
-      "id": "yolov7-page-1-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-01-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 1,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-3-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-03-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 3,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-4-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-04-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 4,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-4-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-04-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 4,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-5-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-05-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-8-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-08-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 8,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-8-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-08-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 8,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-9-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-09-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 9,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-11-image-1",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-11-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 11,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-11-image-2",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-11-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 11,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "yolov7-page-11-image-3",
-      "number": null,
-      "path": "/papers/demo/yolov7/images/page-11-image-03.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 11,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
     {
       "id": "yolov7-figure-1-page-1",
       "number": 1,
@@ -5090,17 +4992,42 @@
     }
   ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 15,
-    "paragraphCount": 171,
-    "figureImageCount": 22,
+    "paragraphCount": 175,
+    "figureImageCount": 11,
     "tableCount": 10,
-    "tableTextBlocksSkipped": 28,
+    "tableTextBlocksSkipped": 23,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:46:39.010967+00:00",
-    "tableImageCount": 10
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:13.379665+00:00",
+    "tableImageCount": 10,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
   },
   "sourceMetadata": {
     "title": "YOLOv7: Trainable bag-of-freebies sets new state-of-the-art for real-time object detectors",
@@ -5118,5 +5045,6 @@
     "paperUrl": "https://arxiv.org/abs/2207.02696v1",
     "pdfUrl": "https://arxiv.org/pdf/2207.02696v1",
     "arxivId": "2207.02696"
-  }
+  },
+  "localPdfUrl": "/papers/demo/yolov7/paper.pdf"
 }

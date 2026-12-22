@@ -9,13 +9,12 @@
     "D-FINE: REDEFINE REGRESSION TASK IN DETRS AS FINE-GRAINED DISTRIBUTION REFINEMENT",
     "Yansong Peng1, Hebei Li1, Peixi Wu1, Yueyi Zhang1∗, Xiaoyan Sun1, 2∗, Feng Wu1, 2",
     "1University of Science and Technology of China 2Institute of Artificial Intelligence, Hefei Comprehensive National Science Center {pengyansong, lihebei, wupeixi}@mail.ustc.edu.cn {zhyuey, sunxiaoyan, fengwu}@ustc.edu.cn",
+    "arXiv:2410.13842v1 [cs.CV] 17 Oct 2024",
     "Figure 1: Comparisons with other detectors in terms of latency (left), model size (mid), and computational cost (right). We measure end-to-end latency using TensorRT FP16 on an NVIDIA T4 GPU.",
     "ABSTRACT",
     "We introduce D-FINE, a powerful real-time object detector that achieves outstanding localization precision by redefining the bounding box regression task in DETR models. D-FINE comprises two key components: Fine-grained Distribution Refinement (FDR) and Global Optimal Localization Self-Distillation (GO-LSD). FDR transforms the regression process from predicting fixed coordinates to iteratively refining probability distributions, providing a fine-grained intermediate representation that significantly enhances localization accuracy. GOLSD is a bidirectional optimization strategy that transfers localization knowledge from refined distributions to shallower layers through self-distillation, while also simplifying the residual prediction tasks for deeper layers. Additionally, D-FINE incorporates lightweight optimizations in computationally intensive modules and operations, achieving a better balance between speed and accuracy. Specifically, D-FINE-L / X achieves 54.0% / 55.8% AP on the COCO dataset at 124 / 78 FPS on an NVIDIA T4 GPU. When pretrained on Objects365, D-FINE-L / X attains 57.1% / 59.3% AP, surpassing all existing real-time detectors. Furthermore, our method significantly enhances the performance of a wide range of DETR models by up to 5.3% AP with negligible extra parameters and training costs. Our code and pretrained models: https://github.com/Peterande/D-FINE.",
     "1 INTRODUCTION",
-    "The demand for real-time object detection has been increasing across various applications (Arani et al., 2022). Among the most influential real-time detectors are the YOLO series (Redmon et al., 2016a; Wang et al., 2023a;b; Glenn., 2023; Wang & Liao, 2024; Wang et al., 2024a; Glenn., 2024), widely recognized for their efficiency and robust community ecosystem. As a strong competitor, the Detection Transformer (DETR) (Carion et al., 2020; Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022) offers distinct advantages due to its transformer-based architecture, which allows",
-    "arXiv:2410.13842v1 [cs.CV] 17 Oct 2024",
-    "for global context modeling and direct set prediction without reliance on Non-Maximum Suppression (NMS) and anchor boxes. However, they are often hindered by high latency and computational demands (Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022). RT-DETR (Zhao et al., 2024) addresses these limitations by developing a real-time variant, offering an end-to-end alternative to YOLO detectors. Moreover, LW-DETR (Chen et al., 2024) has shown that DETR can achieve higher performance ceilings than YOLO, especially when trained on large-scale datasets like Objects365 (Shao et al., 2019).",
+    "The demand for real-time object detection has been increasing across various applications (Arani et al., 2022). Among the most influential real-time detectors are the YOLO series (Redmon et al., 2016a; Wang et al., 2023a;b; Glenn., 2023; Wang & Liao, 2024; Wang et al., 2024a; Glenn., 2024), widely recognized for their efficiency and robust community ecosystem. As a strong competitor, the Detection Transformer (DETR) (Carion et al., 2020; Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022) offers distinct advantages due to its transformer-based architecture, which allows for global context modeling and direct set prediction without reliance on Non-Maximum Suppression (NMS) and anchor boxes. However, they are often hindered by high latency and computational demands (Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022). RT-DETR (Zhao et al., 2024) addresses these limitations by developing a real-time variant, offering an end-to-end alternative to YOLO detectors. Moreover, LW-DETR (Chen et al., 2024) has shown that DETR can achieve higher performance ceilings than YOLO, especially when trained on large-scale datasets like Objects365 (Shao et al., 2019).",
     "Despite the substantial progress made in real-time object detection, several unresolved issues continue to limit the performance of detectors. One key challenge is the formulation of bounding box regression. Most detectors predict bounding boxes by regressing fixed coordinates, treating edges as precise values modeled by Dirac delta distributions (Liu et al., 2016; Ren et al., 2015; Tian et al., 2019; Lyu et al., 2022). While straightforward, this approach fails to model localization uncertainty. Consequently, models are constrained to use L1 loss and IoU loss, which provide insufficient guidance for adjusting each edge independently (Girshick, 2015). This makes the optimization process sensitive to small coordinate changes, leading to slow convergence and suboptimal performance. Although methods like GFocal (Li et al., 2020; 2021) address uncertainty through probability distributions, they remain limited by anchor dependency, coarse localization, and lack of iterative refinement. Another challenge lies in maximizing the efficiency of real-time detectors, which are constrained by limited computation and parameter budgets to maintain speed. Knowledge distillation (KD) is a promising solution, transferring knowledge from larger teachers to smaller students to improve performance without increasing costs (Hinton et al., 2015). However, traditional KD methods like Logit Mimicking and Feature Imitation have proven inefficient for detection tasks and can even cause performance drops in state-of-the-art models (Zheng et al., 2022). In contrast, localization distillation (LD) has shown better results for detection. Nevertheless, integrating LD remains challenging due to its substantial training overhead and incompatibility with anchor-free detectors.",
     "To address these issues, we propose D-FINE, a novel real-time object detector that redefines bounding box regression and introduces an effective self-distillation strategy. Our approach tackles the problems of difficult optimization in fixed-coordinate regression, the inability to model localization uncertainty, and the need for effective distillation with less training cost. We introduce Finegrained Distribution Refinement (FDR) to transform bounding box regression from predicting fixed coordinates to modeling probability distributions, providing a more fine-grained intermediate representation. FDR refines these distributions iteratively in a residual manner, allowing for progressively finer adjustments and improving localization precision. Recognizing that deeper layers produce more accurate predictions by capturing richer localization information within their probability distributions, we introduce Global Optimal Localization Self-Distillation (GO-LSD). GO-LSD transfers localization knowledge from deeper layers to shallower ones with negligible extra training cost. By aligning shallower layers’ predictions with refined outputs from later layers, the model learns to produce better early adjustments, accelerating convergence and improving overall performance. Furthermore, we streamline computationally intensive modules and operations in existing real-time DETR architectures (Zhao et al., 2024; Chen et al., 2024), making D-FINE faster and more lightweight. While such modifications typically result in performance loss, FDR and GO-LSD effectively mitigate this degradation, achieving a better balance between speed and accuracy.",
     "Experimental results on the COCO dataset (Lin et al., 2014a) demonstrate that D-FINE achieves state-of-the-art performance in real-time object detection, surpassing existing models in accuracy and efficiency. D-FINE-L and D-FINE-X achieve 54.0% and 55.8% AP, respectively on COCO val2017, running at 124 FPS and 78 FPS on an NVIDIA T4 GPU. After pretraining on larger datasets like Objects365 (Shao et al., 2019), the D-FINE series attains up to 59.3% AP, surpassing all existing real-time detectors, showcasing both scalability and robustness. Moreover, our method enhances a variety of DETR models by up to 5.3% AP with negligible extra parameters and training costs, demonstrating its flexibility and generalizability. In conclusion, D-FINE pushes the performance boundaries of real-time detectors. By addressing key challenges in bounding box regression and distillation efficiency through FDR and GO-LSD, we offer a meaningful step forward in object detection, inspiring further exploration in the field.",
@@ -26,7 +25,6 @@
     "3 PRELIMINARIES",
     "Bounding box regression in object detection has traditionally relied on modeling Dirac delta distributions, either using centroid-based {x, y, w, h} or edge-distance {c, d} forms, where the distances d = {t, b, l, r} are measured from the anchor point c = {xc, yc}. However, the Dirac delta assumption, which treats bounding box edges as precise and fixed, makes it difficult to model localization uncertainty, especially in ambiguous cases. This rigid representation not only limits optimization but also leads to significant localization errors with small prediction shifts.",
     "To address these problems, GFocal (Li et al., 2020; 2021) regresses the distances from anchor points to the four edges using discretized probability distributions, offering a more flexible modeling of the bounding box. In practice, bounding box distances d = {t, b, l, r} is modeled as:",
-    "N X",
     "where dmax is a scalar that limits the maximum distance from the anchor center, and P(n) denotes the probability of each candidate distance of four edges. While GFocal introduces a step forward in handling ambiguity and uncertainty through probability distributions, specific challenges in its regression approach persist: (1) Anchor Dependency: Regression is tied to the anchor box center, limiting prediction diversity and compatibility with anchor-free frameworks. (2) No Iterative Refinement: Predictions are made in one shot without iterative refinements, reducing regression robustness.",
     "(3) Coarse Localization: Fixed distance ranges and uniform bin intervals can lead to coarse localization, especially for small objects, because each bin represents a wide range of possible values.",
     "Localization Distillation (LD) is a promising approach, demonstrating that transferring localization knowledge is more effective for detection tasks (Zheng et al., 2022). Built upon GFocal, it enhances student models by distilling valuable localization knowledge from teacher models, rather than simply mimicking classification logits or feature maps. Despite its advantages, the method still relies on anchor-based architectures and incurs additional training costs.",
@@ -38,60 +36,33 @@
     "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
     "Fine-grained Distribution Refinement (FDR) iteratively optimizes a fine-grained distribution generated by the decoder layers, as shown in Figure 2. Initially, the first decoder layer predicts preliminary bounding boxes and preliminary probability distributions through a traditional bounding box regression head and a D-FINE head (Both heads are MLP, only the output dimensions are different). Each bounding box is associated with four distributions, one for each edge. The initial bounding boxes serve as reference boxes, while subsequent layers focus on refining them by adjusting distributions in a residual manner. The refined distributions are then applied to adjust the four edges of the corresponding initial bounding box, progressively improving its accuracy with each iteration.",
     "Mathematically, let b0 = {x, y, W, H} denote the initial bounding box prediction, where {x, y} represents the predicted center of the bounding box, and {W, H} represent the width and height of the box. We can then convert b0 into the center coordinates c0 = {x, y} and the edge distances d0 = {t, b, l, r}, which represent the distances from the center to the top, bottom, left, and right edges. For the l-th layer, the refined edge distances dl = {tl, bl, ll, rl} are computed as:",
-    "N X",
     "W(n)Prl(n), l ∈{1, 2, . . . , L}, (2)",
     "r(n)} represents four separate distributions, one for each edge. Each distribution predicts the likelihood of candidate offset values for the corresponding edge. These candidates are determined by the weighting function W(n), where n indexes the discrete bins out of N, with each bin corresponding to a potential edge offset. The weighted sum of the distributions produces the edge offsets. These edge offsets are then scaled by the height H and width W of the initial bounding box, ensuring the adjustments are proportional to the box size.",
-    "Refined Distributions Pr(n)",
-    "D-FINE Head",
-    "D-FINE Head",
-    "D-FINE Head",
     "D-FINE Head D-FINE Head D-FINE Head",
-    "Traditional Head",
-    "Initial BBox",
     "Weighted Distributions W(n)Pr(n)",
     "Weighting Function W(n) Edge Offsets ∑W(n)Pr(n) × ∑",
-    "Refined BBox",
-    "Initial BBox",
     "Figure 2: Overview of D-FINE with FDR. The probability distributions that act as a more finegrained intermediate representation are iteratively refined by the decoder layers in a residual manner. Non-uniform weighting functions are applied to allow for finer localization.",
     "The refined distributions are updated using residual adjustments, defined as follows:",
     "where logits from the previous layer logitsl−1(n) reflect the confidence in each bin’s offset value for the four edges. The current layer predicts the residual logits ∆logitsl(n), which are added to the previous logits to form updated logits logitsl(n). These updated logits are then normalized using the softmax function, producing the refined probability distributions.",
     "To facilitate precise and flexible adjustments, the weighting function W(n) is defined as:",
-    "N−2 N",
     "where a and c are hyper-parameters controlling the upper bounds and curvature of the function. As shown in Figure 2, the shape of W(n) ensures that when bounding box prediction is near accurate, small curvature in W(n) allows for finer adjustments. Conversely, if the bounding box prediction is far from accurate, the larger curvature near the edges and the sharp changes at the boundaries of W(n) ensure sufficient flexibility for substantial corrections.",
     "To further improve the accuracy of our distribution predictions and align them with ground truth values, inspired by Distribution Focal Loss (DFL) (Li et al., 2020), we propose a new loss function, Fine-Grained Localization (FGL) Loss, which is computed as:",
     "L X",
     "K X",
-    "IoUk",
     "ω←= |ϕ −W(n→)| |W(n←) −W(n→)|, ω→= |ϕ −W(n←)| |W(n←) −W(n→)|, (5)",
     "where Prl(n)k represents the probability distributions corresponding to the k-th prediction. ϕ is the relative offset calculated as ϕ = (dGT −d0)/{H, H, W, W}. dGT represents the ground truth edgedistance and n←, n→are the bin indices adjacent to ϕ. The cross-entropy (CE) losses with weights ω←and ω→ensure that the interpolation between bins aligns precisely with the ground truth offset. By incorporating IoU-based weighting, FGL loss encourages distributions with lower uncertainty to become more concentrated, resulting in more precise and reliable bounding box regression.",
-    "Teacher Teacher",
-    "Student Student",
-    "Student Student",
-    "Localization",
-    "Knowledge Localization",
-    "Knowledge",
-    "Localization",
-    "Knowledge Localization",
-    "Knowledge",
     "DDF Loss Weight Self-Distillation DDF Loss Weight Self-Distillation",
-    "Unmatched Prediction",
-    "Matched Prediction",
-    "Unmatched Prediction",
-    "Matched Prediction",
+    "Decoder Layer 2 Decoder Layer 2",
     "0 N/2 N",
+    "0 N/2 N",
+    "Decoder Layer 3 Decoder Layer 3",
     "0 N/2 N",
     "0 N/2 N",
     "0 N/2 N 0 N/2 N",
-    "0 N/2 N",
     "Figure 3: Overview of GO-LSD process. Localization knowledge from the final layer’s refined distributions is distilled into shallower layers through DDF loss with decoupled weighting strategies.",
     "4.2 GLOBAL OPTIMAL LOCALIZATION SELF-DISTILLATION",
     "Global Optimal Localization Self-Distillation (GO-LSD) utilizes the final layer’s refined distribution predictions to distill localization knowledge into the shallower layers, as shown in Figure 3. This process begins by applying Hungarian Matching (Carion et al., 2020) to the predictions from each layer, identifying the local bounding box matches at every stage of the model. To perform a global optimization, GO-LSD aggregates the matching indices from all layers into a unified union set. This union set combines the most accurate candidate predictions across layers, ensuring that they all benefit from the distillation process. In addition to refining the global matches, GO-LSD also optimizes unmatched predictions during training to improve overall stability, leading to improved overall performance. Although the localization is optimized through this union set, the classification task still follows a one-to-one matching principle, ensuring that there are no redundant boxes. This strict matching means that some predictions in the union set are well-localized but have low confidence scores. These low-confidence predictions often represent candidates with precise localization, which still need to be distilled effectively.",
     "To address this, we introduce Decoupled Distillation Focal (DDF) Loss, which applies decoupled weighting strategies to ensure that high-IoU but low-confidence predictions are given appropriate weight. The DDF Loss also weights matched and unmatched predictions according to their quantity, balancing their overall contribution and individual losses. This approach results in more stable and effective distillation. The Decoupled Distillation Focal Loss LDDF is then formulated as:",
-    "L−1 X",
-    "Km X",
-    "Prl(n)k, PrL(n)k",
-    "Ku X",
-    "Prl(n)k, PrL(n)k",
     "where KL represents the Kullback-Leibler divergence (Hinton et al., 2015), and T is the temperature parameter used for smoothing logits. The distillation loss for the k-th matched prediction is weighted by αk, where Km and Ku are the numbers of matched and unmatched predictions, respectively. For the k-th unmatched prediction, the weight is βk, with Confk denoting the classification confidence.",
     "5 EXPERIMENTS",
     "5.1 EXPERIMENT SETUP",
@@ -111,15 +82,11 @@
     "As depicted in Figure 1, which shows scatter plots of latency vs. AP, parameter count vs. AP, and FLOPs vs. AP, D-FINE consistently outperforms other state-of-the-art models across all key dimensions. D-FINE-L achieves a higher AP (54.0%) compared to YOLOv10-L (53.2%), RTDETR-R50 (53.1%), and LW-DETR-X (53.0%), while requiring fewer computational resources (91 GFLOPs vs. 120, 136, and 174). Similarly, D-FINE-X surpasses YOLOv10-X and RT-DETR-R101 by achieving superior performance (55.8% AP vs. 54.4% and 54.3%) and demonstrating greater efficiency in terms of lower parameter count, GFLOPs, and latency.",
     "We further pretrain D-FINE and YOLOv10 on the Objects365 dataset (Shao et al., 2019), before finetuning them on COCO. After pretraining, both D-FINE-L and D-FINE-X exhibit significant",
     "Table 2: Effectiveness of FDR and GO-LSD across various DETR models on COCO val2017.",
+    "Model #Params. #Epochs APval APval",
     "50 APval",
     "75 APval",
     "S APval",
     "M APval",
-    "L Deformable-DETR 40M 12 43.7 62.2 46.9 26.4 46.4 57.9 + FDR & GO-LSD 40M 12 47.1 (+3.4) 64.7 50.8 29.0 50.3 62.8",
-    "DAB-DETR 48M 12 44.2 62.5 47.3 27.5 47.1 58.6 + FDR & GO-LSD 48M 12 49.5 (+5.3) 67.2 54.1 31.8 53.2 63.3",
-    "DN-DETR 48M 12 46.0 64.8 49.9 27.7 49.1 62.3 + FDR & GO-LSD 48M 12 49.7 (+3.7) 67.5 54.4 31.8 53.4 63.8",
-    "DINO 47M 12 49.0 66.6 53.5 32.0 52.3 63.0 + FDR & GO-LSD 47M 12 51.6 (+2.6) 68.6 56.3 33.8 55.6 65.3",
-    "DINO 47M 24 50.4 68.3 54.8 33.3 53.7 64.8 + FDR & GO-LSD 47M 24 52.4 (+2.0) 69.5 56.9 34.6 55.7 66.2",
     "performance improvements, achieving AP of 57.1% and 59.3%, respectively. These enhancements enable them to outperform YOLOv10-L and YOLOv10-X by 3.1% and 4.4% AP, thereby positioning them as the top-performing models in this comparison. What’s more, following the pretraining protocol of YOLOv8 (Glenn., 2023), YOLOv10 is pretrained on Objects365 for 300 epochs. In contrast, D-FINE requires only 21 epochs to achieve its substantial performance gains. These findings corroborate the conclusions of LW-DETR (Chen et al., 2024), demonstrating that DETR-based models benefit substantially more from pretraining compared to other detectors like YOLOs.",
     "5.3 EFFECTIVENESS ON VARIOUS DETR MODELS",
     "Table 2 demonstrates the effectiveness of our proposed FDR and GO-LSD methods across multiple DETR-based object detectors on COCO val2017. Our methods are designed for flexibility and can be seamlessly integrated into any DETR architecture, significantly enhancing performance without increasing the number of parameters and computational burden. Incorporating FDR and GO-LSD into Deformable DETR, DAD-DETR, DN-DETR, and DINO consistently improves detection accuracy, with gains ranging from 2.0% to 5.3%. These results highlight the effectiveness of FDR and GO-LSD in enhancing localization precision and maximizing efficiency, demonstrating their adaptability and substantial impact across various end-to-end detection frameworks.",
@@ -133,12 +100,8 @@
     "Model APval #Params. Latency (ms) GFLOPs",
     "baseline: RT-DETR-HGNetv2-L (Zhao et al., 2024) 53.0 32M 9.25 110 Remove Decoder Projection Layers 52.4 32M 8.02 97 + Target Gating Layers 52.8 33M 8.15 98 Encoder CSP layers →GELAN (Wang & Liao, 2024) 53.5 46M 10.69 167 Reduce Hidden Dimension in GELAN by half 52.8 31M 8.01 91 Uneven Sampling Points (S: 3, M: 6, L: 3) 52.9 31M 7.90 91 RT-DETRv2 Training Strategy (Lv et al., 2024) 53.0 31M 7.90 91 + FDR 53.5 31M 8.07 91 + GO-LSD 54.0 (+1.0) 31M (-3%) 8.07(-13%) 91 (-17%)",
     "Table 4: Hyperparameter ablation studies on D-FINE-L. ϵ is a very small value. ea, ec indicate that a and c are learnable parameters.",
-    "APval 52.7 53.0 53.3 53.2 53.2 53.1",
-    "APval 53.3 53.4 53.5 53.7 53.6 53.6",
-    "APval 53.2 53.7 54.0 53.8 53.7 53.5",
     "Table 5: Distillation methods comparison in terms of performance, training time, and GPU memory usage. GO-LSD achieves the highest APval with minimal additional training cost.",
     "Methods APval Time/Epoch Memory",
-    "baseline 53.0 29min 8552M Logit Mimicking 52.6 31min 8554M Feature Imitation 52.9 31min 8554M",
     "baseline + FDR 53.8 30min 8730M Localization Distill. 53.7 31min 8734M GO-LSD 54.5 31min 8734M",
     "complexity and maintains AP at 52.8% while improving efficiency. We further optimize the sampling points by implementing uneven sampling across different scales (S: 3, M: 6, L: 3), which slightly increases AP to 52.9%. However, alternative sampling combinations such as (S: 6, M: 3, L: 3) and (S: 3, M: 3, L: 6) result in a minor performance drop of 0.1% AP. Adopting the RT-DETRv2 training strategy (Lv et al., 2024) (see Appendix A.1.1 for details) enhances AP to 53.0% without affecting the number of parameters or latency. Finally, the integration of FDR and GO-LSD modules elevates AP to 54.0%, achieving a 13% reduction in latency and a 17% reduction in GFLOPs compared to the baseline model. These incremental modifications demonstrate the robustness and effectiveness of our D-FINE framework.",
     "5.4.2 HYPERPARAMETER SENSITIVITY ANALYSIS",
@@ -182,6 +145,7 @@
     "Jianyuan Guo, Kai Han, Yunhe Wang, Han Wu, Xinghao Chen, Chunjing Xu, and Chang Xu. Dis-",
     "tilling object detectors via decoupled features. In CVPR, 2021.",
     "Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. Distilling the knowledge in a neural network. arXiv",
+    "preprint arXiv:1503.02531, 2015.",
     "Feng Li, Hao Zhang, Shilong Liu, Jian Guo, Lionel M Ni, and Lei Zhang. Dn-detr: Accelerate",
     "detr training by introducing query denoising. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pp. 13619–13627, 2022.",
     "Quanquan Li, Shengying Jin, and Junjie Yan. Mimicking very efficient network for object detection.",
@@ -231,6 +195,7 @@
     "Chien-Yao Wang, Alexey Bochkovskiy, and Hong-Yuan Mark Liao. Yolov7: Trainable bag-of-",
     "freebies sets new state-of-the-art for real-time object detectors. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pp. 7464–7475, 2023b.",
     "Tao Wang, Li Yuan, Xiaopeng Zhang, and Jiashi Feng. Distilling object detectors with fine-grained",
+    "feature imitation. In CVPR, 2019.",
     "Yingming Wang, Xiangyu Zhang, Tong Yang, and Jian Sun. Anchor detr: Query design for transformer-based detector. In Proceedings of the AAAI Conference on Artificial Intelligence, pp. 2567–2575, 2022.",
     "Yu Wang, Xin Li, Shengzhao Weng, Gang Zhang, Haixiao Yue, Haocheng Feng, Junyu Han, and",
     "Errui Ding. Kd-detr: Knowledge distillation for detection transformer with consistent distillation points sampling. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pp. 16016–16025, 2024b.",
@@ -263,14 +228,13 @@
     "A.3 COMPARISON WITH LIGHTER DETECTORS",
     "Table 7 presents a comprehensive comparison of D-FINE models with various lightweight real-time object detectors in the S and M model sizes on the COCO val2017. D-FINE-S achieves an impressive AP of 48.5%, surpassing other lightweight models such as Gold-YOLO-S (46.4%) and RT-DETRv2-S (48.1%), while maintaining a low latency of 3.49 ms with only 10.2M parameters and 25.2 GFLOPs. Pretraining on Objects365 further boosts D-FINE-S to 50.7%, marking an improvement of +2.2%. Similarly, D-FINE-M attains an AP of 52.3% with 19.2M parameters and 56.6 GFLOPs at 5.62 ms, outperforming YOLOv10-M (51.1%) and RT-DETRv2-M (49.9%). Pretraining on Objects365 consistently enhances D-FINE-M, yielding a +2.8% gain. These results demonstrate that D-FINE models strike an excellent balance between accuracy and efficiency, consistently surpassing other state-of-the-art lightweight detectors while preserving real-time performance.",
     "Table 7: Performance comparison of S and M sized real-time object detectors on COCO val2017.",
-    "Model #Params. GFLOPs Latency (ms) APval APval",
-    "50 APval",
-    "75 APval",
-    "S APval",
     "M APval",
+    "S APval",
+    "75 APval",
+    "50 APval",
+    "Model #Params. GFLOPs Latency (ms) APval APval",
     "L Non-end-to-end Real-time Object Detectors YOLOv6-S 7M 17 3.62 45.0 61.8 48.9 24.3 50.2 62.7 YOLOv6-M 35M 86 5.48 50.0 66.9 54.6 30.6 55.4 67.3 YOLOv8-S 11M 29 6.96 44.9 61.8 48.6 25.7 49.9 61.0 YOLOv8-M 26M 79 9.66 50.2 67.2 54.6 32.0 55.7 66.4 YOLOv9-S 7M 26 8.02 44.9 61.8 48.6 25.7 49.9 61.0 YOLOv9-M 20M 76 10.15 50.2 67.2 54.6 32.0 55.7 66.4 Gold-YOLO-S 22M 46 2.01 46.4 63.4 - 25.3 51.3 63.6 Gold-YOLO-M 41M 88 3.21 51.1 68.5 - 32.3 56.1 68.6 RTMDet-S 9M 15 7.77 44.6 61.9 48.1 24.9 48.5 62.5 RTMDet-M 25M 39 10.62 49.4 66.8 53.7 30.3 53.9 66.2 YOLO11-S 9M 22 6.81 46.6 63.4 50.3 28.7 51.3 64.1 YOLO11-M 20M 68 8.79 51.2 67.9 55.3 33.0 56.7 67.5 YOLO11-S⋆ 9M 22 2.86 47.0 63.9 50.7 29.0 51.7 64.4 YOLO11-M⋆ 20M 68 4.95 51.5 68.5 55.7 33.4 57.1 67.9",
     "End-to-end Real-time Object Detectors YOLOv10-S 7M 22 2.65 46.3 63.0 50.4 26.8 51.0 63.8 YOLOv10-M 15M 59 4.97 51.1 68.1 55.8 33.8 56.5 67.0 RT-DETR-R18 20M 61 4.63 46.5 63.8 50.4 28.4 49.8 63.0 RT-DETR-R34 31M 93 6.43 48.9 66.8 52.9 30.6 52.4 66.3 RT-DETRv2-S 20M 60 4.59 48.1 65.1 57.4 36.1 57.9 70.8 RT-DETRv2-M 31M 92 6.40 49.9 67.5 58.6 35.8 58.6 72.1 RT-DETRv3-R18 20M 61 4.63 48.7 - - - - - RT-DETRv3-R34 31M 93 6.43 50.1 - - - - - LW-DETR-S 15M 17 3.02 43.6 - - - - - LW-DETR-M 28M 43 5.23 47.2 - - - - - D-FINE-S (Ours) 10.2 25.2 3.49 48.5 65.6 52.6 29.1 52.2 65.4 D-FINE-M (Ours) 19.2 56.6 5.55 52.3 69.8 56.4 33.2 56.5 70.2",
-    "End-to-end Real-time Object Detectors (Pretrained on Objects365) RT-DETR-R18 20M 61 4.63 49.2 66.6 53.5 33.2 52.3 64.8 LW-DETR-S 15M 17 3.02 48.0 66.9 51.7 26.8 52.5 65.5 LW-DETR-M 28M 43 5.23 52.6 72.0 56.7 32.6 57.7 70.7 D-FINE-S (Ours) 10.2 25.2 3.49 50.7 67.6 55.1 32.7 54.6 66.5 D-FINE-M (Ours) 19.2 56.6 5.62 55.1 72.6 59.7 37.9 59.4 71.7",
     "⋆: NMS is tuned with a confidence threshold of 0.01.",
     "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
     "In the main text, we define the refined distributions at layer l as:",
@@ -360,6 +324,25 @@
       "pageNumbers": [
         1
       ],
+      "text": "arXiv:2410.13842v1 [cs.CV] 17 Oct 2024",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-d-fine-p0005",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
       "text": "Figure 1: Comparisons with other detectors in terms of latency (left), model size (mid), and computational cost (right). We measure end-to-end latency using TensorRT FP16 on an NVIDIA T4 GPU.",
       "translations": {
         "vi": null,
@@ -376,7 +359,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0005",
+      "id": "arxiv-d-fine-p0006",
       "section": "ABSTRACT",
       "pageNumbers": [
         1
@@ -395,15 +378,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0006",
+      "id": "arxiv-d-fine-p0007",
       "section": "ABSTRACT",
       "pageNumbers": [
         1
       ],
       "text": "We introduce D-FINE, a powerful real-time object detector that achieves outstanding localization precision by redefining the bounding box regression task in DETR models. D-FINE comprises two key components: Fine-grained Distribution Refinement (FDR) and Global Optimal Localization Self-Distillation (GO-LSD). FDR transforms the regression process from predicting fixed coordinates to iteratively refining probability distributions, providing a fine-grained intermediate representation that significantly enhances localization accuracy. GOLSD is a bidirectional optimization strategy that transfers localization knowledge from refined distributions to shallower layers through self-distillation, while also simplifying the residual prediction tasks for deeper layers. Additionally, D-FINE incorporates lightweight optimizations in computationally intensive modules and operations, achieving a better balance between speed and accuracy. Specifically, D-FINE-L / X achieves 54.0% / 55.8% AP on the COCO dataset at 124 / 78 FPS on an NVIDIA T4 GPU. When pretrained on Objects365, D-FINE-L / X attains 57.1% / 59.3% AP, surpassing all existing real-time detectors. Furthermore, our method significantly enhances the performance of a wide range of DETR models by up to 5.3% AP with negligible extra parameters and training costs. Our code and pretrained models: https://github.com/Peterande/D-FINE.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Chúng tôi giới thiệu D-FINE, bộ phát hiện đối tượng thời gian thực mạnh mẽ đạt độ chính xác định vị vượt trội nhờ định nghĩa lại bài toán hồi quy khung bao trong các mô hình DETR. D-FINE gồm hai thành phần cốt lõi: Tinh chỉnh phân phối chi tiết (FDR) — chuyển hồi quy tọa độ cố định sang tinh chỉnh lặp các phân phối xác suất — và Tự chưng cất định vị tối ưu toàn cục (GO-LSD). D-FINE-L / X đạt 54.0% / 55.8% AP trên COCO ở 124 / 78 FPS trên GPU NVIDIA T4 (57.1% / 59.3% AP khi tiền huấn luyện trên Objects365).",
+        "ja": "DETRの枠回帰タスクを再定義し卓越した位置決め精度を達成するリアルタイム検出器D-FINEを提案する。固定座標ではなく確率分布を反復精緻化するFDRと大域最適自己蒸留GO-LSDを備え、T4 GPUでL/X版が124/78 FPSにてCOCO 54.0%/55.8% APを達成した。"
       },
       "explanation": {
         "vi": null,
@@ -414,7 +397,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0007",
+      "id": "arxiv-d-fine-p0008",
       "section": "1 INTRODUCTION",
       "pageNumbers": [
         1
@@ -433,31 +416,13 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0008",
-      "section": "1 INTRODUCTION",
-      "pageNumbers": [
-        1
-      ],
-      "text": "The demand for real-time object detection has been increasing across various applications (Arani et al., 2022). Among the most influential real-time detectors are the YOLO series (Redmon et al., 2016a; Wang et al., 2023a;b; Glenn., 2023; Wang & Liao, 2024; Wang et al., 2024a; Glenn., 2024), widely recognized for their efficiency and robust community ecosystem. As a strong competitor, the Detection Transformer (DETR) (Carion et al., 2020; Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022) offers distinct advantages due to its transformer-based architecture, which allows",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-d-fine-p0009",
       "section": "1 INTRODUCTION",
       "pageNumbers": [
-        1
+        1,
+        2
       ],
-      "text": "arXiv:2410.13842v1 [cs.CV] 17 Oct 2024",
+      "text": "The demand for real-time object detection has been increasing across various applications (Arani et al., 2022). Among the most influential real-time detectors are the YOLO series (Redmon et al., 2016a; Wang et al., 2023a;b; Glenn., 2023; Wang & Liao, 2024; Wang et al., 2024a; Glenn., 2024), widely recognized for their efficiency and robust community ecosystem. As a strong competitor, the Detection Transformer (DETR) (Carion et al., 2020; Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022) offers distinct advantages due to its transformer-based architecture, which allows for global context modeling and direct set prediction without reliance on Non-Maximum Suppression (NMS) and anchor boxes. However, they are often hindered by high latency and computational demands (Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022). RT-DETR (Zhao et al., 2024) addresses these limitations by developing a real-time variant, offering an end-to-end alternative to YOLO detectors. Moreover, LW-DETR (Chen et al., 2024) has shown that DETR can achieve higher performance ceilings than YOLO, especially when trained on large-scale datasets like Objects365 (Shao et al., 2019).",
       "translations": {
         "vi": null,
         "ja": null
@@ -476,7 +441,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "for global context modeling and direct set prediction without reliance on Non-Maximum Suppression (NMS) and anchor boxes. However, they are often hindered by high latency and computational demands (Zhu et al., 2020; Liu et al., 2021; Li et al., 2022; Zhang et al., 2022). RT-DETR (Zhao et al., 2024) addresses these limitations by developing a real-time variant, offering an end-to-end alternative to YOLO detectors. Moreover, LW-DETR (Chen et al., 2024) has shown that DETR can achieve higher performance ceilings than YOLO, especially when trained on large-scale datasets like Objects365 (Shao et al., 2019).",
+      "text": "Despite the substantial progress made in real-time object detection, several unresolved issues continue to limit the performance of detectors. One key challenge is the formulation of bounding box regression. Most detectors predict bounding boxes by regressing fixed coordinates, treating edges as precise values modeled by Dirac delta distributions (Liu et al., 2016; Ren et al., 2015; Tian et al., 2019; Lyu et al., 2022). While straightforward, this approach fails to model localization uncertainty. Consequently, models are constrained to use L1 loss and IoU loss, which provide insufficient guidance for adjusting each edge independently (Girshick, 2015). This makes the optimization process sensitive to small coordinate changes, leading to slow convergence and suboptimal performance. Although methods like GFocal (Li et al., 2020; 2021) address uncertainty through probability distributions, they remain limited by anchor dependency, coarse localization, and lack of iterative refinement. Another challenge lies in maximizing the efficiency of real-time detectors, which are constrained by limited computation and parameter budgets to maintain speed. Knowledge distillation (KD) is a promising solution, transferring knowledge from larger teachers to smaller students to improve performance without increasing costs (Hinton et al., 2015). However, traditional KD methods like Logit Mimicking and Feature Imitation have proven inefficient for detection tasks and can even cause performance drops in state-of-the-art models (Zheng et al., 2022). In contrast, localization distillation (LD) has shown better results for detection. Nevertheless, integrating LD remains challenging due to its substantial training overhead and incompatibility with anchor-free detectors.",
       "translations": {
         "vi": null,
         "ja": null
@@ -495,7 +460,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "Despite the substantial progress made in real-time object detection, several unresolved issues continue to limit the performance of detectors. One key challenge is the formulation of bounding box regression. Most detectors predict bounding boxes by regressing fixed coordinates, treating edges as precise values modeled by Dirac delta distributions (Liu et al., 2016; Ren et al., 2015; Tian et al., 2019; Lyu et al., 2022). While straightforward, this approach fails to model localization uncertainty. Consequently, models are constrained to use L1 loss and IoU loss, which provide insufficient guidance for adjusting each edge independently (Girshick, 2015). This makes the optimization process sensitive to small coordinate changes, leading to slow convergence and suboptimal performance. Although methods like GFocal (Li et al., 2020; 2021) address uncertainty through probability distributions, they remain limited by anchor dependency, coarse localization, and lack of iterative refinement. Another challenge lies in maximizing the efficiency of real-time detectors, which are constrained by limited computation and parameter budgets to maintain speed. Knowledge distillation (KD) is a promising solution, transferring knowledge from larger teachers to smaller students to improve performance without increasing costs (Hinton et al., 2015). However, traditional KD methods like Logit Mimicking and Feature Imitation have proven inefficient for detection tasks and can even cause performance drops in state-of-the-art models (Zheng et al., 2022). In contrast, localization distillation (LD) has shown better results for detection. Nevertheless, integrating LD remains challenging due to its substantial training overhead and incompatibility with anchor-free detectors.",
+      "text": "To address these issues, we propose D-FINE, a novel real-time object detector that redefines bounding box regression and introduces an effective self-distillation strategy. Our approach tackles the problems of difficult optimization in fixed-coordinate regression, the inability to model localization uncertainty, and the need for effective distillation with less training cost. We introduce Finegrained Distribution Refinement (FDR) to transform bounding box regression from predicting fixed coordinates to modeling probability distributions, providing a more fine-grained intermediate representation. FDR refines these distributions iteratively in a residual manner, allowing for progressively finer adjustments and improving localization precision. Recognizing that deeper layers produce more accurate predictions by capturing richer localization information within their probability distributions, we introduce Global Optimal Localization Self-Distillation (GO-LSD). GO-LSD transfers localization knowledge from deeper layers to shallower ones with negligible extra training cost. By aligning shallower layers’ predictions with refined outputs from later layers, the model learns to produce better early adjustments, accelerating convergence and improving overall performance. Furthermore, we streamline computationally intensive modules and operations in existing real-time DETR architectures (Zhao et al., 2024; Chen et al., 2024), making D-FINE faster and more lightweight. While such modifications typically result in performance loss, FDR and GO-LSD effectively mitigate this degradation, achieving a better balance between speed and accuracy.",
       "translations": {
         "vi": null,
         "ja": null
@@ -514,25 +479,6 @@
       "pageNumbers": [
         2
       ],
-      "text": "To address these issues, we propose D-FINE, a novel real-time object detector that redefines bounding box regression and introduces an effective self-distillation strategy. Our approach tackles the problems of difficult optimization in fixed-coordinate regression, the inability to model localization uncertainty, and the need for effective distillation with less training cost. We introduce Finegrained Distribution Refinement (FDR) to transform bounding box regression from predicting fixed coordinates to modeling probability distributions, providing a more fine-grained intermediate representation. FDR refines these distributions iteratively in a residual manner, allowing for progressively finer adjustments and improving localization precision. Recognizing that deeper layers produce more accurate predictions by capturing richer localization information within their probability distributions, we introduce Global Optimal Localization Self-Distillation (GO-LSD). GO-LSD transfers localization knowledge from deeper layers to shallower ones with negligible extra training cost. By aligning shallower layers’ predictions with refined outputs from later layers, the model learns to produce better early adjustments, accelerating convergence and improving overall performance. Furthermore, we streamline computationally intensive modules and operations in existing real-time DETR architectures (Zhao et al., 2024; Chen et al., 2024), making D-FINE faster and more lightweight. While such modifications typically result in performance loss, FDR and GO-LSD effectively mitigate this degradation, achieving a better balance between speed and accuracy.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0013",
-      "section": "1 INTRODUCTION",
-      "pageNumbers": [
-        2
-      ],
       "text": "Experimental results on the COCO dataset (Lin et al., 2014a) demonstrate that D-FINE achieves state-of-the-art performance in real-time object detection, surpassing existing models in accuracy and efficiency. D-FINE-L and D-FINE-X achieve 54.0% and 55.8% AP, respectively on COCO val2017, running at 124 FPS and 78 FPS on an NVIDIA T4 GPU. After pretraining on larger datasets like Objects365 (Shao et al., 2019), the D-FINE series attains up to 59.3% AP, surpassing all existing real-time detectors, showcasing both scalability and robustness. Moreover, our method enhances a variety of DETR models by up to 5.3% AP with negligible extra parameters and training costs, demonstrating its flexibility and generalizability. In conclusion, D-FINE pushes the performance boundaries of real-time detectors. By addressing key challenges in bounding box regression and distillation efficiency through FDR and GO-LSD, we offer a meaningful step forward in object detection, inspiring further exploration in the field.",
       "translations": {
         "vi": null,
@@ -547,7 +493,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0014",
+      "id": "arxiv-d-fine-p0013",
       "section": "2 RELATED WORK",
       "pageNumbers": [
         3
@@ -566,7 +512,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0015",
+      "id": "arxiv-d-fine-p0014",
       "section": "2 RELATED WORK",
       "pageNumbers": [
         3
@@ -585,7 +531,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0016",
+      "id": "arxiv-d-fine-p0015",
       "section": "2 RELATED WORK",
       "pageNumbers": [
         3
@@ -604,7 +550,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0017",
+      "id": "arxiv-d-fine-p0016",
       "section": "2 RELATED WORK",
       "pageNumbers": [
         3
@@ -623,7 +569,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0018",
+      "id": "arxiv-d-fine-p0017",
       "section": "3 PRELIMINARIES",
       "pageNumbers": [
         3
@@ -642,7 +588,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0019",
+      "id": "arxiv-d-fine-p0018",
       "section": "3 PRELIMINARIES",
       "pageNumbers": [
         3
@@ -661,7 +607,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0020",
+      "id": "arxiv-d-fine-p0019",
       "section": "3 PRELIMINARIES",
       "pageNumbers": [
         3
@@ -680,27 +626,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0021",
-      "section": "N X",
-      "pageNumbers": [
-        3
-      ],
-      "text": "N X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0022",
-      "section": "N X",
+      "id": "arxiv-d-fine-p0020",
+      "section": "3 PRELIMINARIES",
       "pageNumbers": [
         3
       ],
@@ -718,8 +645,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0023",
-      "section": "N X",
+      "id": "arxiv-d-fine-p0021",
+      "section": "3 PRELIMINARIES",
       "pageNumbers": [
         4
       ],
@@ -737,8 +664,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0024",
-      "section": "N X",
+      "id": "arxiv-d-fine-p0022",
+      "section": "3 PRELIMINARIES",
       "pageNumbers": [
         4
       ],
@@ -756,7 +683,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0025",
+      "id": "arxiv-d-fine-p0023",
       "section": "4 METHOD",
       "pageNumbers": [
         4
@@ -775,7 +702,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0026",
+      "id": "arxiv-d-fine-p0024",
       "section": "4 METHOD",
       "pageNumbers": [
         4
@@ -794,7 +721,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0027",
+      "id": "arxiv-d-fine-p0025",
       "section": "4 METHOD",
       "pageNumbers": [
         4
@@ -813,7 +740,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0028",
+      "id": "arxiv-d-fine-p0026",
       "section": "4 METHOD",
       "pageNumbers": [
         4
@@ -832,7 +759,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0029",
+      "id": "arxiv-d-fine-p0027",
       "section": "4 METHOD",
       "pageNumbers": [
         4
@@ -851,7 +778,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0030",
+      "id": "arxiv-d-fine-p0028",
       "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         4
@@ -870,7 +797,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0031",
+      "id": "arxiv-d-fine-p0029",
       "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         4
@@ -891,7 +818,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0032",
+      "id": "arxiv-d-fine-p0030",
       "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         4
@@ -910,27 +837,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0033",
-      "section": "N X",
-      "pageNumbers": [
-        4
-      ],
-      "text": "N X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0034",
-      "section": "N X",
+      "id": "arxiv-d-fine-p0031",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         4
       ],
@@ -948,8 +856,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0035",
-      "section": "N X",
+      "id": "arxiv-d-fine-p0032",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         4
       ],
@@ -967,84 +875,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0036",
-      "section": "Refined Distributions Pr(n)",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Refined Distributions Pr(n)",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0037",
-      "section": "D-FINE Head",
-      "pageNumbers": [
-        5
-      ],
-      "text": "D-FINE Head",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0038",
-      "section": "D-FINE Head",
-      "pageNumbers": [
-        5
-      ],
-      "text": "D-FINE Head",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0039",
-      "section": "D-FINE Head",
-      "pageNumbers": [
-        5
-      ],
-      "text": "D-FINE Head",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0040",
-      "section": "D-FINE Head D-FINE Head D-FINE Head",
+      "id": "arxiv-d-fine-p0033",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1059,49 +891,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0041",
-      "section": "Traditional Head",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Traditional Head",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0042",
-      "section": "Initial BBox",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Initial BBox",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0043",
-      "section": "Weighted Distributions W(n)Pr(n)",
+      "id": "arxiv-d-fine-p0034",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1116,11 +910,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0044",
-      "section": "Weighted Distributions W(n)Pr(n)",
+      "id": "arxiv-d-fine-p0035",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1138,46 +932,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0045",
-      "section": "Refined BBox",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Refined BBox",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0046",
-      "section": "Initial BBox",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Initial BBox",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0047",
-      "section": "Initial BBox",
+      "id": "arxiv-d-fine-p0036",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1197,8 +953,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0048",
-      "section": "Initial BBox",
+      "id": "arxiv-d-fine-p0037",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1216,8 +972,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0049",
-      "section": "Initial BBox",
+      "id": "arxiv-d-fine-p0038",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1235,8 +991,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0050",
-      "section": "Initial BBox",
+      "id": "arxiv-d-fine-p0039",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1254,27 +1010,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0051",
-      "section": "N−2 N",
-      "pageNumbers": [
-        5
-      ],
-      "text": "N−2 N",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0052",
-      "section": "N−2 N",
+      "id": "arxiv-d-fine-p0040",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1294,8 +1031,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0053",
-      "section": "N−2 N",
+      "id": "arxiv-d-fine-p0041",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumbers": [
         5
       ],
@@ -1313,7 +1050,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0054",
+      "id": "arxiv-d-fine-p0042",
       "section": "L X",
       "pageNumbers": [
         5
@@ -1332,7 +1069,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0055",
+      "id": "arxiv-d-fine-p0043",
       "section": "K X",
       "pageNumbers": [
         5
@@ -1351,27 +1088,8 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0056",
-      "section": "IoUk",
-      "pageNumbers": [
-        5
-      ],
-      "text": "IoUk",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0057",
-      "section": "IoUk",
+      "id": "arxiv-d-fine-p0044",
+      "section": "K X",
       "pageNumbers": [
         5
       ],
@@ -1389,8 +1107,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0058",
-      "section": "IoUk",
+      "id": "arxiv-d-fine-p0045",
+      "section": "K X",
       "pageNumbers": [
         5
       ],
@@ -1408,179 +1126,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0059",
-      "section": "Teacher Teacher",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Teacher Teacher",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0060",
-      "section": "Student Student",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Student Student",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0061",
-      "section": "Student Student",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Student Student",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0062",
-      "section": "Localization",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Localization",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0063",
-      "section": "Knowledge Localization",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Knowledge Localization",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0064",
-      "section": "Knowledge",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Knowledge",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0065",
-      "section": "Localization",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Localization",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0066",
-      "section": "Knowledge Localization",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Knowledge Localization",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0067",
-      "section": "Knowledge",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Knowledge",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0068",
-      "section": "DDF Loss Weight Self-Distillation DDF Loss Weight Self-Distillation",
+      "id": "arxiv-d-fine-p0046",
+      "section": "K X",
       "pageNumbers": [
         6
       ],
@@ -1595,15 +1142,15 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0069",
-      "section": "Unmatched Prediction",
+      "id": "arxiv-d-fine-p0047",
+      "section": "K X",
       "pageNumbers": [
         6
       ],
-      "text": "Unmatched Prediction",
+      "text": "Decoder Layer 2 Decoder Layer 2",
       "translations": {
         "vi": null,
         "ja": null
@@ -1614,67 +1161,10 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0070",
-      "section": "Matched Prediction",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Matched Prediction",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0071",
-      "section": "Unmatched Prediction",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Unmatched Prediction",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0072",
-      "section": "Matched Prediction",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Matched Prediction",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0073",
+      "id": "arxiv-d-fine-p0048",
       "section": "0 N/2 N",
       "pageNumbers": [
         6
@@ -1693,7 +1183,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0074",
+      "id": "arxiv-d-fine-p0049",
       "section": "0 N/2 N",
       "pageNumbers": [
         6
@@ -1712,7 +1202,26 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0075",
+      "id": "arxiv-d-fine-p0050",
+      "section": "0 N/2 N",
+      "pageNumbers": [
+        6
+      ],
+      "text": "Decoder Layer 3 Decoder Layer 3",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-d-fine-p0051",
       "section": "0 N/2 N",
       "pageNumbers": [
         6
@@ -1731,7 +1240,26 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0076",
+      "id": "arxiv-d-fine-p0052",
+      "section": "0 N/2 N",
+      "pageNumbers": [
+        6
+      ],
+      "text": "0 N/2 N",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-d-fine-p0053",
       "section": "0 N/2 N 0 N/2 N",
       "pageNumbers": [
         6
@@ -1750,27 +1278,8 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0077",
-      "section": "0 N/2 N",
-      "pageNumbers": [
-        6
-      ],
-      "text": "0 N/2 N",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0078",
-      "section": "0 N/2 N",
+      "id": "arxiv-d-fine-p0054",
+      "section": "0 N/2 N 0 N/2 N",
       "pageNumbers": [
         6
       ],
@@ -1790,7 +1299,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0079",
+      "id": "arxiv-d-fine-p0055",
       "section": "4.2 GLOBAL OPTIMAL LOCALIZATION SELF-DISTILLATION",
       "pageNumbers": [
         6
@@ -1809,7 +1318,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0080",
+      "id": "arxiv-d-fine-p0056",
       "section": "4.2 GLOBAL OPTIMAL LOCALIZATION SELF-DISTILLATION",
       "pageNumbers": [
         6
@@ -1830,7 +1339,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0081",
+      "id": "arxiv-d-fine-p0057",
       "section": "4.2 GLOBAL OPTIMAL LOCALIZATION SELF-DISTILLATION",
       "pageNumbers": [
         6
@@ -1849,103 +1358,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0082",
-      "section": "L−1 X",
-      "pageNumbers": [
-        6
-      ],
-      "text": "L−1 X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0083",
-      "section": "Km X",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Km X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0084",
-      "section": "Prl(n)k, PrL(n)k",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Prl(n)k, PrL(n)k",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0085",
-      "section": "Ku X",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Ku X",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0086",
-      "section": "Prl(n)k, PrL(n)k",
-      "pageNumbers": [
-        6
-      ],
-      "text": "Prl(n)k, PrL(n)k",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0087",
-      "section": "Prl(n)k, PrL(n)k",
+      "id": "arxiv-d-fine-p0058",
+      "section": "4.2 GLOBAL OPTIMAL LOCALIZATION SELF-DISTILLATION",
       "pageNumbers": [
         6
       ],
@@ -1963,7 +1377,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0088",
+      "id": "arxiv-d-fine-p0059",
       "section": "5 EXPERIMENTS",
       "pageNumbers": [
         6
@@ -1982,7 +1396,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0089",
+      "id": "arxiv-d-fine-p0060",
       "section": "5.1 EXPERIMENT SETUP",
       "pageNumbers": [
         6
@@ -2001,7 +1415,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0090",
+      "id": "arxiv-d-fine-p0061",
       "section": "5.1 EXPERIMENT SETUP",
       "pageNumbers": [
         6
@@ -2020,7 +1434,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0091",
+      "id": "arxiv-d-fine-p0062",
       "section": "5.1 EXPERIMENT SETUP",
       "pageNumbers": [
         7
@@ -2039,7 +1453,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0092",
+      "id": "arxiv-d-fine-p0063",
       "section": "5.1 EXPERIMENT SETUP",
       "pageNumbers": [
         7
@@ -2058,7 +1472,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0093",
+      "id": "arxiv-d-fine-p0064",
       "section": "50 APval",
       "pageNumbers": [
         7
@@ -2077,7 +1491,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0094",
+      "id": "arxiv-d-fine-p0065",
       "section": "75 APval",
       "pageNumbers": [
         7
@@ -2096,7 +1510,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0095",
+      "id": "arxiv-d-fine-p0066",
       "section": "S APval",
       "pageNumbers": [
         7
@@ -2115,7 +1529,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0096",
+      "id": "arxiv-d-fine-p0067",
       "section": "M APval",
       "pageNumbers": [
         7
@@ -2134,7 +1548,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0097",
+      "id": "arxiv-d-fine-p0068",
       "section": "M APval",
       "pageNumbers": [
         7
@@ -2153,7 +1567,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0098",
+      "id": "arxiv-d-fine-p0069",
       "section": "M APval",
       "pageNumbers": [
         7
@@ -2172,7 +1586,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0099",
+      "id": "arxiv-d-fine-p0070",
       "section": "M APval",
       "pageNumbers": [
         7
@@ -2191,7 +1605,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0100",
+      "id": "arxiv-d-fine-p0071",
       "section": "M APval",
       "pageNumbers": [
         7
@@ -2210,7 +1624,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0101",
+      "id": "arxiv-d-fine-p0072",
       "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
       "pageNumbers": [
         7
@@ -2229,7 +1643,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0102",
+      "id": "arxiv-d-fine-p0073",
       "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
       "pageNumbers": [
         7
@@ -2248,7 +1662,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0103",
+      "id": "arxiv-d-fine-p0074",
       "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
       "pageNumbers": [
         7
@@ -2269,7 +1683,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0104",
+      "id": "arxiv-d-fine-p0075",
       "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
       "pageNumbers": [
         7
@@ -2288,7 +1702,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0105",
+      "id": "arxiv-d-fine-p0076",
       "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
       "pageNumbers": [
         8
@@ -2307,7 +1721,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0106",
+      "id": "arxiv-d-fine-p0077",
+      "section": "Model #Params. #Epochs APval APval",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Model #Params. #Epochs APval APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-d-fine-p0078",
       "section": "50 APval",
       "pageNumbers": [
         8
@@ -2326,7 +1759,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0107",
+      "id": "arxiv-d-fine-p0079",
       "section": "75 APval",
       "pageNumbers": [
         8
@@ -2345,7 +1778,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0108",
+      "id": "arxiv-d-fine-p0080",
       "section": "S APval",
       "pageNumbers": [
         8
@@ -2364,7 +1797,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0109",
+      "id": "arxiv-d-fine-p0081",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -2383,102 +1816,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0110",
-      "section": "M APval",
-      "pageNumbers": [
-        8
-      ],
-      "text": "L Deformable-DETR 40M 12 43.7 62.2 46.9 26.4 46.4 57.9 + FDR & GO-LSD 40M 12 47.1 (+3.4) 64.7 50.8 29.0 50.3 62.8",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0111",
-      "section": "M APval",
-      "pageNumbers": [
-        8
-      ],
-      "text": "DAB-DETR 48M 12 44.2 62.5 47.3 27.5 47.1 58.6 + FDR & GO-LSD 48M 12 49.5 (+5.3) 67.2 54.1 31.8 53.2 63.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0112",
-      "section": "M APval",
-      "pageNumbers": [
-        8
-      ],
-      "text": "DN-DETR 48M 12 46.0 64.8 49.9 27.7 49.1 62.3 + FDR & GO-LSD 48M 12 49.7 (+3.7) 67.5 54.4 31.8 53.4 63.8",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0113",
-      "section": "M APval",
-      "pageNumbers": [
-        8
-      ],
-      "text": "DINO 47M 12 49.0 66.6 53.5 32.0 52.3 63.0 + FDR & GO-LSD 47M 12 51.6 (+2.6) 68.6 56.3 33.8 55.6 65.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0114",
-      "section": "M APval",
-      "pageNumbers": [
-        8
-      ],
-      "text": "DINO 47M 24 50.4 68.3 54.8 33.3 53.7 64.8 + FDR & GO-LSD 47M 24 52.4 (+2.0) 69.5 56.9 34.6 55.7 66.2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0115",
+      "id": "arxiv-d-fine-p0082",
       "section": "M APval",
       "pageNumbers": [
         8
@@ -2497,7 +1835,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0116",
+      "id": "arxiv-d-fine-p0083",
       "section": "5.3 EFFECTIVENESS ON VARIOUS DETR MODELS",
       "pageNumbers": [
         8
@@ -2516,7 +1854,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0117",
+      "id": "arxiv-d-fine-p0084",
       "section": "5.3 EFFECTIVENESS ON VARIOUS DETR MODELS",
       "pageNumbers": [
         8
@@ -2535,7 +1873,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0118",
+      "id": "arxiv-d-fine-p0085",
       "section": "5.4 ABLATION STUDY",
       "pageNumbers": [
         8
@@ -2554,7 +1892,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0119",
+      "id": "arxiv-d-fine-p0086",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         8
@@ -2573,7 +1911,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0120",
+      "id": "arxiv-d-fine-p0087",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         8
@@ -2592,7 +1930,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0121",
+      "id": "arxiv-d-fine-p0088",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         8
@@ -2611,7 +1949,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0122",
+      "id": "arxiv-d-fine-p0089",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         8
@@ -2630,7 +1968,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0123",
+      "id": "arxiv-d-fine-p0090",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         8
@@ -2649,7 +1987,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0124",
+      "id": "arxiv-d-fine-p0091",
       "section": "5.4.1 THE ROADMAP TO D-FINE",
       "pageNumbers": [
         9
@@ -2668,8 +2006,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0125",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "id": "arxiv-d-fine-p0092",
+      "section": "Model APval #Params. Latency (ms) GFLOPs",
       "pageNumbers": [
         9
       ],
@@ -2684,11 +2022,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "paragraph"
+      "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0126",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "id": "arxiv-d-fine-p0093",
+      "section": "Model APval #Params. Latency (ms) GFLOPs",
       "pageNumbers": [
         9
       ],
@@ -2706,8 +2044,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0127",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "id": "arxiv-d-fine-p0094",
+      "section": "Model APval #Params. Latency (ms) GFLOPs",
       "pageNumbers": [
         9
       ],
@@ -2725,65 +2063,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0128",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
-      "pageNumbers": [
-        9
-      ],
-      "text": "APval 52.7 53.0 53.3 53.2 53.2 53.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0129",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
-      "pageNumbers": [
-        9
-      ],
-      "text": "APval 53.3 53.4 53.5 53.7 53.6 53.6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0130",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
-      "pageNumbers": [
-        9
-      ],
-      "text": "APval 53.2 53.7 54.0 53.8 53.7 53.5",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0131",
-      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "id": "arxiv-d-fine-p0095",
+      "section": "Model APval #Params. Latency (ms) GFLOPs",
       "pageNumbers": [
         9
       ],
@@ -2801,7 +2082,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0132",
+      "id": "arxiv-d-fine-p0096",
       "section": "Methods APval Time/Epoch Memory",
       "pageNumbers": [
         9
@@ -2820,26 +2101,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0133",
-      "section": "Methods APval Time/Epoch Memory",
-      "pageNumbers": [
-        9
-      ],
-      "text": "baseline 53.0 29min 8552M Logit Mimicking 52.6 31min 8554M Feature Imitation 52.9 31min 8554M",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0134",
+      "id": "arxiv-d-fine-p0097",
       "section": "Methods APval Time/Epoch Memory",
       "pageNumbers": [
         9
@@ -2858,7 +2120,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0135",
+      "id": "arxiv-d-fine-p0098",
       "section": "Methods APval Time/Epoch Memory",
       "pageNumbers": [
         9
@@ -2877,7 +2139,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0136",
+      "id": "arxiv-d-fine-p0099",
       "section": "5.4.2 HYPERPARAMETER SENSITIVITY ANALYSIS",
       "pageNumbers": [
         9
@@ -2896,7 +2158,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0137",
+      "id": "arxiv-d-fine-p0100",
       "section": "5.4.2 HYPERPARAMETER SENSITIVITY ANALYSIS",
       "pageNumbers": [
         9
@@ -2915,7 +2177,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0138",
+      "id": "arxiv-d-fine-p0101",
       "section": "5.4.2 HYPERPARAMETER SENSITIVITY ANALYSIS",
       "pageNumbers": [
         9
@@ -2934,7 +2196,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0139",
+      "id": "arxiv-d-fine-p0102",
       "section": "5.4.2 HYPERPARAMETER SENSITIVITY ANALYSIS",
       "pageNumbers": [
         10
@@ -2955,7 +2217,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0140",
+      "id": "arxiv-d-fine-p0103",
       "section": "5.4.3 COMPARISON OF DISTILLATION METHODS",
       "pageNumbers": [
         10
@@ -2974,7 +2236,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0141",
+      "id": "arxiv-d-fine-p0104",
       "section": "5.4.3 COMPARISON OF DISTILLATION METHODS",
       "pageNumbers": [
         10
@@ -2993,7 +2255,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0142",
+      "id": "arxiv-d-fine-p0105",
       "section": "5.5 VISUALIZATION ANALYSIS",
       "pageNumbers": [
         10
@@ -3012,7 +2274,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0143",
+      "id": "arxiv-d-fine-p0106",
       "section": "5.5 VISUALIZATION ANALYSIS",
       "pageNumbers": [
         10
@@ -3033,7 +2295,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0144",
+      "id": "arxiv-d-fine-p0107",
       "section": "6 CONCLUSION",
       "pageNumbers": [
         11
@@ -3052,7 +2314,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0145",
+      "id": "arxiv-d-fine-p0108",
       "section": "6 CONCLUSION",
       "pageNumbers": [
         11
@@ -3071,7 +2333,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0146",
+      "id": "arxiv-d-fine-p0109",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3090,7 +2352,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0147",
+      "id": "arxiv-d-fine-p0110",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3109,7 +2371,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0148",
+      "id": "arxiv-d-fine-p0111",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3128,7 +2390,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0149",
+      "id": "arxiv-d-fine-p0112",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3147,7 +2409,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0150",
+      "id": "arxiv-d-fine-p0113",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3166,7 +2428,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0151",
+      "id": "arxiv-d-fine-p0114",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3185,7 +2447,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0152",
+      "id": "arxiv-d-fine-p0115",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3204,7 +2466,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0153",
+      "id": "arxiv-d-fine-p0116",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3223,7 +2485,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0154",
+      "id": "arxiv-d-fine-p0117",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3242,7 +2504,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0155",
+      "id": "arxiv-d-fine-p0118",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3261,7 +2523,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0156",
+      "id": "arxiv-d-fine-p0119",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3280,7 +2542,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0157",
+      "id": "arxiv-d-fine-p0120",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3299,7 +2561,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0158",
+      "id": "arxiv-d-fine-p0121",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3318,7 +2580,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0159",
+      "id": "arxiv-d-fine-p0122",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3337,7 +2599,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0160",
+      "id": "arxiv-d-fine-p0123",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3356,7 +2618,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0161",
+      "id": "arxiv-d-fine-p0124",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3375,7 +2637,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0162",
+      "id": "arxiv-d-fine-p0125",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3394,7 +2656,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0163",
+      "id": "arxiv-d-fine-p0126",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3413,7 +2675,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0164",
+      "id": "arxiv-d-fine-p0127",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3432,7 +2694,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0165",
+      "id": "arxiv-d-fine-p0128",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3451,7 +2713,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0166",
+      "id": "arxiv-d-fine-p0129",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3470,7 +2732,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0167",
+      "id": "arxiv-d-fine-p0130",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3489,7 +2751,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0168",
+      "id": "arxiv-d-fine-p0131",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3508,7 +2770,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0169",
+      "id": "arxiv-d-fine-p0132",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3527,7 +2789,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0170",
+      "id": "arxiv-d-fine-p0133",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3546,7 +2808,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0171",
+      "id": "arxiv-d-fine-p0134",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3565,7 +2827,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0172",
+      "id": "arxiv-d-fine-p0135",
       "section": "REFERENCES",
       "pageNumbers": [
         11
@@ -3584,7 +2846,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0173",
+      "id": "arxiv-d-fine-p0136",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3603,7 +2865,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0174",
+      "id": "arxiv-d-fine-p0137",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3622,7 +2884,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0175",
+      "id": "arxiv-d-fine-p0138",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3641,7 +2903,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0176",
+      "id": "arxiv-d-fine-p0139",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3660,7 +2922,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0177",
+      "id": "arxiv-d-fine-p0140",
+      "section": "REFERENCES",
+      "pageNumbers": [
+        12
+      ],
+      "text": "preprint arXiv:1503.02531, 2015.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-d-fine-p0141",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3679,7 +2960,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0178",
+      "id": "arxiv-d-fine-p0142",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3698,7 +2979,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0179",
+      "id": "arxiv-d-fine-p0143",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3717,7 +2998,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0180",
+      "id": "arxiv-d-fine-p0144",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3736,7 +3017,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0181",
+      "id": "arxiv-d-fine-p0145",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3755,7 +3036,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0182",
+      "id": "arxiv-d-fine-p0146",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3774,7 +3055,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0183",
+      "id": "arxiv-d-fine-p0147",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3793,7 +3074,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0184",
+      "id": "arxiv-d-fine-p0148",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3812,7 +3093,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0185",
+      "id": "arxiv-d-fine-p0149",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3831,7 +3112,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0186",
+      "id": "arxiv-d-fine-p0150",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3850,7 +3131,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0187",
+      "id": "arxiv-d-fine-p0151",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3869,7 +3150,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0188",
+      "id": "arxiv-d-fine-p0152",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3888,7 +3169,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0189",
+      "id": "arxiv-d-fine-p0153",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3907,7 +3188,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0190",
+      "id": "arxiv-d-fine-p0154",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3926,7 +3207,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0191",
+      "id": "arxiv-d-fine-p0155",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3945,7 +3226,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0192",
+      "id": "arxiv-d-fine-p0156",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3964,7 +3245,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0193",
+      "id": "arxiv-d-fine-p0157",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -3983,7 +3264,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0194",
+      "id": "arxiv-d-fine-p0158",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4002,7 +3283,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0195",
+      "id": "arxiv-d-fine-p0159",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4021,7 +3302,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0196",
+      "id": "arxiv-d-fine-p0160",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4040,7 +3321,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0197",
+      "id": "arxiv-d-fine-p0161",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4059,7 +3340,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0198",
+      "id": "arxiv-d-fine-p0162",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4078,7 +3359,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0199",
+      "id": "arxiv-d-fine-p0163",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4097,7 +3378,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0200",
+      "id": "arxiv-d-fine-p0164",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4116,7 +3397,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0201",
+      "id": "arxiv-d-fine-p0165",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4135,7 +3416,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0202",
+      "id": "arxiv-d-fine-p0166",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4154,7 +3435,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0203",
+      "id": "arxiv-d-fine-p0167",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4173,7 +3454,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0204",
+      "id": "arxiv-d-fine-p0168",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4192,7 +3473,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0205",
+      "id": "arxiv-d-fine-p0169",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4211,7 +3492,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0206",
+      "id": "arxiv-d-fine-p0170",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4230,7 +3511,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0207",
+      "id": "arxiv-d-fine-p0171",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4249,7 +3530,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0208",
+      "id": "arxiv-d-fine-p0172",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4268,7 +3549,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0209",
+      "id": "arxiv-d-fine-p0173",
       "section": "REFERENCES",
       "pageNumbers": [
         12
@@ -4287,7 +3568,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0210",
+      "id": "arxiv-d-fine-p0174",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4306,7 +3587,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0211",
+      "id": "arxiv-d-fine-p0175",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4325,7 +3606,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0212",
+      "id": "arxiv-d-fine-p0176",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4344,7 +3625,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0213",
+      "id": "arxiv-d-fine-p0177",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4363,7 +3644,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0214",
+      "id": "arxiv-d-fine-p0178",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4382,7 +3663,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0215",
+      "id": "arxiv-d-fine-p0179",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4401,7 +3682,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0216",
+      "id": "arxiv-d-fine-p0180",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4420,7 +3701,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0217",
+      "id": "arxiv-d-fine-p0181",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4439,7 +3720,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0218",
+      "id": "arxiv-d-fine-p0182",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4458,7 +3739,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0219",
+      "id": "arxiv-d-fine-p0183",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4477,7 +3758,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0220",
+      "id": "arxiv-d-fine-p0184",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4496,7 +3777,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0221",
+      "id": "arxiv-d-fine-p0185",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4515,7 +3796,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0222",
+      "id": "arxiv-d-fine-p0186",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4534,7 +3815,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0223",
+      "id": "arxiv-d-fine-p0187",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4553,7 +3834,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0224",
+      "id": "arxiv-d-fine-p0188",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4572,7 +3853,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0225",
+      "id": "arxiv-d-fine-p0189",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4591,7 +3872,26 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0226",
+      "id": "arxiv-d-fine-p0190",
+      "section": "REFERENCES",
+      "pageNumbers": [
+        13
+      ],
+      "text": "feature imitation. In CVPR, 2019.",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-d-fine-p0191",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4610,7 +3910,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0227",
+      "id": "arxiv-d-fine-p0192",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4629,7 +3929,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0228",
+      "id": "arxiv-d-fine-p0193",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4648,7 +3948,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0229",
+      "id": "arxiv-d-fine-p0194",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4667,7 +3967,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0230",
+      "id": "arxiv-d-fine-p0195",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4686,7 +3986,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0231",
+      "id": "arxiv-d-fine-p0196",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4705,7 +4005,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0232",
+      "id": "arxiv-d-fine-p0197",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4724,7 +4024,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0233",
+      "id": "arxiv-d-fine-p0198",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4743,7 +4043,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0234",
+      "id": "arxiv-d-fine-p0199",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4762,7 +4062,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0235",
+      "id": "arxiv-d-fine-p0200",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4781,7 +4081,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0236",
+      "id": "arxiv-d-fine-p0201",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4800,7 +4100,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0237",
+      "id": "arxiv-d-fine-p0202",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4819,7 +4119,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0238",
+      "id": "arxiv-d-fine-p0203",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4838,7 +4138,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0239",
+      "id": "arxiv-d-fine-p0204",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4857,7 +4157,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0240",
+      "id": "arxiv-d-fine-p0205",
       "section": "REFERENCES",
       "pageNumbers": [
         13
@@ -4876,7 +4176,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0241",
+      "id": "arxiv-d-fine-p0206",
       "section": "REFERENCES",
       "pageNumbers": [
         14
@@ -4895,7 +4195,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0242",
+      "id": "arxiv-d-fine-p0207",
       "section": "REFERENCES",
       "pageNumbers": [
         14
@@ -4914,7 +4214,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0243",
+      "id": "arxiv-d-fine-p0208",
       "section": "A APPENDIX",
       "pageNumbers": [
         15
@@ -4933,7 +4233,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0244",
+      "id": "arxiv-d-fine-p0209",
       "section": "A.1 IMPLEMENTATION DETAILS",
       "pageNumbers": [
         15
@@ -4952,7 +4252,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0245",
+      "id": "arxiv-d-fine-p0210",
       "section": "A.1.1 HYPERPARAMETER CONFIGURATIONS",
       "pageNumbers": [
         15
@@ -4971,7 +4271,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0246",
+      "id": "arxiv-d-fine-p0211",
       "section": "A.1.1 HYPERPARAMETER CONFIGURATIONS",
       "pageNumbers": [
         15
@@ -4990,7 +4290,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0247",
+      "id": "arxiv-d-fine-p0212",
       "section": "A.1.1 HYPERPARAMETER CONFIGURATIONS",
       "pageNumbers": [
         15
@@ -5009,8 +4309,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0248",
-      "section": "Setting D-FINE-X D-FINE-L D-FINE-M D-FINE-S",
+      "id": "arxiv-d-fine-p0213",
+      "section": "A.1.1 HYPERPARAMETER CONFIGURATIONS",
       "pageNumbers": [
         15
       ],
@@ -5025,11 +4325,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0249",
-      "section": "Setting D-FINE-X D-FINE-L D-FINE-M D-FINE-S",
+      "id": "arxiv-d-fine-p0214",
+      "section": "A.1.1 HYPERPARAMETER CONFIGURATIONS",
       "pageNumbers": [
         15
       ],
@@ -5047,7 +4347,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0250",
+      "id": "arxiv-d-fine-p0215",
       "section": "A.1.2 DATASETS SETTINGS",
       "pageNumbers": [
         15
@@ -5066,7 +4366,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0251",
+      "id": "arxiv-d-fine-p0216",
       "section": "A.1.2 DATASETS SETTINGS",
       "pageNumbers": [
         15
@@ -5085,7 +4385,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0252",
+      "id": "arxiv-d-fine-p0217",
       "section": "A.2 VISUALIZATION OF D-FINE PREDICTIONS",
       "pageNumbers": [
         16
@@ -5104,7 +4404,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0253",
+      "id": "arxiv-d-fine-p0218",
       "section": "A.2 VISUALIZATION OF D-FINE PREDICTIONS",
       "pageNumbers": [
         16
@@ -5125,7 +4425,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0254",
+      "id": "arxiv-d-fine-p0219",
       "section": "A.2 VISUALIZATION OF D-FINE PREDICTIONS",
       "pageNumbers": [
         16
@@ -5146,7 +4446,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0255",
+      "id": "arxiv-d-fine-p0220",
       "section": "A.3 COMPARISON WITH LIGHTER DETECTORS",
       "pageNumbers": [
         17
@@ -5165,7 +4465,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0256",
+      "id": "arxiv-d-fine-p0221",
       "section": "A.3 COMPARISON WITH LIGHTER DETECTORS",
       "pageNumbers": [
         17
@@ -5184,7 +4484,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0257",
+      "id": "arxiv-d-fine-p0222",
       "section": "A.3 COMPARISON WITH LIGHTER DETECTORS",
       "pageNumbers": [
         17
@@ -5203,83 +4503,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0258",
-      "section": "A.3 COMPARISON WITH LIGHTER DETECTORS",
-      "pageNumbers": [
-        17
-      ],
-      "text": "Model #Params. GFLOPs Latency (ms) APval APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0259",
-      "section": "50 APval",
-      "pageNumbers": [
-        17
-      ],
-      "text": "50 APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0260",
-      "section": "75 APval",
-      "pageNumbers": [
-        17
-      ],
-      "text": "75 APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0261",
-      "section": "S APval",
-      "pageNumbers": [
-        17
-      ],
-      "text": "S APval",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-d-fine-p0262",
+      "id": "arxiv-d-fine-p0223",
       "section": "M APval",
       "pageNumbers": [
         17
@@ -5298,8 +4522,84 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0263",
-      "section": "M APval",
+      "id": "arxiv-d-fine-p0224",
+      "section": "S APval",
+      "pageNumbers": [
+        17
+      ],
+      "text": "S APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-d-fine-p0225",
+      "section": "75 APval",
+      "pageNumbers": [
+        17
+      ],
+      "text": "75 APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-d-fine-p0226",
+      "section": "50 APval",
+      "pageNumbers": [
+        17
+      ],
+      "text": "50 APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "heading"
+    },
+    {
+      "id": "arxiv-d-fine-p0227",
+      "section": "50 APval",
+      "pageNumbers": [
+        17
+      ],
+      "text": "Model #Params. GFLOPs Latency (ms) APval APval",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-d-fine-p0228",
+      "section": "50 APval",
       "pageNumbers": [
         17
       ],
@@ -5317,8 +4617,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0264",
-      "section": "M APval",
+      "id": "arxiv-d-fine-p0229",
+      "section": "50 APval",
       "pageNumbers": [
         17
       ],
@@ -5336,27 +4636,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0265",
-      "section": "M APval",
-      "pageNumbers": [
-        17
-      ],
-      "text": "End-to-end Real-time Object Detectors (Pretrained on Objects365) RT-DETR-R18 20M 61 4.63 49.2 66.6 53.5 33.2 52.3 64.8 LW-DETR-S 15M 17 3.02 48.0 66.9 51.7 26.8 52.5 65.5 LW-DETR-M 28M 43 5.23 52.6 72.0 56.7 32.6 57.7 70.7 D-FINE-S (Ours) 10.2 25.2 3.49 50.7 67.6 55.1 32.7 54.6 66.5 D-FINE-M (Ours) 19.2 56.6 5.62 55.1 72.6 59.7 37.9 59.4 71.7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-d-fine-p0266",
-      "section": "M APval",
+      "id": "arxiv-d-fine-p0230",
+      "section": "50 APval",
       "pageNumbers": [
         17
       ],
@@ -5374,7 +4655,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0267",
+      "id": "arxiv-d-fine-p0231",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         17
@@ -5393,7 +4674,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-d-fine-p0268",
+      "id": "arxiv-d-fine-p0232",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         17
@@ -5412,7 +4693,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0269",
+      "id": "arxiv-d-fine-p0233",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         17
@@ -5431,7 +4712,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0270",
+      "id": "arxiv-d-fine-p0234",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         18
@@ -5450,7 +4731,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0271",
+      "id": "arxiv-d-fine-p0235",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         18
@@ -5469,7 +4750,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-d-fine-p0272",
+      "id": "arxiv-d-fine-p0236",
       "section": "A.4 CLARIFICATION ON THE INITIAL LAYER REFINEMENT",
       "pageNumbers": [
         18
@@ -5489,726 +4770,6 @@
     }
   ],
   "figures": [
-    {
-      "id": "d-fine-page-1-image-1",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-01-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 1,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-1",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-2",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-3",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-03.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-4",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-04.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-5",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-05.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-6",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-06.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-7",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-07.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-8",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-08.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-9",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-09.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-5-image-10",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-05-image-10.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-1",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-2",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-3",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-03.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-4",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-04.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-5",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-05.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-6",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-06.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-6-image-7",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-06-image-07.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-1",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-2",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-3",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-03.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-4",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-04.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-5",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-05.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-10-image-6",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-10-image-06.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 10,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-1",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-2",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-3",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-03.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-4",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-04.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-5",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-05.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-6",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-06.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-7",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-07.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-8",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-08.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-9",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-09.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-10",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-10.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-11",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-11.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-12",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-12.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-13",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-13.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-14",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-14.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-15",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-15.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "d-fine-page-16-image-16",
-      "number": null,
-      "path": "/papers/demo/d-fine/images/page-16-image-16.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 16,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
     {
       "id": "d-fine-figure-1-page-1",
       "number": 1,
@@ -6240,7 +4801,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Refined Distributions Pr(n)",
+      "section": "4.1 FINE-GRAINED DISTRIBUTION REFINEMENT",
       "pageNumber": 5,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -6258,7 +4819,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Teacher Teacher",
+      "section": "K X",
       "pageNumber": 6,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -6300,19 +4861,134 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "d-fine-table-1-page-7",
+      "number": 1,
+      "path": "/papers/demo/d-fine/images/table-01-page-07.png",
+      "caption": {
+        "en": "Table 1: Performance comparison of various real-time object detectors on COCO val2017.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1 EXPERIMENT SETUP",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-2-page-8",
+      "number": 2,
+      "path": "/papers/demo/d-fine/images/table-02-page-08.png",
+      "caption": {
+        "en": "Table 2: Effectiveness of FDR and GO-LSD across various DETR models on COCO val2017.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2 COMPARISON WITH REAL-TIME DETECTORS",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-3-page-9",
+      "number": 3,
+      "path": "/papers/demo/d-fine/images/table-03-page-09.png",
+      "caption": {
+        "en": "Table 3: Step-by-step modifications from baseline model to D-FINE. Each step shows changes in AP, the number of parameters, latency, and FLOPs.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-4-page-9",
+      "number": 4,
+      "path": "/papers/demo/d-fine/images/table-04-page-09.png",
+      "caption": {
+        "en": "Table 4: Hyperparameter ablation studies on D-FINE-L. ϵ is a very small value. ea, ec indicate that a and c are learnable parameters.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-5-page-9",
+      "number": 5,
+      "path": "/papers/demo/d-fine/images/table-05-page-09.png",
+      "caption": {
+        "en": "Table 5: Distillation methods comparison in terms of performance, training time, and GPU memory usage. GO-LSD achieves the highest APval with minimal additional training cost.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.4.1 THE ROADMAP TO D-FINE",
+      "pageNumber": 9,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-6-page-15",
+      "number": 6,
+      "path": "/papers/demo/d-fine/images/table-06-page-15.png",
+      "caption": {
+        "en": "Table 6: Hyperparameter configurations for different D-FINE models.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A APPENDIX",
+      "pageNumber": 15,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "d-fine-table-7-page-17",
+      "number": 7,
+      "path": "/papers/demo/d-fine/images/table-07-page-17.png",
+      "caption": {
+        "en": "Table 7: Performance comparison of S and M sized real-time object detectors on COCO val2017.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "A.3 COMPARISON WITH LIGHTER DETECTORS",
+      "pageNumber": 17,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 18,
-    "paragraphCount": 193,
-    "figureImageCount": 45,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 0,
+    "paragraphCount": 189,
+    "figureImageCount": 5,
+    "tableCount": 7,
+    "tableTextBlocksSkipped": 14,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:29.056644+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:36.842851+00:00",
+    "tableImageCount": 7,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
   },
   "sourceMetadata": {
     "title": "D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement",
@@ -6333,5 +5009,6 @@
     "paperUrl": "https://arxiv.org/abs/2410.13842v1",
     "pdfUrl": "https://arxiv.org/pdf/2410.13842v1",
     "arxivId": "2410.13842"
-  }
+  },
+  "localPdfUrl": "/papers/demo/d-fine/paper.pdf"
 }

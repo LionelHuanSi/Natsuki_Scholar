@@ -8,6 +8,7 @@
   "paragraphs": [
     "An Analysis of Scale Invariance in Object Detection – SNIP",
     "Bharat Singh Larry S. Davis University of Maryland, College Park",
+    "arXiv:1711.08189v2 [cs.CV] 25 May 2018",
     "Abstract",
     "An analysis of different techniques for recognizing and detecting objects under extreme scale variation is presented. Scale speciﬁc and scale invariant design of detectors are compared by training them with different conﬁgurations of input data. By evaluating the performance of different network architectures for classifying small objects on ImageNet, we show that CNNs are not robust to changes in scale. Based on this analysis, we propose to train and test detectors on the same scales of an imagepyramid. Since small and large objects are difﬁcult to recognize at smaller and larger scales respectively, we present a novel training scheme called Scale Normalization for Image Pyramids (SNIP) which selectively back-propagates the gradients of object instances of different sizes as a function of the image scale. On the COCO dataset, our single model performance is 45.7% and an ensemble of 3 networks obtains an mAP of 48.3%. We use off-the-shelf ImageNet-1000 pre-trained models and only train with bounding box supervision. Our submission won the Best Student Entry in the COCO 2017 challenge. Code will be made available at http://bit.ly/2yXVg4c.",
     "1. Introduction",
@@ -15,9 +16,7 @@
     "Large scale variation across object instances, and especially, the challenge of detecting very small objects stands out as one of the factors behind the difference in performance. Interestingly, the median scale of object instances relative to the image in ImageNet (classiﬁcation) vs COCO",
     "Figure 1. Fraction of RoIs in the dataset vs scale of RoIs relative to the image.",
     "(detection) are 0.554 and 0.106 respectively. Therefore, most object instances in COCO are smaller than 1% of image area! To make matters worse, the scale of the smallest and largest 10% of object instances in COCO is 0.024 and 0.472 respectively (resulting in scale variations of almost 20 times!); see Fig. 1. This variation in scale which a detector needs to handle is enormous and presents an extreme challenge to the scale invariance properties of convolutional neural networks. Moreover, differences in the scale of object instances between classiﬁcation and detection datasets also results in a large domain-shift while ﬁnetuning from a pre-trained classiﬁcation network. In this paper, we ﬁrst provide evidence of these problems and then propose a training scheme called Scale Normalization for Image Pyramids which leads to a state-of-the-art object detector on COCO.",
-    "To alleviate the problems arising from scale variation and small object instances, multiple solutions have been proposed. For example, features from the layers near to the input, referred to as shallow(er) layers, are combined with deeper layers for detecting small object instances [23, 34, 1, 13, 27], dilated/deformable convolution is used to increase receptive ﬁelds for detecting large objects [32, 7, 37, 8], independent predictions at layers of different resolutions are used to capture object instances of different scales [36, 3, 22], context is employed for disambiguation [38, 39, 10], training is performed over a range of scales [7, 8, 15] or, inference is performed on multiple scales of",
-    "arXiv:1711.08189v2 [cs.CV] 25 May 2018",
-    "an image pyramid and predictions are combined using nonmaximum suppression [7, 8, 2, 33].",
+    "To alleviate the problems arising from scale variation and small object instances, multiple solutions have been proposed. For example, features from the layers near to the input, referred to as shallow(er) layers, are combined with deeper layers for detecting small object instances [23, 34, 1, 13, 27], dilated/deformable convolution is used to increase receptive ﬁelds for detecting large objects [32, 7, 37, 8], independent predictions at layers of different resolutions are used to capture object instances of different scales [36, 3, 22], context is employed for disambiguation [38, 39, 10], training is performed over a range of scales [7, 8, 15] or, inference is performed on multiple scales of an image pyramid and predictions are combined using nonmaximum suppression [7, 8, 2, 33].",
     "While these architectural innovations have signiﬁcantly helped to improve object detection, many important issues related to training remain unaddressed:",
     "• Is it critical to upsample images for obtaining good performance for object detection? Even though the typical size of images in detection datasets is 480x640, why is it a common practice to up-sample them to 800x1200? Can we pre-train CNNs with smaller strides on low resolution images from ImageNet and then ﬁne-tune them on detection datasets for detecting small object instances?",
     "• When ﬁne-tuning an object detector from a pre-trained image classiﬁcation model, should the resolution of the training object instances be restricted to a tight range (from 64x64 to 256x256) after appropriately re-scaling the input images, or should all object resolutions (from 16x16 to 800x1000, in the case of COCO) participate in training after up-sampling input images?",
@@ -55,7 +54,6 @@
     "Scale speciﬁc detectors: We trained another detector (1400<80px) at a resolution of 1400x2000 while ignoring all the medium-to-large objects (> 80 pixels, in the original image) to eliminate the deleterious-effects of extremely large objects, Fig 5.2. Unfortunately, it performed significantly worse than even 800all. What happened? We lost a signiﬁcant source of variation in appearance and pose by ignoring medium-to-large objects (about 30% of the total object instances) that hurt performance more than it helped by eliminating extreme scale objects.",
     "Multi-Scale Training (MST): Lastly, we evaluated the common practice of obtaining scale-invariant detectors by using randomly sampled images at multiple resolutions during training, referred to as MST 2 , Fig 5.3. It ensures training instances are observed at many different resolutions, but it also degraded by extremely small and large objects. It performed similar to 800all. We conclude that it is important to train a detector with appropriately scaled objects while capturing as much variation across the objects as possible. In the next section we describe our proposed solution that achieves exactly this and show that it outperforms current",
     "2MST also uses a resolution of 480x800",
-    "1400<80px 800all 1400all MST SNIP 16.4 19.6 19.9 19.5 21.4",
     "Table 1. mAP on Small Objects (smaller than 32x32 pixels) under different training protocols. MST denotes multi-scale training as shown in Fig. 5.3. R-FCN detector with ResNet-50 (see Section 4).",
     "6. Object Detection on an Image Pyramid",
     "Our goal is to combine the best of both approaches i.e. train with maximal variations in appearance and pose while restricting scale to a reasonable range. We achieve this by a novel construct that we refer to as Scale Normalization for Image Pyramids (SNIP). We also discuss details of training object detectors on an image pyramid within the memory limits of current GPUs.",
@@ -71,14 +69,12 @@
     "memory. Our aim is to generate the minimum number of chips (sub-images) of size 1000x1000 which cover all the small objects in the image. This helps in accelerating training as no computation is needed where there are no small objects. For this, we generate 50 randomly positioned chips of size 1000x1000 per image. The chip which covers the maximum number of objects is selected and added to our set of training images. Until all objects in the image are covered, we repeat the sampling and selection process on the remaining objects. Since chips are randomly generated and proposal boxes often have a side on the image boundary, for speeding up the sampling process we snap the chips to image boundaries. We found that, on average, 1.7 chips of size 1000x1000 are generated for images of size 1400x2000. This sampling step is not needed when the image resolution is 800x1200 or 480x640 or when an image does not contain small objects. Random cropping is not the reason why we observe an improvement in performance for our detector. To verify this, we trained ResNet-50 (as it requires less memory) using un-cropped high-resolution images (1400x2000) and did not observe any change in mAP.",
     "7. Datasets and Evaluation",
     "We evaluate our method on the COCO dataset. COCO contains 123,000 images for training and evaluation is performed on 20,288 images in test-dev. Since recall for proposals is not provided by the evaluation server on COCO, we train on 118,000 images and report recall on the remaining 5,000 images (commonly referred to as minival set). Unless speciﬁcally mentioned, the area of small objects is less than 32x32, medium objects range from 32x32 to 96x96 and large objects are greater than 96x96.",
-    "Single scale 34.5 16.3 37.2 47.6 MS Test 35.9 19.5 37.3 48.5 MS Train/Test 35.6 19.5 37.5 47.3 SNIP 37.8 21.4 40.4 50.1",
     "Table 2. MS denotes multi-scale. Single scale is (800,1200). RFCN detector with ResNet-50 (as described in Section 4).",
     "7.1. Training Details",
     "We train Deformable-RFCN [8] as our detector with 3 resolutions, (480, 800), (800, 1200) and (1400,2000), where the ﬁrst value is for the shorter side of the image and the second one is the limit on the maximum size of a side. Training is performed for 7 epochs for the classiﬁer while RPN is trained for 6 epochs. Although it is possible to combine RPN and RCN using alternating training which leads to slight improvement in accuracy [23], we train separate models for RPN and RCN and evaluate their performance independently. This is because it is faster to experiment with different classiﬁcation architectures after proposals are extracted. We use a warmup learning rate of 0.0005 for 1000 iterations after which it is increased to 0.005. Step down is performed at 4.33 epochs for RPN and 5.33 epochs otherwise. For our baselines which did not involve SNIP, we also evaluated their performance after 8 or 9 epochs but observed that results after 7 epochs were best. For the classiﬁer (RCN), on images of resolution (1400,2000), the valid range in the original image (without up/down sampling) is [0, 80], at a resolution of (800,1200) it is [40, 160] and at a resolution of (480,800) it is [120, ∞]. We have an overlap of 40 pixels over adjacent ranges. These ranges were design decisions made during training, based on the consideration that after re-scaling, the resolution of the valid RoIs does not signiﬁcantly differ from the resolution on which the backbone CNN was trained. Since in RPN even a one pixel feature map can generate a proposal we use a validity range of [0,160] at (800,1200) for valid ground truths for RPN. For inference, the validity range for each resolution in RCN is obtained using the minival set. Training RPN is fast so we enable SNIP after the ﬁrst epoch. SNIP doubles the training time per epoch, so we enable it after 3 epochs for training RCN.",
     "7.2. Improving RPN",
     "In detectors like Faster-RCNN/R-FCN, Deformable RFCN, RPN is used for generating region proposals. RPN assigns an anchor as positive only if overlap with a ground truth bounding box is greater than 0.7 3. We found that when using RPN at conv4 with 15 anchors (5 scales - 32,",
     "3If there does not exist a matching anchor, RPN assigns the anchor with the maximum overlap with ground truth bounding box as positive.",
-    "Method AR AR50 AR75 0-25 25-50 50-100 Baseline 57.6 88.7 67.9 67.5 90.1 95.6 + Improved 61.3 89.2 69.8 68.1 91.0 96.7 + SNIP 64.0 92.1 74.7 74.4 95.1 98.0 DPN-92 65.7 92.8 76.3 76.7 95.7 98.2",
     "Table 3. For individual ranges (like 0-25 etc.) recall at 50% overlap is reported because minor localization errors can be ﬁxed in the second stage. First three rows use ResNet-50 as the backbone. Recall is for 900 proposals, as top 300 are taken from each scale.",
     "64, 128, 256, 512, stride 16, 3 aspect ratios), only 30% of the ground truth boxes match this criterion when the image resolution is 800x1200 in COCO. Even if this threshold is changed to 0.5, only 58% of the ground truth boxes have an anchor which matches this criterion. Therefore, for more than 40% of the ground truth boxes, an anchor which has an overlap less than 0.5 is assigned as a positive (or ignored). Since we sample the image at multiple resolutions and back-propagate gradients at the relevant resolution only, this problem is alleviated to some extent. We also concatenate the output of conv4 and conv5 to capture diverse features and use 7 anchor scales. A more careful combination of features with predictions at multiple layers like [23, 13] should provide a further boost in performance.",
     "7.3. Experiments",
@@ -87,10 +83,10 @@
     "D-RFCN [8, 2] ResNet-101 38.4 60.1 41.6 18.5 41.6 52.5 Mask-RCNN [13] ResNext-101 (seg) 39.8 62.3 43.4 22.1 43.2 51.2 D-RFCN [8, 2] ResNet-101 (6 scales) 40.9 62.8 45.0 23.3 43.6 53.3 G-RMI [18] Ensemble 41.6 62.3 45.6 24.0 43.9 55.2 D-RFCN DPN-98 41.2 63.5 45.9 25.7 43.9 52.8 D-RFCN + SNIP (RCN) DPN-98 44.2 65.6 49.7 27.4 47.8 55.8 D-RFCN + SNIP (RCN+RPN) DPN-98 44.7 66.6 50.2 28.5 47.8 55.9 Faster-RCNN + SNIP (RPN) ResNet-101 43.1 65.3 48.1 26.1 45.9 55.2 Faster-RCNN + SNIP (RPN+RCN) ResNet-101 44.4 66.2 49.9 27.3 47.4 56.9 ResNet-101 (ResNet-101 proposals ) 43.4 65.5 48.4 27.2 46.5 54.9 D-RFCN + SNIP DPN-98 (with ﬂip) 45.7 67.3 51.1 29.3 48.8 57.1 Ensemble 48.3 69.7 53.7 31.4 51.6 60.7",
     "Table 4. Comparison with state-of-the-art detectors. (seg) denotes that segmentation masks were also used. We train on train+val and evaluate on test-dev. Unless mentioned, we use 3 scales and DPN-92 proposals. Ablation for SNIP in RPN and RCN is shown.",
     "can correct minor localization errors, but if an object is not covered at all by proposals, it will clearly lead to a miss. Recall for objects greater than 100 pixels at 50% overlap is already close to 100%, so improving average recall for large objects is not that valuable for a detector. Note that SNIP improves recall at 50% overlap by 2.9% compared to our improved baseline. For objects smaller than 25 pixels, the improvement in recall is 6.3%. Using a stronger classiﬁcation network like DPN-92 also improves recall. In last two rows of Table 4, we perform an ablation study with our best model, which uses a DPN-98 classiﬁer and DPN-92 proposals. If we train our improved RPN without SNIP, mAP drops by 1.1% on small objects and 0.5% overall. Note that AP of large objects is not affected as we still use the classiﬁcation model trained with SNIP.",
-    "Finally, we compare with state-of-the-art detectors in Table 4. For these experiments, we use the deformable position sensitive ﬁlters and Soft-NMS. Compared to the single scale deformable R-FCN baseline shown in the ﬁrst line of Table 4, multi-scale training and inference improves overall results by 5% and for small objects by 8.7%! This shows the importance of an image pyramid for object detection. Compared to the best single model method (which uses 6 instead of 3 scales and is also trained end-to-end) based on ResNet-101, we improve performance by 2.5% overall and 3.9% for small objects. We observe that using better backbone architectures further improves the performance of the detector. When SNIP is not used for both the proposals and the classiﬁer, mAP drops by 3.5% for the DPN-98 classiﬁer, as shown in the last row. For the ensemble, DPN-92 proposals are used for all the networks (including ResNet101). Since proposals are shared across all networks, we average the scores and box-predictions for each RoI. During ﬂipping we average the detection scores and bounding box predictions. Finally, Soft-NMS is used to obtain the ﬁnal detections. Iterative bounding-box regression is not",
     "used. All pre-trained models are trained on ImageNet-1000 and COCO segmentation masks are not used. Faster-RCNN was not used in the ensemble. On 100 images, it takes 90 seconds for to perform detection on a Titan X GPU using a ResNet-101 backbone. Speed can be improved with endto-end training (we perform inference for RPN and RCN separately).",
     "We also conducted experiments with the Faster-RCNN detector with deformable convolutions. Since the detector does not have position-sensitive ﬁlters, it is more robust to scale and performs better for large objects. Training it with SNIP still improves performance by 1.3%. Note that we can get an mAP of 44.4% with a single head faster-RCNN without using any feature-pyramid!",
     "8. Conclusion",
+    "Finally, we compare with state-of-the-art detectors in Table 4. For these experiments, we use the deformable position sensitive ﬁlters and Soft-NMS. Compared to the single scale deformable R-FCN baseline shown in the ﬁrst line of Table 4, multi-scale training and inference improves overall results by 5% and for small objects by 8.7%! This shows the importance of an image pyramid for object detection. Compared to the best single model method (which uses 6 instead of 3 scales and is also trained end-to-end) based on ResNet-101, we improve performance by 2.5% overall and 3.9% for small objects. We observe that using better backbone architectures further improves the performance of the detector. When SNIP is not used for both the proposals and the classiﬁer, mAP drops by 3.5% for the DPN-98 classiﬁer, as shown in the last row. For the ensemble, DPN-92 proposals are used for all the networks (including ResNet101). Since proposals are shared across all networks, we average the scores and box-predictions for each RoI. During ﬂipping we average the detection scores and bounding box predictions. Finally, Soft-NMS is used to obtain the ﬁnal detections. Iterative bounding-box regression is not",
     "We presented an analysis of different techniques for recognizing and detecting objects under extreme scale variation, which exposed shortcomings of the current object detection training pipeline. Based on the analysis, a training scheme (SNIP) was proposed to tackle the wide scale spectrum of object instances which participate in training and to reduce the domain-shift for the pre-trained classiﬁcation network. Experimental results on the COCO dataset demonstrated the importance of scale and image-pyramids in object detection. Since we do not need to back-propagate gradients for large objects in high-resolution images, it is possible to reduce the computation performed in a significant portion of the image. We would like to explore this direction in future work.",
     "Acknowledgement We would like to thank Abhishek Sharma for helpful discussions and for improving the presentation of the paper. The research was supported by the Ofﬁce of Naval Research under Grant N000141612713: Visual Common Sense Reasoning for Multi-agent Activity Prediction and Recognition.",
     "References",
@@ -189,6 +185,25 @@
     },
     {
       "id": "arxiv-snip-p0003",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:1711.08189v2 [cs.CV] 25 May 2018",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-snip-p0004",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -207,15 +222,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0004",
+      "id": "arxiv-snip-p0005",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "An analysis of different techniques for recognizing and detecting objects under extreme scale variation is presented. Scale speciﬁc and scale invariant design of detectors are compared by training them with different conﬁgurations of input data. By evaluating the performance of different network architectures for classifying small objects on ImageNet, we show that CNNs are not robust to changes in scale. Based on this analysis, we propose to train and test detectors on the same scales of an imagepyramid. Since small and large objects are difﬁcult to recognize at smaller and larger scales respectively, we present a novel training scheme called Scale Normalization for Image Pyramids (SNIP) which selectively back-propagates the gradients of object instances of different sizes as a function of the image scale. On the COCO dataset, our single model performance is 45.7% and an ensemble of 3 networks obtains an mAP of 48.3%. We use off-the-shelf ImageNet-1000 pre-trained models and only train with bounding box supervision. Our submission won the Best Student Entry in the COCO 2017 challenge. Code will be made available at http://bit.ly/2yXVg4c.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Bài báo phân tích các kỹ thuật phát hiện đối tượng dưới sự biến thiên kích thước cực đoan. Vì vật thể nhỏ khó nhận diện ở ảnh thu nhỏ còn vật thể lớn khó nhận diện ở ảnh phóng to, chúng tôi đề xuất SNIP — chuẩn hóa tỉ lệ cho kim tự tháp ảnh bằng cách lan truyền ngược chọn lọc gradient theo kích thước đối tượng tương ứng từng tỉ lệ.",
+        "ja": "極端なスケール変動下での物体検出手法を分析し、画像スケールに応じて適正サイズの物体の勾配のみを選択的に逆伝播させる学習手法SNIPを提案する。"
       },
       "explanation": {
         "vi": null,
@@ -226,7 +241,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0005",
+      "id": "arxiv-snip-p0006",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -245,7 +260,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0006",
+      "id": "arxiv-snip-p0007",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -264,7 +279,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0007",
+      "id": "arxiv-snip-p0008",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -283,7 +298,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0008",
+      "id": "arxiv-snip-p0009",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -304,7 +319,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0009",
+      "id": "arxiv-snip-p0010",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -325,31 +340,13 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0010",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "To alleviate the problems arising from scale variation and small object instances, multiple solutions have been proposed. For example, features from the layers near to the input, referred to as shallow(er) layers, are combined with deeper layers for detecting small object instances [23, 34, 1, 13, 27], dilated/deformable convolution is used to increase receptive ﬁelds for detecting large objects [32, 7, 37, 8], independent predictions at layers of different resolutions are used to capture object instances of different scales [36, 3, 22], context is employed for disambiguation [38, 39, 10], training is performed over a range of scales [7, 8, 15] or, inference is performed on multiple scales of",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-snip-p0011",
       "section": "1. Introduction",
       "pageNumbers": [
-        1
+        1,
+        2
       ],
-      "text": "arXiv:1711.08189v2 [cs.CV] 25 May 2018",
+      "text": "To alleviate the problems arising from scale variation and small object instances, multiple solutions have been proposed. For example, features from the layers near to the input, referred to as shallow(er) layers, are combined with deeper layers for detecting small object instances [23, 34, 1, 13, 27], dilated/deformable convolution is used to increase receptive ﬁelds for detecting large objects [32, 7, 37, 8], independent predictions at layers of different resolutions are used to capture object instances of different scales [36, 3, 22], context is employed for disambiguation [38, 39, 10], training is performed over a range of scales [7, 8, 15] or, inference is performed on multiple scales of an image pyramid and predictions are combined using nonmaximum suppression [7, 8, 2, 33].",
       "translations": {
         "vi": null,
         "ja": null
@@ -368,7 +365,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "an image pyramid and predictions are combined using nonmaximum suppression [7, 8, 2, 33].",
+      "text": "While these architectural innovations have signiﬁcantly helped to improve object detection, many important issues related to training remain unaddressed:",
       "translations": {
         "vi": null,
         "ja": null
@@ -387,7 +384,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "While these architectural innovations have signiﬁcantly helped to improve object detection, many important issues related to training remain unaddressed:",
+      "text": "• Is it critical to upsample images for obtaining good performance for object detection? Even though the typical size of images in detection datasets is 480x640, why is it a common practice to up-sample them to 800x1200? Can we pre-train CNNs with smaller strides on low resolution images from ImageNet and then ﬁne-tune them on detection datasets for detecting small object instances?",
       "translations": {
         "vi": null,
         "ja": null
@@ -406,7 +403,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "• Is it critical to upsample images for obtaining good performance for object detection? Even though the typical size of images in detection datasets is 480x640, why is it a common practice to up-sample them to 800x1200? Can we pre-train CNNs with smaller strides on low resolution images from ImageNet and then ﬁne-tune them on detection datasets for detecting small object instances?",
+      "text": "• When ﬁne-tuning an object detector from a pre-trained image classiﬁcation model, should the resolution of the training object instances be restricted to a tight range (from 64x64 to 256x256) after appropriately re-scaling the input images, or should all object resolutions (from 16x16 to 800x1000, in the case of COCO) participate in training after up-sampling input images?",
       "translations": {
         "vi": null,
         "ja": null
@@ -425,7 +422,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "• When ﬁne-tuning an object detector from a pre-trained image classiﬁcation model, should the resolution of the training object instances be restricted to a tight range (from 64x64 to 256x256) after appropriately re-scaling the input images, or should all object resolutions (from 16x16 to 800x1000, in the case of COCO) participate in training after up-sampling input images?",
+      "text": "We design controlled experiments on ImageNet and COCO to seek answers to these questions. In Section 3, we study the effect of scale variation by examining the performance of existing networks for ImageNet classiﬁcation when images of different scales are provided as input. We also make minor modiﬁcations to the CNN architecture for classifying images of different scales. These experiments reveal the importance of up-sampling for small object detection. To analyze the effect of scale variation on object detection, we train and compare the performance of scalespeciﬁc and scale invariant detector designs in Section 5. For scale-speciﬁc detectors, variation in scale is handled by training separate detectors - one for each scale range. Moreover, training the detector on similar scale object instances as the pre-trained classiﬁcation networks helps to reduce the domain shift for the pre-trained classiﬁcation network. But, scale-speciﬁc designs also reduce the number of training samples per scale, which degrades performance. On the other hand, training a single object detector with all training samples makes the learning task signiﬁcantly harder because the network needs to learn ﬁlters for detecting object instances over a wide range of scales.",
       "translations": {
         "vi": null,
         "ja": null
@@ -444,7 +441,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "We design controlled experiments on ImageNet and COCO to seek answers to these questions. In Section 3, we study the effect of scale variation by examining the performance of existing networks for ImageNet classiﬁcation when images of different scales are provided as input. We also make minor modiﬁcations to the CNN architecture for classifying images of different scales. These experiments reveal the importance of up-sampling for small object detection. To analyze the effect of scale variation on object detection, we train and compare the performance of scalespeciﬁc and scale invariant detector designs in Section 5. For scale-speciﬁc detectors, variation in scale is handled by training separate detectors - one for each scale range. Moreover, training the detector on similar scale object instances as the pre-trained classiﬁcation networks helps to reduce the domain shift for the pre-trained classiﬁcation network. But, scale-speciﬁc designs also reduce the number of training samples per scale, which degrades performance. On the other hand, training a single object detector with all training samples makes the learning task signiﬁcantly harder because the network needs to learn ﬁlters for detecting object instances over a wide range of scales.",
+      "text": "Based on these observations, in Section 6 we present a novel training paradigm, which we refer to as Scale Normalization for Image Pyramids (SNIP), that beneﬁts from reducing scale-variation during training but without paying the penalty of reduced training samples. Scale-invariance is achieved using an image-pyramid (instead of a scaleinvariant detector), which contains normalized input representations of object instances in one of the scales in the image-pyramid. To minimize the domain shift for the classiﬁcation network during training, we only back-propagate",
       "translations": {
         "vi": null,
         "ja": null
@@ -463,7 +460,7 @@
       "pageNumbers": [
         2
       ],
-      "text": "Based on these observations, in Section 6 we present a novel training paradigm, which we refer to as Scale Normalization for Image Pyramids (SNIP), that beneﬁts from reducing scale-variation during training but without paying the penalty of reduced training samples. Scale-invariance is achieved using an image-pyramid (instead of a scaleinvariant detector), which contains normalized input representations of object instances in one of the scales in the image-pyramid. To minimize the domain shift for the classiﬁcation network during training, we only back-propagate",
+      "text": "gradients for RoIs/anchors that have a resolution close to that of the pre-trained CNN. Since we train on each scale in the pyramid with the above constraint, SNIP effectively utilizes all the object instances available during training. The proposed approach is generic and can be plugged into the training pipeline of different problems like instancesegmentation, pose-estimation, spatio-temporal action detection - wherever the “objects” of interest manifest large scale variations.",
       "translations": {
         "vi": null,
         "ja": null
@@ -482,25 +479,6 @@
       "pageNumbers": [
         2
       ],
-      "text": "gradients for RoIs/anchors that have a resolution close to that of the pre-trained CNN. Since we train on each scale in the pyramid with the above constraint, SNIP effectively utilizes all the object instances available during training. The proposed approach is generic and can be plugged into the training pipeline of different problems like instancesegmentation, pose-estimation, spatio-temporal action detection - wherever the “objects” of interest manifest large scale variations.",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-snip-p0019",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        2
-      ],
       "text": "Contrary to the popular belief that deep neural networks can learn to cope with large variations in scale given enough training data, we show that SNIP offers signiﬁcant improvements (3.5%) over traditional object detection training paradigms. Our ensemble with a Deformable-RFCN backbone obtains an mAP of 69.7% at 50% overlap, which is an improvement of 7.4% over the state-of-the-art on the COCO dataset.",
       "translations": {
         "vi": null,
@@ -515,7 +493,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0020",
+      "id": "arxiv-snip-p0019",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -534,7 +512,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0021",
+      "id": "arxiv-snip-p0020",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -553,7 +531,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0022",
+      "id": "arxiv-snip-p0021",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -572,7 +550,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0023",
+      "id": "arxiv-snip-p0022",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -591,7 +569,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0024",
+      "id": "arxiv-snip-p0023",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -612,7 +590,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0025",
+      "id": "arxiv-snip-p0024",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -633,7 +611,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0026",
+      "id": "arxiv-snip-p0025",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -652,7 +630,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0027",
+      "id": "arxiv-snip-p0026",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -673,7 +651,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0028",
+      "id": "arxiv-snip-p0027",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         3
@@ -692,7 +670,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0029",
+      "id": "arxiv-snip-p0028",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         3
@@ -711,7 +689,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0030",
+      "id": "arxiv-snip-p0029",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         3
@@ -733,7 +711,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0031",
+      "id": "arxiv-snip-p0030",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         3
@@ -752,7 +730,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0032",
+      "id": "arxiv-snip-p0031",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         3
@@ -771,7 +749,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0033",
+      "id": "arxiv-snip-p0032",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         4
@@ -792,7 +770,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0034",
+      "id": "arxiv-snip-p0033",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         4
@@ -814,7 +792,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0035",
+      "id": "arxiv-snip-p0034",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         4
@@ -836,7 +814,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0036",
+      "id": "arxiv-snip-p0035",
       "section": "3. Image Classiﬁcation at Multiple Scales",
       "pageNumbers": [
         4
@@ -855,7 +833,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0037",
+      "id": "arxiv-snip-p0036",
       "section": "4. Background",
       "pageNumbers": [
         4
@@ -874,7 +852,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0038",
+      "id": "arxiv-snip-p0037",
       "section": "4. Background",
       "pageNumbers": [
         4
@@ -893,7 +871,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0039",
+      "id": "arxiv-snip-p0038",
       "section": "4. Background",
       "pageNumbers": [
         4
@@ -912,7 +890,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0040",
+      "id": "arxiv-snip-p0039",
       "section": "4. Background",
       "pageNumbers": [
         4
@@ -931,7 +909,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0041",
+      "id": "arxiv-snip-p0040",
       "section": "4. Background",
       "pageNumbers": [
         4
@@ -950,8 +928,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0042",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0041",
+      "section": "4. Background",
       "pageNumbers": [
         4
       ],
@@ -966,11 +944,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0043",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0042",
+      "section": "4. Background",
       "pageNumbers": [
         4
       ],
@@ -988,8 +966,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0044",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0043",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1009,8 +987,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0045",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0044",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1028,8 +1006,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0046",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0045",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1049,8 +1027,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0047",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0046",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1070,8 +1048,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0048",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0047",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1091,8 +1069,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0049",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0048",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1110,27 +1088,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0050",
-      "section": "5. Data Variation or Correct Scale?",
-      "pageNumbers": [
-        5
-      ],
-      "text": "1400<80px 800all 1400all MST SNIP 16.4 19.6 19.9 19.5 21.4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-snip-p0051",
-      "section": "5. Data Variation or Correct Scale?",
+      "id": "arxiv-snip-p0049",
+      "section": "4. Background",
       "pageNumbers": [
         5
       ],
@@ -1150,7 +1109,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0052",
+      "id": "arxiv-snip-p0050",
       "section": "6. Object Detection on an Image Pyramid",
       "pageNumbers": [
         5
@@ -1169,7 +1128,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0053",
+      "id": "arxiv-snip-p0051",
       "section": "6. Object Detection on an Image Pyramid",
       "pageNumbers": [
         5
@@ -1188,7 +1147,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0054",
+      "id": "arxiv-snip-p0052",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         5
@@ -1207,7 +1166,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0055",
+      "id": "arxiv-snip-p0053",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         5
@@ -1226,7 +1185,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0056",
+      "id": "arxiv-snip-p0054",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         6
@@ -1247,7 +1206,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0057",
+      "id": "arxiv-snip-p0055",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         6
@@ -1266,7 +1225,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0058",
+      "id": "arxiv-snip-p0056",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         6
@@ -1285,7 +1244,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0059",
+      "id": "arxiv-snip-p0057",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         6
@@ -1306,7 +1265,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0060",
+      "id": "arxiv-snip-p0058",
       "section": "6.1. Scale Normalization for Image Pyramids",
       "pageNumbers": [
         6
@@ -1325,7 +1284,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0061",
+      "id": "arxiv-snip-p0059",
       "section": "6.2. Sampling Sub-Images",
       "pageNumbers": [
         6
@@ -1344,7 +1303,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0062",
+      "id": "arxiv-snip-p0060",
       "section": "6.2. Sampling Sub-Images",
       "pageNumbers": [
         6
@@ -1363,7 +1322,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0063",
+      "id": "arxiv-snip-p0061",
       "section": "6.2. Sampling Sub-Images",
       "pageNumbers": [
         6
@@ -1382,7 +1341,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0064",
+      "id": "arxiv-snip-p0062",
       "section": "7. Datasets and Evaluation",
       "pageNumbers": [
         6
@@ -1401,7 +1360,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0065",
+      "id": "arxiv-snip-p0063",
       "section": "7. Datasets and Evaluation",
       "pageNumbers": [
         6
@@ -1420,26 +1379,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0066",
-      "section": "7. Datasets and Evaluation",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Single scale 34.5 16.3 37.2 47.6 MS Test 35.9 19.5 37.3 48.5 MS Train/Test 35.6 19.5 37.5 47.3 SNIP 37.8 21.4 40.4 50.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-snip-p0067",
+      "id": "arxiv-snip-p0064",
       "section": "7. Datasets and Evaluation",
       "pageNumbers": [
         7
@@ -1458,7 +1398,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0068",
+      "id": "arxiv-snip-p0065",
       "section": "7.1. Training Details",
       "pageNumbers": [
         7
@@ -1477,7 +1417,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0069",
+      "id": "arxiv-snip-p0066",
       "section": "7.1. Training Details",
       "pageNumbers": [
         7
@@ -1496,7 +1436,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0070",
+      "id": "arxiv-snip-p0067",
       "section": "7.2. Improving RPN",
       "pageNumbers": [
         7
@@ -1515,7 +1455,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0071",
+      "id": "arxiv-snip-p0068",
       "section": "7.2. Improving RPN",
       "pageNumbers": [
         7
@@ -1534,7 +1474,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0072",
+      "id": "arxiv-snip-p0069",
       "section": "7.2. Improving RPN",
       "pageNumbers": [
         7
@@ -1553,26 +1493,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0073",
-      "section": "7.2. Improving RPN",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Method AR AR50 AR75 0-25 25-50 50-100 Baseline 57.6 88.7 67.9 67.5 90.1 95.6 + Improved 61.3 89.2 69.8 68.1 91.0 96.7 + SNIP 64.0 92.1 74.7 74.4 95.1 98.0 DPN-92 65.7 92.8 76.3 76.7 95.7 98.2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-snip-p0074",
+      "id": "arxiv-snip-p0070",
       "section": "7.2. Improving RPN",
       "pageNumbers": [
         7
@@ -1591,7 +1512,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0075",
+      "id": "arxiv-snip-p0071",
       "section": "7.2. Improving RPN",
       "pageNumbers": [
         7
@@ -1610,7 +1531,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0076",
+      "id": "arxiv-snip-p0072",
       "section": "7.3. Experiments",
       "pageNumbers": [
         7
@@ -1629,7 +1550,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0077",
+      "id": "arxiv-snip-p0073",
       "section": "7.3. Experiments",
       "pageNumbers": [
         7
@@ -1648,7 +1569,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0078",
+      "id": "arxiv-snip-p0074",
       "section": "7.3. Experiments",
       "pageNumbers": [
         7
@@ -1667,7 +1588,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0079",
+      "id": "arxiv-snip-p0075",
       "section": "7.3. Experiments",
       "pageNumbers": [
         8
@@ -1686,7 +1607,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0080",
+      "id": "arxiv-snip-p0076",
       "section": "7.3. Experiments",
       "pageNumbers": [
         8
@@ -1705,7 +1626,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0081",
+      "id": "arxiv-snip-p0077",
       "section": "7.3. Experiments",
       "pageNumbers": [
         8
@@ -1724,26 +1645,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0082",
-      "section": "7.3. Experiments",
-      "pageNumbers": [
-        8
-      ],
-      "text": "Finally, we compare with state-of-the-art detectors in Table 4. For these experiments, we use the deformable position sensitive ﬁlters and Soft-NMS. Compared to the single scale deformable R-FCN baseline shown in the ﬁrst line of Table 4, multi-scale training and inference improves overall results by 5% and for small objects by 8.7%! This shows the importance of an image pyramid for object detection. Compared to the best single model method (which uses 6 instead of 3 scales and is also trained end-to-end) based on ResNet-101, we improve performance by 2.5% overall and 3.9% for small objects. We observe that using better backbone architectures further improves the performance of the detector. When SNIP is not used for both the proposals and the classiﬁer, mAP drops by 3.5% for the DPN-98 classiﬁer, as shown in the last row. For the ensemble, DPN-92 proposals are used for all the networks (including ResNet101). Since proposals are shared across all networks, we average the scores and box-predictions for each RoI. During ﬂipping we average the detection scores and bounding box predictions. Finally, Soft-NMS is used to obtain the ﬁnal detections. Iterative bounding-box regression is not",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-snip-p0083",
+      "id": "arxiv-snip-p0078",
       "section": "7.3. Experiments",
       "pageNumbers": [
         8
@@ -1762,7 +1664,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0084",
+      "id": "arxiv-snip-p0079",
       "section": "7.3. Experiments",
       "pageNumbers": [
         8
@@ -1781,7 +1683,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0085",
+      "id": "arxiv-snip-p0080",
       "section": "8. Conclusion",
       "pageNumbers": [
         8
@@ -1800,7 +1702,26 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0086",
+      "id": "arxiv-snip-p0081",
+      "section": "8. Conclusion",
+      "pageNumbers": [
+        8
+      ],
+      "text": "Finally, we compare with state-of-the-art detectors in Table 4. For these experiments, we use the deformable position sensitive ﬁlters and Soft-NMS. Compared to the single scale deformable R-FCN baseline shown in the ﬁrst line of Table 4, multi-scale training and inference improves overall results by 5% and for small objects by 8.7%! This shows the importance of an image pyramid for object detection. Compared to the best single model method (which uses 6 instead of 3 scales and is also trained end-to-end) based on ResNet-101, we improve performance by 2.5% overall and 3.9% for small objects. We observe that using better backbone architectures further improves the performance of the detector. When SNIP is not used for both the proposals and the classiﬁer, mAP drops by 3.5% for the DPN-98 classiﬁer, as shown in the last row. For the ensemble, DPN-92 proposals are used for all the networks (including ResNet101). Since proposals are shared across all networks, we average the scores and box-predictions for each RoI. During ﬂipping we average the detection scores and bounding box predictions. Finally, Soft-NMS is used to obtain the ﬁnal detections. Iterative bounding-box regression is not",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-snip-p0082",
       "section": "8. Conclusion",
       "pageNumbers": [
         8
@@ -1819,7 +1740,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0087",
+      "id": "arxiv-snip-p0083",
       "section": "8. Conclusion",
       "pageNumbers": [
         8
@@ -1838,7 +1759,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0088",
+      "id": "arxiv-snip-p0084",
       "section": "References",
       "pageNumbers": [
         9
@@ -1857,7 +1778,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-snip-p0089",
+      "id": "arxiv-snip-p0085",
       "section": "References",
       "pageNumbers": [
         9
@@ -1876,7 +1797,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0090",
+      "id": "arxiv-snip-p0086",
       "section": "References",
       "pageNumbers": [
         9
@@ -1895,7 +1816,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0091",
+      "id": "arxiv-snip-p0087",
       "section": "References",
       "pageNumbers": [
         9
@@ -1914,7 +1835,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0092",
+      "id": "arxiv-snip-p0088",
       "section": "References",
       "pageNumbers": [
         9
@@ -1933,7 +1854,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0093",
+      "id": "arxiv-snip-p0089",
       "section": "References",
       "pageNumbers": [
         9
@@ -1952,7 +1873,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0094",
+      "id": "arxiv-snip-p0090",
       "section": "References",
       "pageNumbers": [
         9
@@ -1971,7 +1892,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0095",
+      "id": "arxiv-snip-p0091",
       "section": "References",
       "pageNumbers": [
         9
@@ -1990,7 +1911,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0096",
+      "id": "arxiv-snip-p0092",
       "section": "References",
       "pageNumbers": [
         9
@@ -2009,7 +1930,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0097",
+      "id": "arxiv-snip-p0093",
       "section": "References",
       "pageNumbers": [
         9
@@ -2028,7 +1949,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0098",
+      "id": "arxiv-snip-p0094",
       "section": "References",
       "pageNumbers": [
         9
@@ -2047,7 +1968,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0099",
+      "id": "arxiv-snip-p0095",
       "section": "References",
       "pageNumbers": [
         9
@@ -2066,7 +1987,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0100",
+      "id": "arxiv-snip-p0096",
       "section": "References",
       "pageNumbers": [
         9
@@ -2085,7 +2006,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0101",
+      "id": "arxiv-snip-p0097",
       "section": "References",
       "pageNumbers": [
         9
@@ -2104,7 +2025,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0102",
+      "id": "arxiv-snip-p0098",
       "section": "References",
       "pageNumbers": [
         9
@@ -2123,7 +2044,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0103",
+      "id": "arxiv-snip-p0099",
       "section": "References",
       "pageNumbers": [
         9
@@ -2142,7 +2063,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0104",
+      "id": "arxiv-snip-p0100",
       "section": "References",
       "pageNumbers": [
         9
@@ -2161,7 +2082,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0105",
+      "id": "arxiv-snip-p0101",
       "section": "References",
       "pageNumbers": [
         9
@@ -2180,7 +2101,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0106",
+      "id": "arxiv-snip-p0102",
       "section": "References",
       "pageNumbers": [
         9
@@ -2199,7 +2120,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0107",
+      "id": "arxiv-snip-p0103",
       "section": "References",
       "pageNumbers": [
         9
@@ -2218,7 +2139,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0108",
+      "id": "arxiv-snip-p0104",
       "section": "References",
       "pageNumbers": [
         9
@@ -2237,7 +2158,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0109",
+      "id": "arxiv-snip-p0105",
       "section": "References",
       "pageNumbers": [
         9
@@ -2256,7 +2177,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0110",
+      "id": "arxiv-snip-p0106",
       "section": "References",
       "pageNumbers": [
         9
@@ -2275,7 +2196,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0111",
+      "id": "arxiv-snip-p0107",
       "section": "References",
       "pageNumbers": [
         9
@@ -2294,7 +2215,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0112",
+      "id": "arxiv-snip-p0108",
       "section": "References",
       "pageNumbers": [
         9
@@ -2313,7 +2234,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0113",
+      "id": "arxiv-snip-p0109",
       "section": "References",
       "pageNumbers": [
         9
@@ -2332,7 +2253,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0114",
+      "id": "arxiv-snip-p0110",
       "section": "References",
       "pageNumbers": [
         9
@@ -2351,7 +2272,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0115",
+      "id": "arxiv-snip-p0111",
       "section": "References",
       "pageNumbers": [
         9
@@ -2370,7 +2291,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0116",
+      "id": "arxiv-snip-p0112",
       "section": "References",
       "pageNumbers": [
         9
@@ -2389,7 +2310,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0117",
+      "id": "arxiv-snip-p0113",
       "section": "References",
       "pageNumbers": [
         9
@@ -2408,7 +2329,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0118",
+      "id": "arxiv-snip-p0114",
       "section": "References",
       "pageNumbers": [
         9
@@ -2427,7 +2348,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0119",
+      "id": "arxiv-snip-p0115",
       "section": "References",
       "pageNumbers": [
         10
@@ -2446,7 +2367,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0120",
+      "id": "arxiv-snip-p0116",
       "section": "References",
       "pageNumbers": [
         10
@@ -2465,7 +2386,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0121",
+      "id": "arxiv-snip-p0117",
       "section": "References",
       "pageNumbers": [
         10
@@ -2484,7 +2405,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0122",
+      "id": "arxiv-snip-p0118",
       "section": "References",
       "pageNumbers": [
         10
@@ -2503,7 +2424,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0123",
+      "id": "arxiv-snip-p0119",
       "section": "References",
       "pageNumbers": [
         10
@@ -2522,7 +2443,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-snip-p0124",
+      "id": "arxiv-snip-p0120",
       "section": "References",
       "pageNumbers": [
         10
@@ -2542,114 +2463,6 @@
     }
   ],
   "figures": [
-    {
-      "id": "snip-page-1-image-1",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-01-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 1,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "snip-page-3-image-1",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-03-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 3,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "snip-page-3-image-2",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-03-image-02.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 3,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "snip-page-4-image-1",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-04-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 4,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "snip-page-5-image-1",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-05-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 5,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "snip-page-6-image-1",
-      "number": null,
-      "path": "/papers/demo/snip/images/page-06-image-01.jpg",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 6,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
     {
       "id": "snip-figure-1-page-1",
       "number": 1,
@@ -2735,7 +2548,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "5. Data Variation or Correct Scale?",
+      "section": "4. Background",
       "pageNumber": 5,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -2759,19 +2572,90 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "snip-table-1-page-5",
+      "number": 1,
+      "path": "/papers/demo/snip/images/table-01-page-05.png",
+      "caption": {
+        "en": "Table 1. mAP on Small Objects (smaller than 32x32 pixels) under different training protocols. MST denotes multi-scale training as shown in Fig. 5.3. R-FCN detector with ResNet-50 (see Section 4).",
+        "vi": null,
+        "ja": null
+      },
+      "section": "4. Background",
+      "pageNumber": 5,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "snip-table-3-page-7",
+      "number": 3,
+      "path": "/papers/demo/snip/images/table-03-page-07.png",
+      "caption": {
+        "en": "Table 3. For individual ranges (like 0-25 etc.) recall at 50% overlap is reported because minor localization errors can be ﬁxed in the second stage. First three rows use ResNet-50 as the backbone. Recall is for 900 proposals, as top 300 are taken from each scale.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "7. Datasets and Evaluation",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "snip-table-2-page-7",
+      "number": 2,
+      "path": "/papers/demo/snip/images/table-02-page-07.png",
+      "caption": {
+        "en": "Table 2. MS denotes multi-scale. Single scale is (800,1200). RFCN detector with ResNet-50 (as described in Section 4).",
+        "vi": null,
+        "ja": null
+      },
+      "section": "7. Datasets and Evaluation",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "snip-table-4-page-8",
+      "number": 4,
+      "path": "/papers/demo/snip/images/table-04-page-08.png",
+      "caption": {
+        "en": "Table 4. Comparison with state-of-the-art detectors. (seg) denotes that segmentation masks were also used. We train on train+val and evaluate on test-dev. Unless mentioned, we use 3 scales and DPN-92 proposals. Ablation for SNIP in RPN and RCN is shown.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "7.3. Experiments",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 10,
-    "paragraphCount": 109,
-    "figureImageCount": 12,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 2,
+    "paragraphCount": 106,
+    "figureImageCount": 6,
+    "tableCount": 4,
+    "tableTextBlocksSkipped": 5,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:33.862076+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:38.659196+00:00",
+    "tableImageCount": 4,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4
+    ]
   },
   "sourceMetadata": {
     "title": "An Analysis of Scale Invariance in Object Detection - SNIP",
@@ -2788,5 +2672,6 @@
     "paperUrl": "https://arxiv.org/abs/1711.08189v2",
     "pdfUrl": "https://arxiv.org/pdf/1711.08189v2",
     "arxivId": "1711.08189"
-  }
+  },
+  "localPdfUrl": "/papers/demo/snip/paper.pdf"
 }

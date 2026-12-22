@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
-import { IconArrowLeft, IconArrowRight, IconChevronRight, IconCopy, IconTree } from "@/components/Icons";
+import React, { useEffect, useRef, useState } from "react";
+import { IconArrowLeft, IconSliders, IconTree } from "@/components/Icons";
 import { InteractiveKeywordTree } from "@/components/InteractiveKeywordTree";
 import { FilterBar } from "@/components/app/FilterBar";
-import { TermCard } from "@/components/app/TermCard";
-import { PaperList } from "@/components/app/PaperList";
-import { copyText } from "@/components/app/CopyButton";
+import { HoverPreviewCard, type HoverTarget } from "@/components/app/HoverPreviewCard";
 import type { AcademicPaper } from "@/models/AcademicPaper";
 import type { KeywordNode } from "@/models/KeywordNode";
 import type { ResearchTopicData } from "@/repositories/ResearchTopicRepository";
-import { DEFAULT_FILTERS, recommendPapers, type FilteredKeyword, type KeywordFilters } from "@/services/FilterService";
-import { fmt, type UiStrings } from "@/i18n/ui";
+import { DEFAULT_FILTERS, isFilterActive, type FilteredKeyword, type KeywordFilters } from "@/services/FilterService";
+import type { UiStrings } from "@/i18n/ui";
 
 interface KeywordMapScreenProps {
   topic: ResearchTopicData;
@@ -20,19 +18,20 @@ interface KeywordMapScreenProps {
   onFiltersChange: (filters: KeywordFilters) => void;
   collapsed: Set<string>;
   onToggleCollapse: (id: string) => void;
-  onSetCollapsed: (ids: string[]) => void;
   selectedKeyword: KeywordNode | null;
   activePaperId?: string;
-  loadingPaperId: string | null;
   onSelectKeyword: (keyword: KeywordNode) => void;
   onReadPaper: (paper: AcademicPaper, keyword: KeywordNode) => void;
   onBack: () => void;
-  onOpenWorkspace: () => void;
   lang: "vi" | "ja";
   s: UiStrings;
 }
 
-/** Màn hình 2: Bản đồ từ khóa + bảng giải thích thuật ngữ và bài báo đề xuất. */
+/**
+ * Màn hình 2 — Bản đồ từ khóa tối giản:
+ * - Thanh trên chỉ giữ Quay lại | Tên chủ đề hiện tại | Bộ lọc.
+ * - Cây 3 cấp chiếm vùng chính, bên phải là thẻ xem trước gọn khi rê chuột (không thanh cuộn, không chữ hướng dẫn).
+ */
 export const KeywordMapScreen: React.FC<KeywordMapScreenProps> = ({
   topic,
   items,
@@ -40,56 +39,85 @@ export const KeywordMapScreen: React.FC<KeywordMapScreenProps> = ({
   onFiltersChange,
   collapsed,
   onToggleCollapse,
-  onSetCollapsed,
   selectedKeyword,
   activePaperId,
-  loadingPaperId,
   onSelectKeyword,
   onReadPaper,
   onBack,
-  onOpenWorkspace,
   lang,
   s,
 }) => {
-  const [showReason, setShowReason] = useState(true);
-  const paperCount = items.reduce((n, item) => n + item.papers.length, 0);
-  const visibleSelected = selectedKeyword && items.some((item) => item.node.id === selectedKeyword.id) ? selectedKeyword : null;
-  const recommended = visibleSelected ? recommendPapers(visibleSelected, filters) : [];
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  const uniquePaperIds = new Set(items.flatMap((item) => item.papers.map((p) => p.id)));
+  const paperCount = uniquePaperIds.size;
+  const filterActive = isFilterActive(filters);
+  const topicTitle = lang === "ja" && topic.titleJa ? topic.titleJa : topic.title;
+
+  useEffect(() => {
+    setHoverTarget(null);
+  }, [topic.key]);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) setFilterOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFilterOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [filterOpen]);
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between gap-4 shrink-0">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-medium">
-          <IconArrowLeft size={14} />
-          <span>{lang === "ja" ? "テーマ設定に戻る" : "Quay lại khởi tạo"}</span>
-        </button>
-        <div className="flex items-center gap-2 text-[11px]">
-          <button type="button" onClick={() => onSetCollapsed([])} className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:text-slate-900">
-            {s.map.expandAll}
-          </button>
+    <div className="h-full flex flex-col relative overflow-hidden">
+      <div className="h-12 px-4 md:px-5 flex items-center justify-between gap-3 shrink-0 bg-slate-50/95 border-b border-slate-200/80">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => onSetCollapsed(topic.keywords.map((kw) => kw.id))}
-            className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:text-slate-900"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-medium shrink-0"
           >
-            {s.map.collapseAll}
+            <IconArrowLeft size={14} />
+            <span className="hidden sm:inline">{lang === "ja" ? "戻る" : "Quay lại"}</span>
           </button>
+          <span className="h-4 w-px bg-slate-200 shrink-0" />
+          <span className="text-xs font-medium text-slate-700 truncate">{topicTitle}</span>
+        </div>
+
+        <div className="relative shrink-0" ref={filterRef}>
           <button
             type="button"
-            onClick={onOpenWorkspace}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800"
+            onClick={() => setFilterOpen((v) => !v)}
+            aria-expanded={filterOpen}
+            className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition ${
+              filterOpen || filterActive
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+            }`}
           >
-            {s.map.openWorkspace}
-            <IconArrowRight size={12} />
+            <IconSliders size={13} />
+            <span>{s.map.filterBtn}</span>
+            {filterActive && !filterOpen && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+            )}
           </button>
+          {filterOpen && (
+            <div className="absolute right-0 top-full mt-2 z-40 w-[300px] shadow-xl rounded-xl animate-fade-in">
+              <FilterBar filters={filters} onChange={onFiltersChange} s={s} compact />
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="px-6 pb-3 shrink-0">
-        <FilterBar filters={filters} onChange={onFiltersChange} s={s} summary={fmt(s.filter.showing, { k: items.length, p: paperCount })} />
-      </div>
-
-      <div className="flex-1 min-h-0 px-6 pb-5 flex gap-4">
+      <div className="flex-1 min-h-0 p-3 md:p-4 flex gap-3 md:gap-4 overflow-hidden">
         <div className="flex-1 min-w-0 h-full">
           {items.length === 0 ? (
             <div className="h-full bg-white border border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center text-center p-8">
@@ -112,12 +140,14 @@ export const KeywordMapScreen: React.FC<KeywordMapScreenProps> = ({
                   items={items}
                   collapsed={collapsed}
                   onToggleCollapse={onToggleCollapse}
-                  selectedKeywordId={visibleSelected?.id}
+                  selectedKeywordId={selectedKeyword?.id}
                   selectedPaperId={activePaperId}
                   language={lang}
                   s={s}
                   onSelectKeyword={onSelectKeyword}
                   onSelectPaper={onReadPaper}
+                  onHoverKeyword={(kw, count) => setHoverTarget(kw ? { kind: "keyword", keyword: kw, paperCount: count } : null)}
+                  onHoverPaper={(paper, kw) => setHoverTarget(paper && kw ? { kind: "paper", paper, keyword: kw } : null)}
                   height={height}
                 />
               )}
@@ -125,99 +155,26 @@ export const KeywordMapScreen: React.FC<KeywordMapScreenProps> = ({
           )}
         </div>
 
-        <aside className="w-[380px] shrink-0 h-full overflow-y-auto space-y-3 pr-1" aria-label={s.term.title}>
-          {!visibleSelected ? (
-            <div className="h-full border border-dashed border-slate-300 rounded-2xl flex items-center justify-center text-center p-6 text-xs text-slate-500">
-              {s.map.selectKeywordHint}
-            </div>
-          ) : (
-            <>
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-700">{visibleSelected.getLevel(lang)}</span>
-                  <span className="ml-auto text-[10px] font-mono font-semibold text-slate-700">
-                    {visibleSelected.relevanceScore}% {s.term.relevance}
-                  </span>
-                </div>
-                <h2 className="text-base font-semibold text-slate-900 leading-snug">{visibleSelected.labelEn}</h2>
-                <p className="text-xs text-slate-500 mt-0.5">{visibleSelected.getLabel(lang)}</p>
-              </div>
-
-              <TermCard keyword={visibleSelected} lang={lang} s={s} />
-
-              <div className="bg-white border border-slate-200 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setShowReason((v) => !v)}
-                  className="w-full flex items-center justify-between px-4 py-2.5 text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-600"
-                  aria-expanded={showReason}
-                >
-                  <span>{s.term.why}</span>
-                  <IconChevronRight size={13} className={`transition-transform ${showReason ? "rotate-90" : ""}`} />
-                </button>
-                {showReason && (
-                  <div className="px-4 pb-4 space-y-3 text-[12px] leading-relaxed text-slate-700">
-                    <p>{visibleSelected.getSelectionReason(lang) || visibleSelected.getExplanation(lang)}</p>
-                    {visibleSelected.getAcademicContext(lang) && (
-                      <div>
-                        <h4 className="text-[10px] font-mono uppercase text-slate-500 font-semibold mb-0.5">{s.term.context}</h4>
-                        <p>{visibleSelected.getAcademicContext(lang)}</p>
-                      </div>
-                    )}
-                    {visibleSelected.searchQuery && (
-                      <div>
-                        <h4 className="text-[10px] font-mono uppercase text-slate-500 font-semibold mb-1">{s.term.query}</h4>
-                        <div className="flex items-start gap-2">
-                          <code className="flex-1 text-[10px] font-mono bg-slate-50 border border-slate-200 rounded p-2 text-slate-700 break-words">
-                            {visibleSelected.searchQuery}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => void copyText(visibleSelected.searchQuery)}
-                            className="p-1.5 rounded border border-slate-200 text-slate-500 hover:text-slate-900"
-                            title={lang === "ja" ? "コピー" : "Sao chép"}
-                          >
-                            <IconCopy size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-2 px-0.5">
-                  <h3 className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-700">{s.papers.title}</h3>
-                  <span className="text-[10px] text-slate-400">{s.papers.sortedBy}</span>
-                </div>
-                <PaperList
-                  keyword={visibleSelected}
-                  papers={recommended}
-                  activePaperId={activePaperId}
-                  loadingPaperId={loadingPaperId}
-                  lang={lang}
-                  s={s}
-                  onRead={(paper) => onReadPaper(paper, visibleSelected)}
-                  onClearFilter={() => onFiltersChange(DEFAULT_FILTERS)}
-                />
-              </div>
-            </>
-          )}
-        </aside>
+        <HoverPreviewCard
+          topic={topic}
+          branchCount={items.length}
+          paperCount={paperCount}
+          target={hoverTarget}
+          lang={lang}
+          s={s}
+        />
       </div>
     </div>
   );
 };
 
-/** Đo chiều cao khả dụng để canvas cây lấp đầy màn hình. */
 const TreeSizer: React.FC<{ children: (height: number) => React.ReactNode }> = ({ children }) => {
   const ref = React.useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(600);
+  const [height, setHeight] = useState(580);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setHeight(Math.max(420, el.clientHeight)));
+    const observer = new ResizeObserver(() => setHeight(Math.max(400, el.clientHeight)));
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

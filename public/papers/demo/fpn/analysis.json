@@ -9,16 +9,17 @@
     "Feature Pyramid Networks for Object Detection",
     "Tsung-Yi Lin1,2, Piotr Doll´ar1, Ross Girshick1, Kaiming He1, Bharath Hariharan1, and Serge Belongie2",
     "1Facebook AI Research (FAIR) 2Cornell University and Cornell Tech",
+    "arXiv:1612.03144v2 [cs.CV] 19 Apr 2017",
     "Abstract",
     "Feature pyramids are a basic component in recognition systems for detecting objects at different scales. But recent deep learning object detectors have avoided pyramid representations, in part because they are compute and memory intensive. In this paper, we exploit the inherent multi-scale, pyramidal hierarchy of deep convolutional networks to construct feature pyramids with marginal extra cost. A topdown architecture with lateral connections is developed for building high-level semantic feature maps at all scales. This architecture, called a Feature Pyramid Network (FPN), shows signiﬁcant improvement as a generic feature extractor in several applications. Using FPN in a basic Faster R-CNN system, our method achieves state-of-the-art singlemodel results on the COCO detection benchmark without bells and whistles, surpassing all existing single-model entries including those from the COCO 2016 challenge winners. In addition, our method can run at 6 FPS on a GPU and thus is a practical and accurate solution to multi-scale object detection. Code will be made publicly available.",
     "1. Introduction",
     "Recognizing objects at vastly different scales is a fundamental challenge in computer vision. Feature pyramids built upon image pyramids (for short we call these featurized image pyramids) form the basis of a standard solution [1] (Fig. 1(a)). These pyramids are scale-invariant in the sense that an object’s scale change is offset by shifting its level in the pyramid. Intuitively, this property enables a model to detect objects across a large range of scales by scanning the model over both positions and pyramid levels.",
     "Featurized image pyramids were heavily used in the era of hand-engineered features [5, 25]. They were so critical that object detectors like DPM [7] required dense scale sampling to achieve good results (e.g., 10 scales per octave). For recognition tasks, engineered features have",
+    "(a) Featurized image pyramid",
+    "(c) Pyramidal feature hierarchy",
     "Figure 1. (a) Using an image pyramid to build a feature pyramid. Features are computed on each of the image scales independently, which is slow. (b) Recent detection systems have opted to use only single scale features for faster detection. (c) An alternative is to reuse the pyramidal feature hierarchy computed by a ConvNet as if it were a featurized image pyramid. (d) Our proposed Feature Pyramid Network (FPN) is fast like (b) and (c), but more accurate. In this ﬁgure, feature maps are indicate by blue outlines and thicker outlines denote semantically stronger features.",
     "largely been replaced with features computed by deep convolutional networks (ConvNets) [19, 20]. Aside from being capable of representing higher-level semantics, ConvNets are also more robust to variance in scale and thus facilitate recognition from features computed on a single input scale [15, 11, 29] (Fig. 1(b)). But even with this robustness, pyramids are still needed to get the most accurate results. All recent top entries in the ImageNet [33] and COCO [21] detection challenges use multi-scale testing on featurized image pyramids (e.g., [16, 35]). The principle advantage of featurizing each level of an image pyramid is that it produces a multi-scale feature representation in which all levels are semantically strong, including the high-resolution levels.",
-    "Nevertheless, featurizing each level of an image pyramid has obvious limitations. Inference time increases considerably (e.g., by four times [11]), making this approach impractical for real applications. Moreover, training deep",
-    "arXiv:1612.03144v2 [cs.CV] 19 Apr 2017",
-    "networks end-to-end on an image pyramid is infeasible in terms of memory, and so, if exploited, image pyramids are used only at test time [15, 11, 16, 35], which creates an inconsistency between train/test-time inference. For these reasons, Fast and Faster R-CNN [11, 29] opt to not use featurized image pyramids under default settings.",
+    "Nevertheless, featurizing each level of an image pyramid has obvious limitations. Inference time increases considerably (e.g., by four times [11]), making this approach impractical for real applications. Moreover, training deep networks end-to-end on an image pyramid is infeasible in terms of memory, and so, if exploited, image pyramids are used only at test time [15, 11, 16, 35], which creates an inconsistency between train/test-time inference. For these reasons, Fast and Faster R-CNN [11, 29] opt to not use featurized image pyramids under default settings.",
     "However, image pyramids are not the only way to compute a multi-scale feature representation. A deep ConvNet computes a feature hierarchy layer by layer, and with subsampling layers the feature hierarchy has an inherent multiscale, pyramidal shape. This in-network feature hierarchy produces feature maps of different spatial resolutions, but introduces large semantic gaps caused by different depths. The high-resolution maps have low-level features that harm their representational capacity for object recognition.",
     "The Single Shot Detector (SSD) [22] is one of the ﬁrst attempts at using a ConvNet’s pyramidal feature hierarchy as if it were a featurized image pyramid (Fig. 1(c)). Ideally, the SSD-style pyramid would reuse the multi-scale feature maps from different layers computed in the forward pass and thus come free of cost. But to avoid using low-level features SSD foregoes reusing already computed layers and instead builds the pyramid starting from high up in the network (e.g., conv4 3 of VGG nets [36]) and then by adding several new layers. Thus it misses the opportunity to reuse the higher-resolution maps of the feature hierarchy. We show that these are important for detecting small objects.",
     "The goal of this paper is to naturally leverage the pyramidal shape of a ConvNet’s feature hierarchy while creating a feature pyramid that has strong semantics at all scales. To achieve this goal, we rely on an architecture that combines low-resolution, semantically strong features with high-resolution, semantically weak features via a top-down pathway and lateral connections (Fig. 1(d)). The result is a feature pyramid that has rich semantics at all levels and is built quickly from a single input image scale. In other words, we show how to create in-network feature pyramids that can be used to replace featurized image pyramids without sacriﬁcing representational power, speed, or memory.",
@@ -78,7 +79,6 @@
     "How important are pyramid representations? Instead of resorting to pyramid representations, one can attach the head to the highest-resolution, strongly semantic feature maps of P2 (i.e., the ﬁnest level in our pyramids). Similar to the single-scale baselines, we assign all anchors to the P2 feature map. This variant (Table 1(f)) is better than the baseline but inferior to our approach. RPN is a sliding window detector with a ﬁxed window size, so scanning over pyramid levels can increase its robustness to scale variance.",
     "In addition, we note that using P2 alone leads to more anchors (750k, Table 1(f)) caused by its large spatial resolution. This result suggests that a larger number of anchors is not sufﬁcient in itself to improve accuracy.",
     "RPN feature # anchors lateral? top-down? AR100 AR1k AR1k",
-    "l (a) baseline on conv4 C4 47k 36.1 48.3 32.0 58.7 62.2 (b) baseline on conv5 C5 12k 36.3 44.9 25.3 55.5 64.2 (c) FPN {Pk} 200k ✓ ✓ 44.0 56.3 44.9 63.4 66.2 Ablation experiments follow: (d) bottom-up pyramid {Pk} 200k ✓ 37.4 49.5 30.5 59.9 68.0 (e) top-down pyramid, w/o lateral {Pk} 200k ✓ 34.5 46.1 26.5 57.4 64.7 (f) only ﬁnest level P2 750k ✓ ✓ 38.4 51.3 35.1 59.7 67.6",
     "Table 1. Bounding box proposal results using RPN [29], evaluated on the COCO minival set. All models are trained on trainval35k. The columns “lateral” and “top-down” denote the presence of lateral and top-down connections, respectively. The column “feature” denotes the feature maps on which the heads are attached. All results are based on ResNet-50 and share the same hyper-parameters.",
     "Fast R-CNN proposals feature head lateral? top-down? AP@0.5 AP APs APm APl (a) baseline on conv4 RPN, {Pk} C4 conv5 54.7 31.9 15.7 36.5 45.5 (b) baseline on conv5 RPN, {Pk} C5 2fc 52.9 28.8 11.9 32.4 43.4 (c) FPN RPN, {Pk} {Pk} 2fc ✓ ✓ 56.9 33.9 17.8 37.7 45.8 Ablation experiments follow: (d) bottom-up pyramid RPN, {Pk} {Pk} 2fc ✓ 44.9 24.9 10.9 24.4 38.5 (e) top-down pyramid, w/o lateral RPN, {Pk} {Pk} 2fc ✓ 54.0 31.3 13.3 35.2 45.3 (f) only ﬁnest level RPN, {Pk} P2 2fc ✓ ✓ 56.3 33.4 17.3 37.3 45.6",
     "Table 2. Object detection results using Fast R-CNN [11] on a ﬁxed set of proposals (RPN, {Pk}, Table 1(c)), evaluated on the COCO minival set. Models are trained on the trainval35k set. All results are based on ResNet-50 and share the same hyper-parameters.",
@@ -119,8 +119,6 @@
     "Our method is a generic pyramid representation and can be used in applications other than object detection. In this section we use FPNs to generate segmentation proposals, following the DeepMask/SharpMask framework [27, 28].",
     "DeepMask/SharpMask were trained on image crops for predicting instance segments and object/non-object scores. At inference time, these models are run convolutionally to generate dense proposals in an image. To generate segments at multiple scales, image pyramids are necessary [27, 28].",
     "It is easy to adapt FPN to generate mask proposals. We use a fully convolutional setup for both training and inference. We construct our feature pyramid as in Sec. 5.1 and set d = 128. On top of each level of the feature pyramid, we apply a small 5×5 MLP to predict 14×14 masks and object scores in a fully convolutional fashion, see Fig. 4. Additionally, motivated by the use of 2 scales per octave in the image pyramid of [27, 28], we use a second MLP of input size 7×7 to handle half octaves. The two MLPs play a similar role as anchors in RPN. The architecture is trained end-to-end; full implementation details are given in the appendix.",
-    "image pyramid AR ARs ARm ARl time (s) DeepMask [27] ✓ 37.1 15.8 50.1 54.9 0.49 SharpMask [28] ✓ 39.8 17.4 53.1 59.1 0.77 InstanceFCN [4] ✓ 39.2 – – – 1.50†",
-    "FPN Mask Results: single MLP [5×5] 43.4 32.5 49.2 53.7 0.15 single MLP [7×7] 43.5 30.0 49.6 57.8 0.19 dual MLP [5×5, 7×7] 45.7 31.9 51.5 60.8 0.24 + 2x mask resolution 46.7 31.7 53.1 63.2 0.25 + 2x train schedule 48.1 32.6 54.2 65.6 0.25",
     "Table 6. Instance segmentation proposals evaluated on the ﬁrst 5k COCO val images. All models are trained on the train set. DeepMask, SharpMask, and FPN use ResNet-50 while InstanceFCN uses VGG-16. DeepMask and SharpMask performance is computed with models available from https://github. com/facebookresearch/deepmask (both are the ‘zoom’ variants). †Runtimes are measured on an NVIDIA M40 GPU, except the InstanceFCN timing which is based on the slower K40.",
     "6.1. Segmentation Proposal Results",
     "Results are shown in Table 6. We report segment AR and segment AR on small, medium, and large objects, always for 1000 proposals. Our baseline FPN model with a single 5×5 MLP achieves an AR of 43.4. Switching to a slightly larger 7×7 MLP leaves accuracy largely unchanged. Using both MLPs together increases accuracy to 45.7 AR. Increasing mask output size from 14×14 to 28×28 increases AR another point (larger sizes begin to degrade accuracy). Finally, doubling the training iterations increases AR to 48.1.",
@@ -203,7 +201,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-fpn-p0001",
-      "section": "Feature Pyramid Networks for Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -218,11 +216,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-fpn-p0002",
-      "section": "Feature Pyramid Networks for Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -241,7 +239,7 @@
     },
     {
       "id": "arxiv-fpn-p0003",
-      "section": "Feature Pyramid Networks for Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -260,6 +258,25 @@
     },
     {
       "id": "arxiv-fpn-p0004",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:1612.03144v2 [cs.CV] 19 Apr 2017",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-fpn-p0005",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -278,15 +295,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0005",
+      "id": "arxiv-fpn-p0006",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "Feature pyramids are a basic component in recognition systems for detecting objects at different scales. But recent deep learning object detectors have avoided pyramid representations, in part because they are compute and memory intensive. In this paper, we exploit the inherent multi-scale, pyramidal hierarchy of deep convolutional networks to construct feature pyramids with marginal extra cost. A topdown architecture with lateral connections is developed for building high-level semantic feature maps at all scales. This architecture, called a Feature Pyramid Network (FPN), shows signiﬁcant improvement as a generic feature extractor in several applications. Using FPN in a basic Faster R-CNN system, our method achieves state-of-the-art singlemodel results on the COCO detection benchmark without bells and whistles, surpassing all existing single-model entries including those from the COCO 2016 challenge winners. In addition, our method can run at 6 FPS on a GPU and thus is a practical and accurate solution to multi-scale object detection. Code will be made publicly available.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Kim tự tháp đặc trưng là thành phần nền tảng để nhận dạng vật thể đa tỉ lệ. Chúng tôi khai thác cấu trúc phân tầng kim tự tháp vốn có của mạng tích chập sâu để xây dựng Mạng Kim tự tháp Đặc trưng (FPN) qua đường nối từ trên xuống (top-down) và liên kết ngang (lateral connections), giúp tăng vọt độ chính xác phát hiện vật thể nhỏ với chi phí phát sinh rất thấp.",
+        "ja": "特徴ピラミッドは多様なスケールの物体検出に不可欠である。深層CNN本来の階層構造とトップダウン経路・横方向結合を用いたFeature Pyramid Network（FPN）により、わずかな追加コストで微小物体検出を大幅改善した。"
       },
       "explanation": {
         "vi": null,
@@ -297,7 +314,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0006",
+      "id": "arxiv-fpn-p0007",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -316,7 +333,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0007",
+      "id": "arxiv-fpn-p0008",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -337,7 +354,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0008",
+      "id": "arxiv-fpn-p0009",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -356,7 +373,45 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0009",
+      "id": "arxiv-fpn-p0010",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "(a) Featurized image pyramid",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-fpn-p0011",
+      "section": "1. Introduction",
+      "pageNumbers": [
+        1
+      ],
+      "text": "(c) Pyramidal feature hierarchy",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-fpn-p0012",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -377,7 +432,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0010",
+      "id": "arxiv-fpn-p0013",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -398,50 +453,13 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0011",
+      "id": "arxiv-fpn-p0014",
       "section": "1. Introduction",
       "pageNumbers": [
-        1
-      ],
-      "text": "Nevertheless, featurizing each level of an image pyramid has obvious limitations. Inference time increases considerably (e.g., by four times [11]), making this approach impractical for real applications. Moreover, training deep",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-fpn-p0012",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "arXiv:1612.03144v2 [cs.CV] 19 Apr 2017",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-fpn-p0013",
-      "section": "1. Introduction",
-      "pageNumbers": [
+        1,
         2
       ],
-      "text": "networks end-to-end on an image pyramid is infeasible in terms of memory, and so, if exploited, image pyramids are used only at test time [15, 11, 16, 35], which creates an inconsistency between train/test-time inference. For these reasons, Fast and Faster R-CNN [11, 29] opt to not use featurized image pyramids under default settings.",
+      "text": "Nevertheless, featurizing each level of an image pyramid has obvious limitations. Inference time increases considerably (e.g., by four times [11]), making this approach impractical for real applications. Moreover, training deep networks end-to-end on an image pyramid is infeasible in terms of memory, and so, if exploited, image pyramids are used only at test time [15, 11, 16, 35], which creates an inconsistency between train/test-time inference. For these reasons, Fast and Faster R-CNN [11, 29] opt to not use featurized image pyramids under default settings.",
       "translations": {
         "vi": null,
         "ja": null
@@ -455,7 +473,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0014",
+      "id": "arxiv-fpn-p0015",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -474,7 +492,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0015",
+      "id": "arxiv-fpn-p0016",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -495,7 +513,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0016",
+      "id": "arxiv-fpn-p0017",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -516,7 +534,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0017",
+      "id": "arxiv-fpn-p0018",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -537,7 +555,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0018",
+      "id": "arxiv-fpn-p0019",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -556,7 +574,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0019",
+      "id": "arxiv-fpn-p0020",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -577,7 +595,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0020",
+      "id": "arxiv-fpn-p0021",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -596,7 +614,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0021",
+      "id": "arxiv-fpn-p0022",
       "section": "1. Introduction",
       "pageNumbers": [
         2
@@ -615,7 +633,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0022",
+      "id": "arxiv-fpn-p0023",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -634,7 +652,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0023",
+      "id": "arxiv-fpn-p0024",
       "section": "2. Related Work",
       "pageNumbers": [
         2
@@ -653,7 +671,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0024",
+      "id": "arxiv-fpn-p0025",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -672,7 +690,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0025",
+      "id": "arxiv-fpn-p0026",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -691,7 +709,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0026",
+      "id": "arxiv-fpn-p0027",
       "section": "2. Related Work",
       "pageNumbers": [
         3
@@ -712,7 +730,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0027",
+      "id": "arxiv-fpn-p0028",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -731,7 +749,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0028",
+      "id": "arxiv-fpn-p0029",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -750,7 +768,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0029",
+      "id": "arxiv-fpn-p0030",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -769,7 +787,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0030",
+      "id": "arxiv-fpn-p0031",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -790,7 +808,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0031",
+      "id": "arxiv-fpn-p0032",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -809,7 +827,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0032",
+      "id": "arxiv-fpn-p0033",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -828,7 +846,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0033",
+      "id": "arxiv-fpn-p0034",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -847,7 +865,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0034",
+      "id": "arxiv-fpn-p0035",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -866,7 +884,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0035",
+      "id": "arxiv-fpn-p0036",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         3
@@ -887,7 +905,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0036",
+      "id": "arxiv-fpn-p0037",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         4
@@ -906,7 +924,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0037",
+      "id": "arxiv-fpn-p0038",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         4
@@ -925,7 +943,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0038",
+      "id": "arxiv-fpn-p0039",
       "section": "3. Feature Pyramid Networks",
       "pageNumbers": [
         4
@@ -944,7 +962,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0039",
+      "id": "arxiv-fpn-p0040",
       "section": "4. Applications",
       "pageNumbers": [
         4
@@ -963,7 +981,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0040",
+      "id": "arxiv-fpn-p0041",
       "section": "4. Applications",
       "pageNumbers": [
         4
@@ -982,7 +1000,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0041",
+      "id": "arxiv-fpn-p0042",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1001,7 +1019,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0042",
+      "id": "arxiv-fpn-p0043",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1020,7 +1038,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0043",
+      "id": "arxiv-fpn-p0044",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1039,7 +1057,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0044",
+      "id": "arxiv-fpn-p0045",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1058,7 +1076,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0045",
+      "id": "arxiv-fpn-p0046",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1077,7 +1095,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0046",
+      "id": "arxiv-fpn-p0047",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1096,7 +1114,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0047",
+      "id": "arxiv-fpn-p0048",
       "section": "4.1. Feature Pyramid Networks for RPN",
       "pageNumbers": [
         4
@@ -1115,7 +1133,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0048",
+      "id": "arxiv-fpn-p0049",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1134,7 +1152,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0049",
+      "id": "arxiv-fpn-p0050",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1153,7 +1171,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0050",
+      "id": "arxiv-fpn-p0051",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1172,7 +1190,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0051",
+      "id": "arxiv-fpn-p0052",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1191,7 +1209,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0052",
+      "id": "arxiv-fpn-p0053",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1210,7 +1228,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0053",
+      "id": "arxiv-fpn-p0054",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         4
@@ -1229,7 +1247,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0054",
+      "id": "arxiv-fpn-p0055",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         5
@@ -1248,7 +1266,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0055",
+      "id": "arxiv-fpn-p0056",
       "section": "4.2. Feature Pyramid Networks for Fast R-CNN",
       "pageNumbers": [
         5
@@ -1267,7 +1285,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0056",
+      "id": "arxiv-fpn-p0057",
       "section": "5. Experiments on Object Detection",
       "pageNumbers": [
         5
@@ -1286,7 +1304,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0057",
+      "id": "arxiv-fpn-p0058",
       "section": "5. Experiments on Object Detection",
       "pageNumbers": [
         5
@@ -1305,7 +1323,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0058",
+      "id": "arxiv-fpn-p0059",
       "section": "5. Experiments on Object Detection",
       "pageNumbers": [
         5
@@ -1324,7 +1342,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0059",
+      "id": "arxiv-fpn-p0060",
       "section": "5.1. Region Proposal with RPN",
       "pageNumbers": [
         5
@@ -1343,7 +1361,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0060",
+      "id": "arxiv-fpn-p0061",
       "section": "5.1. Region Proposal with RPN",
       "pageNumbers": [
         5
@@ -1362,7 +1380,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0061",
+      "id": "arxiv-fpn-p0062",
       "section": "5.1. Region Proposal with RPN",
       "pageNumbers": [
         5
@@ -1381,7 +1399,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0062",
+      "id": "arxiv-fpn-p0063",
       "section": "5.1. Region Proposal with RPN",
       "pageNumbers": [
         5
@@ -1400,7 +1418,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0063",
+      "id": "arxiv-fpn-p0064",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1419,7 +1437,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0064",
+      "id": "arxiv-fpn-p0065",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1438,7 +1456,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0065",
+      "id": "arxiv-fpn-p0066",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1457,7 +1475,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0066",
+      "id": "arxiv-fpn-p0067",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1476,7 +1494,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0067",
+      "id": "arxiv-fpn-p0068",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1497,7 +1515,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0068",
+      "id": "arxiv-fpn-p0069",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1518,7 +1536,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0069",
+      "id": "arxiv-fpn-p0070",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1537,7 +1555,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0070",
+      "id": "arxiv-fpn-p0071",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1556,7 +1574,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0071",
+      "id": "arxiv-fpn-p0072",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         5
@@ -1575,31 +1593,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0072",
-      "section": "5.1.1 Ablation Experiments",
-      "pageNumbers": [
-        6
-      ],
-      "text": "RPN feature # anchors lateral? top-down? AR100 AR1k AR1k",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-fpn-p0073",
       "section": "5.1.1 Ablation Experiments",
       "pageNumbers": [
         6
       ],
-      "text": "l (a) baseline on conv4 C4 47k 36.1 48.3 32.0 58.7 62.2 (b) baseline on conv5 C5 12k 36.3 44.9 25.3 55.5 64.2 (c) FPN {Pk} 200k ✓ ✓ 44.0 56.3 44.9 63.4 66.2 Ablation experiments follow: (d) bottom-up pyramid {Pk} 200k ✓ 37.4 49.5 30.5 59.9 68.0 (e) top-down pyramid, w/o lateral {Pk} 200k ✓ 34.5 46.1 26.5 57.4 64.7 (f) only ﬁnest level P2 750k ✓ ✓ 38.4 51.3 35.1 59.7 67.6",
+      "text": "RPN feature # anchors lateral? top-down? AR100 AR1k AR1k",
       "translations": {
         "vi": null,
         "ja": null
@@ -2382,44 +2381,6 @@
       "pageNumbers": [
         8
       ],
-      "text": "image pyramid AR ARs ARm ARl time (s) DeepMask [27] ✓ 37.1 15.8 50.1 54.9 0.49 SharpMask [28] ✓ 39.8 17.4 53.1 59.1 0.77 InstanceFCN [4] ✓ 39.2 – – – 1.50†",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-fpn-p0115",
-      "section": "6. Extensions: Segmentation Proposals",
-      "pageNumbers": [
-        8
-      ],
-      "text": "FPN Mask Results: single MLP [5×5] 43.4 32.5 49.2 53.7 0.15 single MLP [7×7] 43.5 30.0 49.6 57.8 0.19 dual MLP [5×5, 7×7] 45.7 31.9 51.5 60.8 0.24 + 2x mask resolution 46.7 31.7 53.1 63.2 0.25 + 2x train schedule 48.1 32.6 54.2 65.6 0.25",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-fpn-p0116",
-      "section": "6. Extensions: Segmentation Proposals",
-      "pageNumbers": [
-        8
-      ],
       "text": "Table 6. Instance segmentation proposals evaluated on the ﬁrst 5k COCO val images. All models are trained on the train set. DeepMask, SharpMask, and FPN use ResNet-50 while InstanceFCN uses VGG-16. DeepMask and SharpMask performance is computed with models available from https://github. com/facebookresearch/deepmask (both are the ‘zoom’ variants). †Runtimes are measured on an NVIDIA M40 GPU, except the InstanceFCN timing which is based on the slower K40.",
       "translations": {
         "vi": null,
@@ -2434,7 +2395,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0117",
+      "id": "arxiv-fpn-p0115",
       "section": "6.1. Segmentation Proposal Results",
       "pageNumbers": [
         8
@@ -2453,7 +2414,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0118",
+      "id": "arxiv-fpn-p0116",
       "section": "6.1. Segmentation Proposal Results",
       "pageNumbers": [
         8
@@ -2472,7 +2433,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0119",
+      "id": "arxiv-fpn-p0117",
       "section": "6.1. Segmentation Proposal Results",
       "pageNumbers": [
         8
@@ -2491,7 +2452,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0120",
+      "id": "arxiv-fpn-p0118",
       "section": "6.1. Segmentation Proposal Results",
       "pageNumbers": [
         8
@@ -2510,7 +2471,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0121",
+      "id": "arxiv-fpn-p0119",
       "section": "6.1. Segmentation Proposal Results",
       "pageNumbers": [
         8
@@ -2529,7 +2490,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0122",
+      "id": "arxiv-fpn-p0120",
       "section": "7. Conclusion",
       "pageNumbers": [
         8
@@ -2548,7 +2509,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0123",
+      "id": "arxiv-fpn-p0121",
       "section": "7. Conclusion",
       "pageNumbers": [
         8
@@ -2567,7 +2528,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0124",
+      "id": "arxiv-fpn-p0122",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2586,7 +2547,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0125",
+      "id": "arxiv-fpn-p0123",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2607,7 +2568,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0126",
+      "id": "arxiv-fpn-p0124",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2626,7 +2587,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0127",
+      "id": "arxiv-fpn-p0125",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2645,7 +2606,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0128",
+      "id": "arxiv-fpn-p0126",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2664,7 +2625,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0129",
+      "id": "arxiv-fpn-p0127",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2683,7 +2644,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0130",
+      "id": "arxiv-fpn-p0128",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2702,7 +2663,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0131",
+      "id": "arxiv-fpn-p0129",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2721,7 +2682,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0132",
+      "id": "arxiv-fpn-p0130",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2740,7 +2701,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0133",
+      "id": "arxiv-fpn-p0131",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2759,7 +2720,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0134",
+      "id": "arxiv-fpn-p0132",
       "section": "A. Implementation of Segmentation Proposals",
       "pageNumbers": [
         9
@@ -2778,7 +2739,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0135",
+      "id": "arxiv-fpn-p0133",
       "section": "References",
       "pageNumbers": [
         9
@@ -2797,7 +2758,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-fpn-p0136",
+      "id": "arxiv-fpn-p0134",
       "section": "References",
       "pageNumbers": [
         9
@@ -2816,7 +2777,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0137",
+      "id": "arxiv-fpn-p0135",
       "section": "References",
       "pageNumbers": [
         9
@@ -2835,7 +2796,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0138",
+      "id": "arxiv-fpn-p0136",
       "section": "References",
       "pageNumbers": [
         9
@@ -2854,7 +2815,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0139",
+      "id": "arxiv-fpn-p0137",
       "section": "References",
       "pageNumbers": [
         9
@@ -2873,7 +2834,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0140",
+      "id": "arxiv-fpn-p0138",
       "section": "References",
       "pageNumbers": [
         9
@@ -2892,7 +2853,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0141",
+      "id": "arxiv-fpn-p0139",
       "section": "References",
       "pageNumbers": [
         9
@@ -2911,7 +2872,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0142",
+      "id": "arxiv-fpn-p0140",
       "section": "References",
       "pageNumbers": [
         9
@@ -2930,7 +2891,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0143",
+      "id": "arxiv-fpn-p0141",
       "section": "References",
       "pageNumbers": [
         9
@@ -2949,7 +2910,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0144",
+      "id": "arxiv-fpn-p0142",
       "section": "References",
       "pageNumbers": [
         9
@@ -2968,7 +2929,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0145",
+      "id": "arxiv-fpn-p0143",
       "section": "References",
       "pageNumbers": [
         9
@@ -2987,7 +2948,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0146",
+      "id": "arxiv-fpn-p0144",
       "section": "References",
       "pageNumbers": [
         9
@@ -3006,7 +2967,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0147",
+      "id": "arxiv-fpn-p0145",
       "section": "References",
       "pageNumbers": [
         9
@@ -3025,7 +2986,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0148",
+      "id": "arxiv-fpn-p0146",
       "section": "References",
       "pageNumbers": [
         9
@@ -3044,7 +3005,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0149",
+      "id": "arxiv-fpn-p0147",
       "section": "References",
       "pageNumbers": [
         9
@@ -3063,7 +3024,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0150",
+      "id": "arxiv-fpn-p0148",
       "section": "References",
       "pageNumbers": [
         9
@@ -3082,7 +3043,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0151",
+      "id": "arxiv-fpn-p0149",
       "section": "References",
       "pageNumbers": [
         10
@@ -3101,7 +3062,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0152",
+      "id": "arxiv-fpn-p0150",
       "section": "References",
       "pageNumbers": [
         10
@@ -3120,7 +3081,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0153",
+      "id": "arxiv-fpn-p0151",
       "section": "References",
       "pageNumbers": [
         10
@@ -3139,7 +3100,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0154",
+      "id": "arxiv-fpn-p0152",
       "section": "References",
       "pageNumbers": [
         10
@@ -3158,7 +3119,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0155",
+      "id": "arxiv-fpn-p0153",
       "section": "References",
       "pageNumbers": [
         10
@@ -3177,7 +3138,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0156",
+      "id": "arxiv-fpn-p0154",
       "section": "References",
       "pageNumbers": [
         10
@@ -3196,7 +3157,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0157",
+      "id": "arxiv-fpn-p0155",
       "section": "References",
       "pageNumbers": [
         10
@@ -3215,7 +3176,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0158",
+      "id": "arxiv-fpn-p0156",
       "section": "References",
       "pageNumbers": [
         10
@@ -3234,7 +3195,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0159",
+      "id": "arxiv-fpn-p0157",
       "section": "References",
       "pageNumbers": [
         10
@@ -3253,7 +3214,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0160",
+      "id": "arxiv-fpn-p0158",
       "section": "References",
       "pageNumbers": [
         10
@@ -3272,7 +3233,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0161",
+      "id": "arxiv-fpn-p0159",
       "section": "References",
       "pageNumbers": [
         10
@@ -3291,7 +3252,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0162",
+      "id": "arxiv-fpn-p0160",
       "section": "References",
       "pageNumbers": [
         10
@@ -3310,7 +3271,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0163",
+      "id": "arxiv-fpn-p0161",
       "section": "References",
       "pageNumbers": [
         10
@@ -3329,7 +3290,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0164",
+      "id": "arxiv-fpn-p0162",
       "section": "References",
       "pageNumbers": [
         10
@@ -3348,7 +3309,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0165",
+      "id": "arxiv-fpn-p0163",
       "section": "References",
       "pageNumbers": [
         10
@@ -3367,7 +3328,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0166",
+      "id": "arxiv-fpn-p0164",
       "section": "References",
       "pageNumbers": [
         10
@@ -3386,7 +3347,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0167",
+      "id": "arxiv-fpn-p0165",
       "section": "References",
       "pageNumbers": [
         10
@@ -3405,7 +3366,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0168",
+      "id": "arxiv-fpn-p0166",
       "section": "References",
       "pageNumbers": [
         10
@@ -3424,7 +3385,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0169",
+      "id": "arxiv-fpn-p0167",
       "section": "References",
       "pageNumbers": [
         10
@@ -3443,7 +3404,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0170",
+      "id": "arxiv-fpn-p0168",
       "section": "References",
       "pageNumbers": [
         10
@@ -3462,7 +3423,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0171",
+      "id": "arxiv-fpn-p0169",
       "section": "References",
       "pageNumbers": [
         10
@@ -3481,7 +3442,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0172",
+      "id": "arxiv-fpn-p0170",
       "section": "References",
       "pageNumbers": [
         10
@@ -3500,7 +3461,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0173",
+      "id": "arxiv-fpn-p0171",
       "section": "References",
       "pageNumbers": [
         10
@@ -3519,7 +3480,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0174",
+      "id": "arxiv-fpn-p0172",
       "section": "References",
       "pageNumbers": [
         10
@@ -3538,7 +3499,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0175",
+      "id": "arxiv-fpn-p0173",
       "section": "References",
       "pageNumbers": [
         10
@@ -3557,7 +3518,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-fpn-p0176",
+      "id": "arxiv-fpn-p0174",
       "section": "References",
       "pageNumbers": [
         10
@@ -3578,24 +3539,6 @@
   ],
   "figures": [
     {
-      "id": "fpn-page-1-image-1",
-      "number": null,
-      "path": "/papers/demo/fpn/images/page-01-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 1,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
       "id": "fpn-figure-1-page-1",
       "number": 1,
       "path": "/papers/demo/fpn/images/figure-01-page-01.png",
@@ -3608,7 +3551,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Feature Pyramid Networks for Object Detection",
+      "section": "Unsectioned",
       "pageNumber": 1,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -3668,19 +3611,118 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "fpn-table-1-page-6",
+      "number": 1,
+      "path": "/papers/demo/fpn/images/table-01-page-06.png",
+      "caption": {
+        "en": "Table 1. Bounding box proposal results using RPN [29], evaluated on the COCO minival set. All models are trained on trainval35k. The columns “lateral” and “top-down” denote the presence of lateral and top-down connections, respectively. The column “feature” denotes the feature maps on which the heads are attached. All results are based on ResNet-50 and share the same hyper-parameters.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1.1 Ablation Experiments",
+      "pageNumber": 6,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "fpn-table-2-page-6",
+      "number": 2,
+      "path": "/papers/demo/fpn/images/table-02-page-06.png",
+      "caption": {
+        "en": "Table 2. Object detection results using Fast R-CNN [11] on a ﬁxed set of proposals (RPN, {Pk}, Table 1(c)), evaluated on the COCO minival set. Models are trained on the trainval35k set. All results are based on ResNet-50 and share the same hyper-parameters.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1.1 Ablation Experiments",
+      "pageNumber": 6,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "fpn-table-3-page-6",
+      "number": 3,
+      "path": "/papers/demo/fpn/images/table-03-page-06.png",
+      "caption": {
+        "en": "Table 3. Object detection results using Faster R-CNN [29] evaluated on the COCO minival set. The backbone network for RPN are consistent with Fast R-CNN. Models are trained on the trainval35k set and use ResNet-50. †Provided by authors of [16].",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1.1 Ablation Experiments",
+      "pageNumber": 6,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "fpn-table-4-page-7",
+      "number": 4,
+      "path": "/papers/demo/fpn/images/table-04-page-07.png",
+      "caption": {
+        "en": "Table 4. Comparisons of single-model results on the COCO detection benchmark. Some results were not available on the test-std set, so we also include the test-dev results (and for Multipath [40] on minival). †: http://image-net.org/challenges/ talks/2016/GRMI-COCO-slidedeck.pdf. ‡: http://mscoco.org/dataset/#detections-leaderboard. §: This entry of AttractioNet [10] adopts VGG-16 for proposals and Wide ResNet [39] for object detection, so is not strictly a single-model result.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2.1 Fast R-CNN (on ﬁxed proposals)",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "fpn-table-5-page-7",
+      "number": 5,
+      "path": "/papers/demo/fpn/images/table-05-page-07.png",
+      "caption": {
+        "en": "Table 5. More object detection results using Faster R-CNN and our FPNs, evaluated on minival. Sharing features increases train time by 1.5× (using 4-step training [29]), but reduces test time.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2.1 Fast R-CNN (on ﬁxed proposals)",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "fpn-table-6-page-8",
+      "number": 6,
+      "path": "/papers/demo/fpn/images/table-06-page-08.png",
+      "caption": {
+        "en": "Table 6. Instance segmentation proposals evaluated on the ﬁrst 5k COCO val images. All models are trained on the train set. DeepMask, SharpMask, and FPN use ResNet-50 while InstanceFCN uses VGG-16. DeepMask and SharpMask performance is computed with models available from https://github. com/facebookresearch/deepmask (both are the ‘zoom’ variants). †Runtimes are measured on an NVIDIA M40 GPU, except the InstanceFCN timing which is based on the slower K40.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2.3 Comparing with COCO Competition Winners",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 10,
-    "paragraphCount": 156,
-    "figureImageCount": 5,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 0,
+    "paragraphCount": 155,
+    "figureImageCount": 4,
+    "tableCount": 6,
+    "tableTextBlocksSkipped": 4,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:31.175247+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:37.660962+00:00",
+    "tableImageCount": 6,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
   },
   "sourceMetadata": {
     "title": "Feature Pyramid Networks for Object Detection",
@@ -3701,5 +3743,6 @@
     "paperUrl": "https://arxiv.org/abs/1612.03144v2",
     "pdfUrl": "https://arxiv.org/pdf/1612.03144v2",
     "arxivId": "1612.03144"
-  }
+  },
+  "localPdfUrl": "/papers/demo/fpn/paper.pdf"
 }

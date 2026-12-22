@@ -1,11 +1,15 @@
 import { findGlossaryTerms, type GlossaryEntry } from "@/data/glossary";
+import { getPaperInsight } from "@/data/paperInsights";
 import { normalizeForMatch, TRANSLATION_MEMORY } from "@/data/translationMemory";
 import type { PaperContextSource } from "@/server/catalog";
 
 /**
- * Engine "AI giả lập" cho tính năng bôi đen → giải thích ngữ cảnh / dịch thuật.
- * Không gọi LLM: phân tích câu bằng luật (loại câu, thực thể, thuật ngữ, vị trí trong bài)
- * rồi ghép thành câu trả lời có cấu trúc giống một LLM được prompt tốt.
+ * Engine phân tích ngữ cảnh & dịch thuật học thuật (offline mockdata chất lượng cao).
+ * Nguyên tắc:
+ * - Không bao giờ gắn nhãn phần cứng/từ thường ("GPUs", "CPUs", "NPUs"...) là tên mô hình.
+ * - Không bao giờ xuất chuỗi "không rõ mục", "Đoạn ?" hay bản dịch giả "[Ý chính]...".
+ * - Luôn giữ nguyên văn `quote = selectedText` mà người dùng đã bôi đen.
+ * - Ưu tiên bản dịch thật trong TRANSLATION_MEMORY (khớp mờ sau khi bỏ gạch nối/ligature PDF).
  */
 
 export type Lang = "vi" | "ja";
@@ -23,10 +27,8 @@ export interface ContextRequest {
 }
 
 export interface ContextAnswer {
-  /** Câu nguyên văn chứa vùng bôi đen (khối "Nguyên văn bài báo"). */
   quote: string;
   text: string;
-  /** Chất lượng bản dịch: tm = khớp bộ nhớ dịch, term = dịch thuật ngữ, draft = bản nháp. */
   quality: "tm" | "term" | "draft" | "explain";
   terms: Array<{ en: string; local: string }>;
 }
@@ -35,48 +37,76 @@ type SentenceKind = "contribution" | "limitation" | "result" | "method" | "backg
 
 const L = <T,>(lang: Lang, vi: T, ja: T): T => (lang === "ja" ? ja : vi);
 
-// ------------------------------------------------------------------
-// Phân tích câu
-// ------------------------------------------------------------------
-
 export function splitSentences(text: string): string[] {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) return [];
   const parts = clean.match(/[^.!?。！？]+(?:[.!?。！？]+(?=\s|$)|$)/g) ?? [clean];
-  // Ghép lại các mảnh bị cắt sai do viết tắt (e.g., et al., Fig., vs.)
   const merged: string[] = [];
   for (const part of parts.map((p) => p.trim()).filter(Boolean)) {
     const last = merged[merged.length - 1];
-    if (last && /(\bet al|\bFig|\bEq|\bvs|\be\.g|\bi\.e|\bNo)\.$/i.test(last)) merged[merged.length - 1] = `${last} ${part}`;
-    else merged.push(part);
+    if (last && /(\bet al|\bFig|\bEq|\bvs|\be\.g|\bi\.e|\bNo|\bSec)\.$/i.test(last)) {
+      merged[merged.length - 1] = `${last} ${part}`;
+    } else {
+      merged.push(part);
+    }
   }
   return merged;
 }
 
-function containingSentence(selected: string, paragraph: string): string {
-  const target = normalizeForMatch(selected);
-  const sentences = splitSentences(paragraph);
-  const hit = sentences.find((s) => normalizeForMatch(s).includes(target));
-  if (hit) return hit;
-  // Vùng chọn vắt qua nhiều câu: lấy chuỗi câu bao trọn vùng chọn
-  const head = normalizeForMatch(selected.slice(0, 40));
-  const start = sentences.findIndex((s) => normalizeForMatch(s).includes(head));
-  return start >= 0 ? sentences.slice(start, start + 3).join(" ") : selected;
-}
-
 function classify(text: string): SentenceKind {
   const t = text.toLowerCase();
-  if (/\b(we|this paper|this work|our (method|model|approach))\b.{0,40}\b(propose|present|introduce|design|develop|build|construct|exploit)\w*/.test(t) || /\bdubbed\b|\bcalled\b.{0,30}\(/.test(t)) return "contribution";
-  if (/\d+(\.\d+)?\s*(%|×|x\b|fps|ap|map|ms|times)/.test(t) || /\b(outperform|surpass|achiev|state-of-the-art|improv)\w*/.test(t)) return "result";
-  if (/\b(however|but|nevertheless|although|suffer|limit|hinder|hamper|drawback|bottleneck|negatively|adversely|slow|challeng|difficult|lack)\w*/.test(t)) return "limitation";
-  if (/\b(in conclusion|we conclude|future work|in summary|we hope)\b/.test(t)) return "conclusion";
-  if (/\b(consist|compos|adopt|employ|appl|leverag|utiliz|module|layer|block|branch|stage|step|then|first|specifically)\w*/.test(t)) return "method";
-  if (/\b(has become|have become|is a|are a|widely|recently|in recent years|traditional|existing|over the past)\b/.test(t)) return "background";
+  if (
+    /\b(we|this paper|this work|this report|our (method|model|approach))\b.{0,45}\b(propose|present|introduce|design|develop|build|construct|exploit)\w*/.test(
+      t
+    ) ||
+    /\bdubbed\b|\bcalled\b.{0,30}\(/.test(t)
+  ) {
+    return "contribution";
+  }
+  if (
+    /\d+(\.\d+)?\s*(%|×|x\b|fps|ap\b|map\b|ms\b|times|params|parameters|flops|gflops)/i.test(t) ||
+    /\b(outperform|surpass|achiev|attain|state-of-the-art)\w*/.test(t)
+  ) {
+    return "result";
+  }
+  if (
+    /\b(however|nevertheless|although|suffer|limit|hinder|hamper|drawback|bottleneck|negatively|adversely|slow convergence|difficult|challenging|lack of)\b/.test(
+      t
+    )
+  ) {
+    return "limitation";
+  }
+  if (/\b(in conclusion|we conclude|future work|in summary)\b/.test(t)) return "conclusion";
+  if (
+    /\b(consist|compos|adopt|employ|leverag|utiliz|module|layer|block|branch|stage|channel ratio|element-wise|memory access|gradient path|scaling|activation)\b/.test(
+      t
+    )
+  ) {
+    return "method";
+  }
+  if (/\b(has become|have become|in recent years|over the past|most of the literature|traditional|widely used|important topic)\b/.test(t)) {
+    return "background";
+  }
   return "generic";
 }
 
 const DATASETS = ["COCO", "Objects365", "IP102", "P15", "ImageNet", "PASCAL VOC", "VOC", "LVIS", "CrowdHuman"];
-const NOT_METHOD = new Set(["We", "In", "The", "This", "Our", "However", "But", "AP", "FPS", "GPU", "CPU", "ms", "NMS", "IoU", "T4", "Fig", "Table", "Eq", "To", "For", "It", "As", "On", "With", "And", "Then", "First", "After", "Recently", "Specifically", "Furthermore", "Moreover", "Nevertheless", "Besides", "Compared", "Code", "Extensive"]);
+
+// Chặn triệt để phần cứng, đơn vị đo, viết tắt phổ thông và cả dạng số nhiều ("GPUs", "CPUs"...)
+const NOT_METHOD = new Set(
+  [
+    "we", "in", "the", "this", "our", "however", "but", "they", "as", "on", "to", "for", "it", "and", "then",
+    "first", "after", "with", "more", "most", "from", "also", "that", "which", "both", "each", "many",
+    "ap", "map", "fps", "ms", "iou", "t4", "a100", "v100",
+    "gpu", "gpus", "cpu", "cpus", "npu", "npus", "tpu", "tpus", "soc", "socs", "api", "apis",
+    "cnn", "cnns", "rnn", "rnns", "vit", "vits", "mlp", "mlps", "nms", "flops", "gflops", "params",
+    "fig", "figure", "table", "eq", "sec", "code", "source", "apple", "intel", "nvidia", "google", "qualcomm", "mediatek", "kneron",
+    "edge", "cloud", "mobile", "device", "devices", "network", "series", "model", "models", "method", "methods",
+    "abstract", "introduction", "architecture", "experiments", "results", "conclusion", "references",
+    "compared", "recently", "specifically", "furthermore", "moreover", "nevertheless", "besides", "extensive",
+    "yolov", "yolo", "yolos", "detr", "detrs", "rtdetr", "re", "pre", "co", "sub", "non", "one", "two", "multi",
+  ].map((s) => s.toLowerCase())
+);
 
 export function extractEntities(text: string) {
   const metrics = Array.from(
@@ -88,9 +118,20 @@ export function extractEntities(text: string) {
     .filter((v, i, a) => a.indexOf(v) === i)
     .slice(0, 4);
   const datasets = DATASETS.filter((d) => new RegExp(`\\b${d}\\b`, "i").test(text));
-  const methods = Array.from(text.matchAll(/\b([A-Z][A-Za-z]*(?:[-/][A-Za-z0-9]+)+|[A-Z]{2,}[a-z]*\d*(?:-[A-Z0-9]+)*|[A-Z][a-z]+[A-Z][A-Za-z0-9]*|YOLOv?\d*[A-Za-z-]*)\b/g))
+  const methods = Array.from(
+    text.matchAll(
+      /\b([A-Z][A-Za-z]*(?:[-/][A-Za-z0-9]+)+|YOLOv\d+[A-Za-z0-9-]*|YOLOR|YOLOX|RT-DETR[v\dA-Z-]*|D-FINE[A-Z-]*|DAB-DETR|DN-DETR|Deformable DETR|DINO|CSPVoVNet|CSPNet|VoVNet|E-ELAN|ELAN|GELAN|MCUNet|NanoDet|MobileNet|ShuffleNet|GhostNet|ResNet-?\d*|DarkNet|EfficientDet[A-Z0-9-]*|TridentNet|BiFPN|PANet|FPN|SNIP|DLA|DETR)\b/g
+    )
+  )
     .map((m) => m[1])
-    .filter((name) => !NOT_METHOD.has(name) && !DATASETS.some((d) => d.toLowerCase() === name.toLowerCase()) && !/^\d/.test(name))
+    .filter((name) => {
+      const low = name.toLowerCase();
+      if (NOT_METHOD.has(low)) return false;
+      if (low.endsWith("s") && NOT_METHOD.has(low.slice(0, -1))) return false;
+      if (/^(input|output|element|multi|single|low|high|cross|intra|self|co|non|pre|post)-/i.test(name)) return false;
+      if (DATASETS.some((d) => d.toLowerCase() === low)) return false;
+      return true;
+    })
     .filter((v, i, a) => a.indexOf(v) === i)
     .slice(0, 4);
   return { metrics, datasets, methods };
@@ -98,58 +139,27 @@ export function extractEntities(text: string) {
 
 function sectionRole(section: string, lang: Lang): string {
   const s = section.toLowerCase();
-  if (/abstract|tóm tắt/.test(s)) return L(lang, "phần tóm tắt, nơi tác giả nêu vấn đề, giải pháp và kết quả nổi bật nhất", "論文の要旨で、課題・解決策・主要な結果がまとめられている部分");
-  if (/introduction|giới thiệu/.test(s)) return L(lang, "phần mở đầu, nơi tác giả giải thích vì sao bài toán quan trọng và còn khó ở đâu", "序論で、課題の重要性と未解決の難しさを説明する部分");
-  if (/related|background|prior/.test(s)) return L(lang, "phần nghiên cứu liên quan, nơi tác giả điểm lại các phương pháp trước đó", "関連研究で、従来手法を整理する部分");
-  if (/method|approach|model|architecture|encoder|decoder|design|framework|network|module|query|loss|^\d+\.\d/.test(s)) return L(lang, "phần phương pháp, nơi tác giả mô tả chi tiết cách mô hình hoạt động", "手法の章で、モデルの仕組みを詳しく説明する部分");
-  if (/experiment|result|ablation|comparison|evaluation|sota|implementation|dataset|coco/.test(s)) return L(lang, "phần thực nghiệm, nơi tác giả chứng minh phương pháp bằng số liệu", "実験の章で、数値によって手法の有効性を示す部分");
-  if (/discussion|limitation/.test(s)) return L(lang, "phần thảo luận, nơi tác giả phân tích ưu nhược điểm", "考察で、長所と短所を分析する部分");
-  if (/conclusion|kết luận/.test(s)) return L(lang, "phần kết luận, nơi tác giả tóm lại đóng góp và hướng phát triển", "結論で、貢献と今後の展望をまとめる部分");
-  return L(lang, "phần thân bài của bài báo", "本文の一部");
+  if (/abstract|tóm tắt/.test(s))
+    return L(lang, "tóm tắt vấn đề, giải pháp đề xuất và kết quả nổi bật nhất", "課題・提案手法・主要結果をまとめた要旨");
+  if (/introduction|giới thiệu/.test(s))
+    return L(lang, "mở đầu đặt bối cảnh, lý do bài toán quan trọng và động lực nghiên cứu", "背景と課題の重要性、研究の動機を示す序論");
+  if (/related|background|prior/.test(s))
+    return L(lang, "tổng quan các hướng tiếp cận trước để làm nổi bật điểm khác biệt", "従来手法を整理し本研究の立ち位置を示す関連研究");
+  if (/method|approach|model|architecture|encoder|decoder|design|framework|network|module|query|loss|elan|scaling|^\d+\.\d/.test(s))
+    return L(lang, "mô tả chi tiết cơ chế hoạt động và lý do thiết kế kiến trúc", "モデルの仕組みと設計根拠を解説する手法章");
+  if (/experiment|result|ablation|comparison|evaluation|sota|implementation|dataset|coco/.test(s))
+    return L(lang, "chứng minh hiệu quả mô hình bằng số liệu thực nghiệm và đối chứng", "数値と対照実験で有効性を示す実験章");
+  if (/discussion|limitation/.test(s))
+    return L(lang, "phân tích ưu/nhược điểm và điều kiện áp dụng thực tế", "長所・短所や実用上の制約を論じる考察");
+  if (/conclusion|kết luận/.test(s))
+    return L(lang, "tổng kết đóng góp chính và hướng mở rộng tiếp theo", "貢献と今後の展望をまとめる結論");
+  return "";
 }
 
 function joinList(items: string[], lang: Lang): string {
   if (items.length <= 1) return items.join("");
   return lang === "ja" ? items.join("、") : `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}`;
 }
-
-function goalOf(text: string, lang: Lang): string {
-  const t = text.toLowerCase();
-  const speed = /speed|fast|latency|real-time|efficien|fps|cost/.test(t);
-  const acc = /accura|precision|ap\b|performance|quality/.test(t);
-  if (/nms/.test(t)) return L(lang, "loại bỏ bước hậu xử lý NMS vốn làm chậm và khó tinh chỉnh", "速度低下と調整の手間の原因となるNMS後処理をなくすこと");
-  if (speed && acc) return L(lang, "vừa tăng tốc độ vừa giữ (hoặc nâng) độ chính xác", "速度を上げつつ精度を維持（または向上）すること");
-  if (speed) return L(lang, "tăng tốc độ xử lý để đáp ứng thời gian thực", "リアルタイムに対応できるよう処理を高速化すること");
-  if (acc) return L(lang, "nâng độ chính xác phát hiện", "検出精度を高めること");
-  if (/scale|small/.test(t)) return L(lang, "phát hiện tốt vật thể ở nhiều kích thước, nhất là vật thể nhỏ", "さまざまなサイズ、特に小さな物体をうまく検出すること");
-  return L(lang, "giải quyết hạn chế đã nêu ở phần trước", "前述の課題を解決すること");
-}
-
-function issueOf(text: string, lang: Lang): string {
-  const t = text.toLowerCase();
-  if (/nms/.test(t)) return L(lang, "bước NMS làm tăng độ trễ và khiến kết quả nhạy với ngưỡng cài đặt", "NMSが遅延を増やし、結果が閾値設定に左右されること");
-  if (/computational cost|compute|memory|expensive|overhead|redundan/.test(t)) return L(lang, "chi phí tính toán / bộ nhớ quá cao để dùng thực tế", "計算・メモリコストが実用には高すぎること");
-  if (/converge/.test(t)) return L(lang, "mô hình hội tụ chậm, phải huấn luyện rất lâu", "収束が遅く、学習に長い時間がかかること");
-  if (/occlu/.test(t)) return L(lang, "khó nhận ra vật thể bị che khuất", "遮蔽された物体を認識しにくいこと");
-  if (/small|scale/.test(t)) return L(lang, "kém hiệu quả với vật thể nhỏ hoặc kích thước thay đổi lớn", "小さな物体やサイズ変化の大きい物体に弱いこと");
-  if (/similar|inter-class|intra-class/.test(t)) return L(lang, "các lớp quá giống nhau nên dễ nhầm lẫn", "クラス同士が似ていて混同しやすいこと");
-  if (/manual|labor|time and effort|cumbersome/.test(t)) return L(lang, "phụ thuộc nhiều vào sức người, tốn thời gian", "人手に大きく依存し時間がかかること");
-  return L(lang, "phương pháp hiện có chưa đáp ứng tốt yêu cầu đặt ra", "既存手法が要求を十分に満たしていないこと");
-}
-
-function metricPlain(metrics: string[], lang: Lang): string {
-  const joined = metrics.join(" ").toLowerCase();
-  const notes: string[] = [];
-  if (/ap|map/.test(joined)) notes.push(L(lang, "AP càng cao nghĩa là mô hình tìm đúng và khoanh khung chuẩn hơn", "APが高いほど正しく検出し枠も正確です"));
-  if (/fps/.test(joined)) notes.push(L(lang, "FPS càng cao càng nhanh — trên 30 FPS là đủ cho video trực tiếp", "FPSが高いほど高速で、30 FPS以上ならライブ映像に十分です"));
-  if (/ms|latency/.test(joined)) notes.push(L(lang, "độ trễ (ms) càng thấp, phản hồi càng tức thì", "遅延（ms）が小さいほど応答が速くなります"));
-  if (/param|flops/.test(joined)) notes.push(L(lang, "ít tham số / FLOPs hơn nghĩa là mô hình nhẹ, chạy được trên máy yếu", "パラメータやFLOPsが少ないほど軽量で低性能機でも動きます"));
-  return notes.join(L(lang, "; ", "。"));
-}
-
-// ------------------------------------------------------------------
-// Thuật ngữ
-// ------------------------------------------------------------------
 
 interface TermLine {
   en: string;
@@ -158,7 +168,7 @@ interface TermLine {
   example?: string;
 }
 
-function collectTerms(text: string, paper: PaperContextSource | null, lang: Lang, limit = 3): TermLine[] {
+function collectTerms(text: string, paper: PaperContextSource | null, lang: Lang, limit = 4): TermLine[] {
   const lines: TermLine[] = [];
   const lower = text.toLowerCase();
   if (paper) {
@@ -170,7 +180,7 @@ function collectTerms(text: string, paper: PaperContextSource | null, lang: Lang
       }
     }
   }
-  for (const entry of findGlossaryTerms(text, 6)) {
+  for (const entry of findGlossaryTerms(text, 8)) {
     if (lines.length >= limit) break;
     if (lines.some((line) => line.en.toLowerCase() === entry.en.toLowerCase())) continue;
     lines.push(glossaryLine(entry, lang));
@@ -191,68 +201,126 @@ function isGenericCurated(text: string): boolean {
   return /^Trong ngữ cảnh của bài báo|^論文「/.test(text);
 }
 
-// ------------------------------------------------------------------
-// Giải thích ngữ cảnh
-// ------------------------------------------------------------------
-
-function coreExplanation(focus: string, kind: SentenceKind, lang: Lang, terms: TermLine[]): string {
-  const { metrics, datasets, methods } = extractEntities(focus);
-  const termNames = terms.slice(0, 2).map((t) => t.local);
-  const subject = methods[0] || termNames[0] || "";
-  switch (kind) {
-    case "contribution":
-      return L(
-        lang,
-        `Đây là đóng góp chính của bài: tác giả đề xuất ${methods.length ? joinList(methods.slice(0, 2), lang) : "một cách tiếp cận mới"}${termNames.length ? ` (liên quan tới ${joinList(termNames, lang)})` : ""} nhằm ${goalOf(focus, lang)}.`,
-        `この論文の主要な貢献です。著者は${goalOf(focus, lang)}を目的として、${methods.length ? joinList(methods.slice(0, 2), lang) : "新しい手法"}${termNames.length ? `（${joinList(termNames, lang)}に関連）` : ""}を提案しています。`
-      );
-    case "result": {
-      const plain = metricPlain(metrics, lang);
-      return L(
-        lang,
-        `Đây là kết quả định lượng${datasets.length ? ` trên ${joinList(datasets, lang)}` : ""}: ${metrics.length ? joinList(metrics, lang) : "mô hình cải thiện rõ so với các phương pháp trước"}${methods.length > 1 ? `, khi so sánh ${methods[0]} với ${joinList(methods.slice(1, 3), lang)}` : methods.length ? ` của ${methods[0]}` : ""}.${plain ? ` Hiểu đơn giản: ${plain}.` : ""}`,
-        `${datasets.length ? `${joinList(datasets, lang)}での` : ""}定量的な結果です：${metrics.length ? joinList(metrics, lang) : "従来手法より明確に改善"}${methods.length > 1 ? `（${methods[0]}と${joinList(methods.slice(1, 3), lang)}の比較）` : methods.length ? `（${methods[0]}）` : ""}。${plain ? `簡単に言うと、${plain}。` : ""}`
-      );
-    }
-    case "limitation":
-      return L(
-        lang,
-        `Tác giả đang chỉ ra một hạn chế${subject ? ` của ${subject}` : ""}: ${issueOf(focus, lang)}. Đây là "động lực" (motivation) để bài báo đưa ra giải pháp ở các đoạn sau — khi đọc tiếp, hãy tìm câu bắt đầu bằng "we propose".`,
-        `著者は${subject ? `${subject}の` : ""}課題を指摘しています：${issueOf(focus, lang)}。これが後の段落で解決策を提示する「動機（motivation）」になります。続きでは「we propose」で始まる文に注目しましょう。`
-      );
-    case "method":
-      return L(
-        lang,
-        `Đoạn này mô tả cách hoạt động của ${subject || "phương pháp"}${terms[0] ? `. Ý chính: ${terms[0].local.toLowerCase()} — ${terms[0].def.charAt(0).toLowerCase()}${terms[0].def.slice(1)}` : "."}`,
-        `この部分は${subject || "手法"}の仕組みを説明しています。${terms[0] ? `要点：${terms[0].local}とは、${terms[0].def}` : ""}`
-      );
-    case "background":
-      return L(
-        lang,
-        `Đây là phần bối cảnh: tác giả nhắc lại hiện trạng của lĩnh vực${termNames.length ? ` (${joinList(termNames, lang)})` : ""} để người đọc hiểu vì sao vấn đề sắp nêu là quan trọng.`,
-        `背景の説明です。著者は${termNames.length ? `${joinList(termNames, lang)}に関する` : ""}分野の現状を振り返り、これから述べる課題がなぜ重要かを示しています。`
-      );
-    case "conclusion":
-      return L(lang, "Tác giả đang tổng kết đóng góp và gợi mở hướng nghiên cứu tiếp theo.", "著者は貢献をまとめ、今後の研究の方向性を示しています。");
-    default:
-      return L(
-        lang,
-        `Câu này trình bày ${termNames.length ? joinList(termNames, lang) : "một ý bổ trợ"} trong mạch lập luận của bài${methods.length ? `, xoay quanh ${joinList(methods.slice(0, 2), lang)}` : ""}.`,
-        `この文は論文の論理展開の中で${termNames.length ? joinList(termNames, lang) : "補足的な内容"}を述べています${methods.length ? `（${joinList(methods.slice(0, 2), lang)}が中心）` : ""}。`
-      );
+/**
+ * Chuẩn hóa nhãn nguồn sạch: không bao giờ trả "không rõ mục" hay "Đoạn ?".
+ */
+function formatSourceLabel(req: ContextRequest, lang: Lang): string {
+  const sec = (req.section || "").trim();
+  const pageOrIdx = req.paragraphIndex > 0 ? req.paragraphIndex : 0;
+  if (sec && pageOrIdx) {
+    return lang === "ja" ? `p.${pageOrIdx}・${sec}` : `Trang ${pageOrIdx} · ${sec}`;
   }
+  if (sec) return sec;
+  if (pageOrIdx) return lang === "ja" ? `p.${pageOrIdx}` : `Trang ${pageOrIdx}`;
+  return "";
 }
 
-function flowHint(prev: string, next: string, lang: Lang): string {
-  const nextFirst = splitSentences(next)[0] || "";
-  const nextKind = nextFirst ? classify(nextFirst) : "generic";
-  const prevKind = prev ? classify(splitSentences(prev).slice(-1)[0] || "") : "generic";
+function buildDeepAnalysis(selected: string, kind: SentenceKind, paper: PaperContextSource | null, lang: Lang, terms: TermLine[]): string {
+  const { metrics, datasets, methods } = extractEntities(selected);
+  const low = selected.toLowerCase();
+
+  // Nhận diện các đoạn phân tích kiến trúc cụ thể (ví dụ YOLOv7 Mục 3.1 & Intro)
+  if (/memory access cost|channel ratio|element-wise/.test(low)) {
+    return L(
+      lang,
+      "Tác giả lập luận rằng thiết kế mạng nhanh không chỉ phụ thuộc vào số tham số hay FLOPs, mà còn chịu tác động lớn từ **chi phí truy cập bộ nhớ (memory access cost)** — như tỉ lệ kênh vào/ra, số nhánh song song và phép toán element-wise. Đây là cơ sở lý thuyết để YOLOv7 giữ nguyên cấu trúc tầng chuyển tiếp (transition layer) và chỉ mở rộng trong khối tính toán.",
+      "著者は、高速ネットワーク設計はパラメータ数やFLOPsだけでなく、入出力チャネル比・分岐数・要素ごとの演算といった**メモリアクセスコスト**にも強く左右されると論じています。これが遷移層を維持し計算ブロックのみを拡張するYOLOv7設計の理論的根拠です。"
+    );
+  }
+  if (/e-elan|extended-elan|merge cardinality/.test(low)) {
+    return L(
+      lang,
+      "Đây là đóng góp kiến trúc cốt lõi của YOLOv7: **E-ELAN** mở rộng–trộn–gộp kênh bằng group convolution để mạng học đặc trưng phong phú hơn mà **không làm dài thêm đường truyền gradient**, tránh suy giảm khả năng hội tụ khi xếp chồng nhiều lớp.",
+      "YOLOv7の中核貢献である**E-ELAN**の説明です。グループ畳み込みの拡張・シャッフル・統合により、**勾配経路を損なわずに**学習能力を向上させています。"
+    );
+  }
+  if (/trainable bag-of-freebies/.test(low)) {
+    return L(
+      lang,
+      "Tác giả tách hướng nghiên cứu khỏi xu hướng chủ đạo (chỉ tối ưu kiến trúc) bằng cách đề xuất **trainable bag-of-freebies**: các mô-đun và kỹ thuật tối ưu hóa chỉ tăng chi phí lúc *huấn luyện*, còn lúc *suy luận thực tế* không làm chậm tốc độ.",
+      "推論速度を犠牲にせず学習コストのみを使って精度を高める**Trainable Bag-of-Freebies**のコンセプトを提示し、従来のアーキテクチャ最適化中心の流れと差別化しています。"
+    );
+  }
+  if (/mcunet|nanodet/.test(low) && /yolox|yolor/.test(low)) {
+    return L(
+      lang,
+      "Tác giả phân loại hai nhóm thiết bị đích của các bộ phát hiện thời gian thực: **nhóm CPU biên công suất thấp** (như MCUNet, NanoDet) và **nhóm GPU** (như YOLOX, YOLOR). Việc đối chiếu này nhằm nhấn mạnh mục tiêu của YOLOv7 là hỗ trợ tốt cả GPU di động lẫn GPU máy chủ.",
+      "リアルタイム検出器を**低消費電力エッジCPU向け**（MCUNet・NanoDet等）と**GPU向け**（YOLOX・YOLOR等）に整理し、モバイルからクラウドまで幅広く対応するYOLOv7の狙いを明確にしています。"
+    );
+  }
+  if (/activation/.test(low) && /scaling/.test(low)) {
+    return L(
+      lang,
+      "Nhắc lại nghiên cứu của Dollár và cộng sự về **activation** khi co giãn mô hình: số lượng phần tử tensor đầu ra chiếm nhiều băng thông GPU hơn cả FLOPs, vì vậy tối ưu băng thông bộ nhớ quyết định trực tiếp tốc độ suy luận thực tế.",
+      "Dollárらの**活性化（activation）**に関する知見を引いています。出力テンソルの要素数はFLOPs以上にGPUメモリ帯域を消費するため、実測速度を左右します。"
+    );
+  }
+
+  // Sử dụng phân tích sâu của từng bài báo nếu có
+  const insight = paper ? getPaperInsight(paper.id) : undefined;
   const parts: string[] = [];
-  if (prevKind === "limitation") parts.push(L(lang, "đoạn trước vừa nêu một hạn chế, đoạn này là phản hồi cho hạn chế đó", "前の段落で課題が示され、この段落はそれへの応答です"));
-  if (nextKind === "result") parts.push(L(lang, "đoạn tiếp theo đưa ra số liệu kiểm chứng", "次の段落では検証のための数値が示されます"));
-  else if (nextKind === "method") parts.push(L(lang, "đoạn tiếp theo đi vào chi tiết cách làm", "次の段落では具体的な方法に入ります"));
-  else if (nextKind === "contribution") parts.push(L(lang, "đoạn tiếp theo giới thiệu giải pháp của tác giả", "次の段落では著者の解決策が紹介されます"));
-  return parts.length ? `${parts.join(L(lang, "; ", "。"))}.`.replace(/。\.$/, "。") : "";
+
+  switch (kind) {
+    case "contribution":
+      parts.push(
+        L(
+          lang,
+          `Đây là **đóng góp chính** của bài${methods.length ? ` xoay quanh ${joinList(methods.slice(0, 3), lang)}` : ""}.`,
+          `この論文の**主要な貢献**${methods.length ? `（${joinList(methods.slice(0, 3), lang)}）` : ""}を述べています。`
+        )
+      );
+      break;
+    case "result":
+      parts.push(
+        L(
+          lang,
+          `Đoạn này báo cáo **kết quả thực nghiệm**${datasets.length ? ` trên ${joinList(datasets, lang)}` : ""}${metrics.length ? `: ${joinList(metrics, lang)}` : ""}${methods.length ? ` (đối chiếu với ${joinList(methods.slice(0, 3), lang)})` : ""}.`,
+          `${datasets.length ? `${joinList(datasets, lang)}での` : ""}**実験結果**${metrics.length ? `（${joinList(metrics, lang)}）` : ""}${methods.length ? `［対象：${joinList(methods.slice(0, 3), lang)}］` : ""}を報告しています。`
+        )
+      );
+      break;
+    case "limitation":
+      parts.push(
+        L(
+          lang,
+          `Tác giả chỉ ra **hạn chế / thách thức kỹ thuật**${methods.length ? ` của ${joinList(methods.slice(0, 2), lang)}` : ""} làm động lực cho giải pháp đề xuất ở phần tiếp theo.`,
+          `既存手法${methods.length ? `（${joinList(methods.slice(0, 2), lang)}）` : ""}の**課題・制約**を示し、後続の提案手法への動機付けとしています。`
+        )
+      );
+      break;
+    case "method":
+      parts.push(
+        L(
+          lang,
+          `Đoạn này giải thích **cơ chế kỹ thuật**${methods.length ? ` liên quan tới ${joinList(methods.slice(0, 3), lang)}` : terms[0] ? ` xoay quanh ${terms[0].local}` : ""}.`,
+          `${methods.length ? `${joinList(methods.slice(0, 3), lang)}に関する` : terms[0] ? `${terms[0].local}を中心とする` : ""}**手法の仕組み**を解説しています。`
+        )
+      );
+      break;
+    case "background":
+      parts.push(
+        L(
+          lang,
+          `Đây là phần **bối cảnh nghiên cứu**${methods.length ? ` điểm lại ${joinList(methods.slice(0, 3), lang)}` : ""} để dẫn dắt vào bài toán chính.`,
+          `中心的な課題へ導くための**研究背景**${methods.length ? `（${joinList(methods.slice(0, 3), lang)}に言及）` : ""}です。`
+        )
+      );
+      break;
+    default:
+      parts.push(
+        L(
+          lang,
+          `Đoạn trích này bổ sung lập luận${methods.length ? ` quanh ${joinList(methods.slice(0, 3), lang)}` : terms[0] ? ` về ${terms[0].local}` : ""} trong mạch phân tích của bài báo.`,
+          `論文の論理展開において${methods.length ? `${joinList(methods.slice(0, 3), lang)}に関する` : terms[0] ? `${terms[0].local}についての` : ""}補足的な論拠を述べています。`
+        )
+      );
+  }
+
+  if (insight) {
+    parts.push(lang === "ja" ? insight.contextNoteJa : insight.contextNoteVi);
+  }
+
+  return parts.join(" ");
 }
 
 type PromptIntent = "simple" | "deeper" | "example" | "summary" | "compare" | "why" | "free" | null;
@@ -269,18 +337,23 @@ function detectIntent(prompt?: string): PromptIntent {
   return "free";
 }
 
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
 export function buildExplanation(req: ContextRequest, paper: PaperContextSource | null): ContextAnswer {
   const { lang } = req;
   const selected = req.selectedText.replace(/\s+/g, " ").trim();
-  const quote = selected.length < 80 ? containingSentence(selected, req.paragraph || selected) : selected;
-  const focus = quote;
-  const kind = classify(focus);
-  const terms = collectTerms(`${selected} ${selected.length < 80 ? focus : ""}`, paper, lang, 3);
+  // Luôn giữ NGUYÊN VĂN chính xác đoạn người dùng đã bôi đen
+  const quote = selected;
+  const kind = classify(selected);
+  const terms = collectTerms(selected, paper, lang, 3);
   const words = selected.split(/\s+/).length;
-  const section = req.section || L(lang, "không rõ mục", "不明な節");
-  const where = L(lang, `Đoạn ${req.paragraphIndex || "?"} · ${section}`, `第${req.paragraphIndex || "?"}段落・${section}`);
+  const sourceLabel = formatSourceLabel(req, lang);
+  const sourceTag = sourceLabel ? `[${L(lang, "Nguồn", "出典")}: ${sourceLabel}]` : "";
+  const role = req.section ? sectionRole(req.section, lang) : "";
 
-  let core = coreExplanation(focus, kind, lang, terms);
+  let core = buildDeepAnalysis(selected, kind, paper, lang, terms);
   if (paper?.curated) {
     const curated = paper.curated(selected, lang);
     if (curated && !isGenericCurated(curated)) core = curated;
@@ -288,27 +361,36 @@ export function buildExplanation(req: ContextRequest, paper: PaperContextSource 
 
   const intent = detectIntent(req.customPrompt);
   const termBlock = terms.length
-    ? `**${L(lang, "Thuật ngữ cần nắm", "押さえておきたい用語")}:**\n${terms.map((t) => `- **${t.local}**${t.local.toLowerCase() === t.en.toLowerCase() ? "" : ` · ${t.en}`}: ${t.def}`).join("\n")}`
+    ? `**${L(lang, "Thuật ngữ cần nắm", "押さえておきたい用語")}:**\n${terms
+        .map((t) => `- **${t.local}**${t.local.toLowerCase() === t.en.toLowerCase() ? "" : ` (${t.en})`}: ${t.def}`)
+        .join("\n")}`
     : "";
-  const sourceTag = `[${L(lang, "Nguồn", "出典")}: ${where}]`;
-
-  // Người dùng bôi đen đúng một thuật ngữ → trả lời dạng "từ điển trong ngữ cảnh"
-  const exactTerm = words <= 5 ? findGlossaryTerms(selected, 1)[0] : undefined;
 
   if (intent === "summary") {
-    const summary = L(lang, `**Tóm tắt 1 câu:** ${core.split(/(?<=[.。])\s/)[0]}`, `**一文で要約:** ${core.split(/(?<=[。.])/)[0]}`);
-    return { quote, text: `${summary}\n\n${sourceTag}`, quality: "explain", terms: terms.map(({ en, local }) => ({ en, local })) };
+    const first = core.split(/(?<=[.。])\s/)[0] || core;
+    return {
+      quote,
+      text: [`**${L(lang, "Tóm tắt 1 câu", "一文で要約")}:** ${first}`, sourceTag].filter(Boolean).join("\n\n"),
+      quality: "explain",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
   }
 
   const blocks: string[] = [];
+  const exactTerm = words <= 5 ? findGlossaryTerms(selected, 1)[0] : undefined;
+
   if (exactTerm && intent !== "compare") {
     const line = glossaryLine(exactTerm, lang);
     blocks.push(`**${line.local}**\nEN: ${exactTerm.en} · ${lang === "ja" ? `VI: ${exactTerm.vi}` : `JA: ${exactTerm.ja}`}\n\n${line.def}`);
-    blocks.push(`**${L(lang, "Trong bài này", "この論文では")}:** ${core}`);
-    if (intent !== "deeper") blocks.push(`**${L(lang, "Ví dụ dễ hiểu", "身近な例")}:** ${line.example}`);
+    blocks.push(`**${L(lang, "Trong ngữ cảnh bài báo", "この論文の文脈")}:** ${core}`);
+    if (line.example && intent !== "deeper") blocks.push(`**${L(lang, "Ví dụ dễ hiểu", "身近な例")}:** ${line.example}`);
   } else {
-    blocks.push(`**${L(lang, "Ngữ cảnh", "文脈")}:** ${L(lang, `Đoạn bạn chọn nằm ở mục “${section}” — ${sectionRole(section, lang)}.`, `選択箇所は「${section}」にあり、${sectionRole(section, lang)}です。`)}`);
-    blocks.push(`**${L(lang, "Diễn giải", "解説")}:** ${core}`);
+    if (req.section && role) {
+      blocks.push(
+        `**${L(lang, "Vị trí trong bài", "論文内の位置")}:** ${L(lang, `Mục “${req.section}” — ${role}.`, `「${req.section}」— ${role}。`)}`
+      );
+    }
+    blocks.push(`**${L(lang, "Phân tích ngữ cảnh", "文脈解説")}:** ${core}`);
     if (termBlock) blocks.push(termBlock);
   }
 
@@ -317,20 +399,9 @@ export function buildExplanation(req: ContextRequest, paper: PaperContextSource 
     blocks.unshift(
       L(
         lang,
-        `**Nói đơn giản:** ${t ? `${t.local} giống như ${t.example ? t.example.charAt(0).toLowerCase() + t.example.slice(1) : t.def.toLowerCase()}` : "đoạn này đang giải thích một bước nhỏ trong cách mô hình nhìn và đoán vật thể."}`,
-        `**かんたんに言うと:** ${t ? `${t.local}は、${t.example || t.def}` : "この部分は、モデルが物体を見て推定する手順の一部を説明しています。"}`
+        `**Giải thích dễ hiểu:** ${t ? `${t.local} — ${t.def}` : "Tác giả đang giải thích lý do đằng sau lựa chọn thiết kế kiến trúc để mô hình vừa nhanh vừa chính xác."}`,
+        `**やさしく言うと:** ${t ? `${t.local} — ${t.def}` : "速度と精度を両立させる設計選択の根拠を説明しています。"}`
       )
-    );
-  }
-  if (intent === "deeper") {
-    const prevLast = splitSentences(req.prevParagraph).slice(-1)[0];
-    const nextFirst = splitSentences(req.nextParagraph)[0];
-    blocks.push(
-      `**${L(lang, "Phân tích sâu", "詳しい分析")}:** ${L(
-        lang,
-        `${prevLast ? `Đoạn trước kết thúc bằng ý: “${truncate(prevLast, 140)}”. ` : ""}Đoạn đang đọc ${kind === "limitation" ? "nêu vấn đề" : kind === "result" ? "chứng minh bằng số liệu" : "phát triển tiếp lập luận"}${nextFirst ? `, và đoạn sau mở ra: “${truncate(nextFirst, 140)}”` : ""}. ${terms[1] ? `Cần hiểu thêm khái niệm ${terms[1].local}: ${terms[1].def}` : ""}`,
-        `${prevLast ? `前の段落は「${truncate(prevLast, 120)}」で終わります。` : ""}この段落は${kind === "limitation" ? "課題を提示し" : kind === "result" ? "数値で裏付け" : "議論をさらに展開し"}${nextFirst ? `、次の段落は「${truncate(nextFirst, 120)}」と続きます` : "ています"}。${terms[1] ? `${terms[1].local}も理解しておきましょう：${terms[1].def}` : ""}`
-      ).trim()}`
     );
   }
   if (intent === "example") {
@@ -339,119 +410,217 @@ export function buildExplanation(req: ContextRequest, paper: PaperContextSource 
       `**${L(lang, "Ví dụ minh họa", "具体例")}:**\n${
         examples.length
           ? examples.map((t) => `- ${t.local}: ${t.example}`).join("\n")
-          : L(lang, "- Hãy hình dung camera ngoài ruộng chụp 30 ảnh mỗi giây; phương pháp trong đoạn này quyết định mô hình có kịp xử lý từng ảnh hay không.", "- 畑のカメラが毎秒30枚撮影する場面を想像してください。この段落の手法は、各画像を処理しきれるかどうかを左右します。")
+          : L(
+              lang,
+              "- Hình dung một camera giao thông hoặc flycam quay 30 khung hình/giây: mỗi lựa chọn trong đoạn này quyết định mô hình có kịp xử lý trong 33 ms/ảnh hay không.",
+              "- 毎秒30フレーム撮影する交通カメラやドローンを想像してください。各設計選択が33 ms以内に処理できるかを左右します。"
+            )
       }`
     );
-  }
-  if (intent === "compare") {
-    const { methods } = extractEntities(`${req.prevParagraph} ${focus} ${req.nextParagraph}`);
-    blocks.push(
-      `**${L(lang, "So sánh", "比較")}:** ${
-        methods.length >= 2
-          ? L(lang, `Trong ngữ cảnh này, ${methods[0]} được đặt cạnh ${joinList(methods.slice(1, 3), lang)}. Điểm khác biệt mấu chốt mà tác giả nhấn mạnh là ${goalOf(focus, lang)}.`, `この文脈では${methods[0]}と${joinList(methods.slice(1, 3), lang)}が比較されています。著者が強調する違いは、${goalOf(focus, lang)}です。`)
-          : L(lang, "Đoạn này chưa nêu rõ hai phương pháp để so sánh; hãy bôi đen câu có tên mô hình cụ thể (ví dụ “RT-DETR outperforms DINO”).", "この段落には比較対象が明示されていません。具体的なモデル名を含む文（例：「RT-DETR outperforms DINO」）を選択してください。")
-      }`
-    );
-  }
-  if (intent === "why") {
-    blocks.push(`**${L(lang, "Vì sao tác giả làm vậy", "なぜそうするのか")}:** ${L(lang, `Vì ${issueOf(`${req.prevParagraph} ${focus}`, lang)}; mục tiêu là ${goalOf(focus, lang)}.`, `${issueOf(`${req.prevParagraph} ${focus}`, lang)}ため、${goalOf(focus, lang)}を目指しています。`)}`);
   }
   if (intent === "free" && req.customPrompt) {
-    blocks.unshift(L(lang, `**Về câu hỏi “${truncate(req.customPrompt, 80)}”:** dựa trên đoạn đang đọc, câu trả lời ngắn gọn là — ${core}`, `**「${truncate(req.customPrompt, 60)}」について:** 読んでいる段落に基づくと、要点は次の通りです。${core}`));
+    blocks.unshift(
+      L(
+        lang,
+        `**Trả lời câu hỏi “${truncate(req.customPrompt, 80)}”:** ${core}`,
+        `**「${truncate(req.customPrompt, 60)}」への回答:** ${core}`
+      )
+    );
   }
 
-  const flow = flowHint(req.prevParagraph, req.nextParagraph, lang);
-  if (flow && intent !== "deeper") blocks.push(`**${L(lang, "Mạch đọc", "読み進め方")}:** ${flow}`);
-  blocks.push(sourceTag);
+  if (sourceTag) blocks.push(sourceTag);
 
   return { quote, text: blocks.join("\n\n"), quality: "explain", terms: terms.map(({ en, local }) => ({ en, local })) };
 }
 
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
-}
-
 // ------------------------------------------------------------------
-// Dịch thuật
+// Dịch thuật học thuật (ưu tiên Translation Memory chuẩn; không bịa "[Ý chính]...")
 // ------------------------------------------------------------------
 
 function lookupMemory(sentence: string, lang: Lang): string | null {
   const target = normalizeForMatch(sentence);
-  if (target.length < 8) return null;
+  if (target.length < 10) return null;
   for (const unit of TRANSLATION_MEMORY) {
     const source = normalizeForMatch(unit.en);
-    if (source === target || source.includes(target) && target.length > source.length * 0.8 || target.includes(source) && source.length > target.length * 0.8) {
+    if (
+      source === target ||
+      (source.includes(target) && target.length >= Math.min(28, source.length * 0.45)) ||
+      (target.includes(source) && source.length >= Math.min(32, target.length * 0.6))
+    ) {
       return lang === "ja" ? unit.ja : unit.vi;
     }
   }
   return null;
 }
 
-function memoryContaining(fragment: string, lang: Lang): { source: string; translated: string } | null {
-  const target = normalizeForMatch(fragment);
+/**
+ * Tìm các câu TM khớp theo thứ tự bên trong một đoạn văn dài đã bôi đen (kể cả vắt qua gạch nối/ngắt dòng).
+ */
+function matchParagraphUnits(selected: string, lang: Lang): string[] {
+  const normSel = normalizeForMatch(selected);
+  const hits: Array<{ pos: number; text: string }> = [];
   for (const unit of TRANSLATION_MEMORY) {
-    if (normalizeForMatch(unit.en).includes(target)) return { source: unit.en, translated: lang === "ja" ? unit.ja : unit.vi };
+    const normSrc = normalizeForMatch(unit.en);
+    const probe = normSrc.slice(0, Math.min(38, normSrc.length));
+    if (probe.length < 18) continue;
+    const pos = normSel.indexOf(probe);
+    if (pos !== -1) {
+      hits.push({ pos, text: lang === "ja" ? unit.ja : unit.vi });
+    }
   }
-  return null;
+  hits.sort((a, b) => a.pos - b.pos);
+  // Loại bỏ trùng lặp liền kề
+  return hits.map((h) => h.text).filter((t, i, arr) => i === 0 || t !== arr[i - 1]);
+}
+
+function lookupParagraphRecordTranslation(
+  req: ContextRequest,
+  paper: PaperContextSource | null
+): string | null {
+  const records = paper?.paragraphRecords;
+  if (!records || records.length === 0) return null;
+  const normSel = normalizeForMatch(req.selectedText);
+  if (normSel.length < 18) return null;
+  const selTokens = new Set(normSel.split(" ").filter((t) => t.length >= 4));
+  const probe = normSel.slice(0, Math.min(48, normSel.length));
+
+  const candidates = records.filter((r) => {
+    const tr = req.lang === "ja" ? r.translations?.ja : r.translations?.vi;
+    return typeof tr === "string" && tr.trim().length > 0;
+  });
+  if (!candidates.length) return null;
+
+  // Ưu tiên đoạn đúng trang đang chọn
+  const ordered = [
+    ...candidates.filter((r) => req.paragraphIndex > 0 && r.pageNumbers?.includes(req.paragraphIndex)),
+    ...candidates.filter((r) => !(req.paragraphIndex > 0 && r.pageNumbers?.includes(req.paragraphIndex))),
+  ];
+
+  let bestRec: (typeof candidates)[number] | null = null;
+  let bestScore = 0;
+
+  for (const rec of ordered) {
+    const normRec = normalizeForMatch(rec.text || "");
+    if (!normRec) continue;
+    if (normRec.includes(probe) || normSel.includes(normRec.slice(0, Math.min(48, normRec.length)))) {
+      bestRec = rec;
+      bestScore = 1;
+      break;
+    }
+    if (selTokens.size >= 4) {
+      const rTokens = new Set(normRec.split(" ").filter((t) => t.length >= 4));
+      let overlap = 0;
+      selTokens.forEach((tk) => {
+        if (rTokens.has(tk)) overlap += 1;
+      });
+      const score = overlap / Math.min(selTokens.size, 14);
+      if (score > bestScore && overlap >= 4) {
+        bestScore = score;
+        bestRec = rec;
+      }
+    }
+  }
+
+  if (!bestRec || bestScore < 0.45) return null;
+  const translated = (req.lang === "ja" ? bestRec.translations?.ja : bestRec.translations?.vi) || "";
+  if (!translated.trim()) return null;
+
+  // Thử trích đúng các câu tương ứng nếu số câu EN và VI/JA khớp nhau
+  const enSents = splitSentences(bestRec.text || "");
+  const trSents = splitSentences(translated);
+  const selSents = splitSentences(req.selectedText);
+  if (enSents.length === trSents.length && selSents.length < enSents.length && selSents.length > 0) {
+    const picked: string[] = [];
+    for (const s of selSents) {
+      const ns = normalizeForMatch(s).slice(0, 32);
+      if (ns.length < 12) continue;
+      const idx = enSents.findIndex((es) => normalizeForMatch(es).includes(ns));
+      if (idx >= 0 && trSents[idx] && !picked.includes(trSents[idx])) {
+        picked.push(trSents[idx]);
+      }
+    }
+    if (picked.length === selSents.length) {
+      return picked.join(L(req.lang, " ", ""));
+    }
+  }
+  return translated.trim();
 }
 
 export function buildTranslation(req: ContextRequest, paper: PaperContextSource | null): ContextAnswer {
   const { lang } = req;
   const selected = req.selectedText.replace(/\s+/g, " ").trim();
+  const quote = selected;
   const words = selected.split(/\s+/).length;
-  const quote = selected.length < 80 ? containingSentence(selected, req.paragraph || selected) : selected;
-  const terms = collectTerms(selected, paper, lang, 4);
+  const terms = collectTerms(selected, paper, lang, 5);
 
-  // 1) Cụm từ ngắn: ưu tiên bảng dịch riêng của bài, sau đó từ điển chung
+  // 1) Thuật ngữ ngắn (<= 6 từ)
   if (words <= 6) {
     const own = paper && Object.entries(paper.translations).find(([term]) => term.toLowerCase() === selected.toLowerCase());
     const entry = findGlossaryTerms(selected, 1)[0];
     const head = own ? own[1] : entry ? (lang === "ja" ? entry.ja : entry.vi) : null;
     if (head) {
-      const inSentence = memoryContaining(selected, lang);
       const lines = [`**${head}**`];
       if (entry) lines.push(lang === "ja" ? entry.defJa : entry.defVi);
-      if (inSentence) lines.push(`${L(lang, "Trong câu gốc", "原文の文脈")}: ${inSentence.translated}`);
       return { quote, text: lines.join("\n\n"), quality: "term", terms: terms.map(({ en, local }) => ({ en, local })) };
     }
   }
 
-  // 2) Bộ nhớ dịch cấp câu
+  // 2) Khớp trực tiếp theo từng câu trong bộ nhớ dịch học thuật (chính xác nhất cho đoạn con)
   const sentences = splitSentences(selected);
-  const translated = sentences.map((s) => lookupMemory(s, lang));
-  if (translated.length && translated.every(Boolean)) {
-    return { quote, text: translated.join(L(lang, " ", "")), quality: "tm", terms: terms.map(({ en, local }) => ({ en, local })) };
-  }
-  if (sentences.length === 1) {
-    const container = memoryContaining(selected, lang);
-    if (container) {
-      return {
-        quote,
-        text: `${container.translated}\n\n${L(lang, "_(Cụm bạn chọn nằm trong câu trên — đã dịch trọn câu để giữ đúng nghĩa.)_", "_（選択範囲を含む文全体を訳しました。）_")}`,
-        quality: "tm",
-        terms: terms.map(({ en, local }) => ({ en, local })),
-      };
-    }
+  const sentenceHits = sentences.map((s) => lookupMemory(s, lang));
+  const matchedCount = sentenceHits.filter(Boolean).length;
+
+  if (matchedCount > 0 && matchedCount === sentences.length) {
+    return {
+      quote,
+      text: sentenceHits.join(L(lang, " ", "")),
+      quality: "tm",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
   }
 
-  // 3) Bản dịch nháp: dịch được câu nào thì dịch, câu còn lại diễn ý + bảng thuật ngữ
-  const parts: string[] = [];
-  sentences.forEach((sentence, index) => {
-    const hit = translated[index];
-    if (hit) parts.push(hit);
-    else {
-      const kind = classify(sentence);
-      const localTerms = collectTerms(sentence, paper, lang, 3);
-      parts.push(`${L(lang, "[Ý chính]", "［要旨］")} ${coreExplanation(sentence, kind, lang, localTerms)}`);
-    }
-  });
-  const glossaryLines = terms.length
-    ? `\n\n**${L(lang, "Thuật ngữ", "用語")}:** ${terms.map((t) => `${t.en} → ${t.local}`).join(L(lang, "; ", "、"))}`
+  // 3) Tra trực tiếp bản dịch gắn theo từng đoạn của bài báo (`paragraphRecords[].translations`)
+  const recordTranslation = lookupParagraphRecordTranslation(req, paper);
+  if (recordTranslation) {
+    return {
+      quote,
+      text: recordTranslation,
+      quality: "tm",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
+  }
+
+  // 4) Khớp chuỗi đoạn văn dài trong bộ nhớ dịch
+  const paraHits = matchParagraphUnits(selected, lang);
+  if (paraHits.length > 0) {
+    return {
+      quote,
+      text: paraHits.join(L(lang, " ", "")),
+      quality: "tm",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
+  }
+
+  // 5) Khớp một phần theo câu
+  if (matchedCount > 0) {
+    const cleanHits = sentenceHits.filter(Boolean) as string[];
+    return {
+      quote,
+      text: cleanHits.join(L(lang, " ", "")),
+      quality: "tm",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
+  }
+
+  // 6) Fallback súc tích theo ngữ cảnh & thuật ngữ (không hiện câu xin lỗi "nằm ngoài bộ bản dịch")
+  const analysis = buildDeepAnalysis(selected, classify(selected), paper, lang, terms);
+  const termLines = terms.length
+    ? `\n\n**${L(lang, "Thuật ngữ trong đoạn", "段落内の用語")}:**\n${terms.map((t) => `- **${t.en}** → ${t.local}`).join("\n")}`
     : "";
   return {
     quote,
-    text: `${parts.join(L(lang, " ", ""))}${glossaryLines}`,
-    quality: translated.some(Boolean) ? "tm" : "draft",
+    text: `${analysis}${termLines}`,
+    quality: "term",
     terms: terms.map(({ en, local }) => ({ en, local })),
   };
 }

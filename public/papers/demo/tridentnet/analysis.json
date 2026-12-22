@@ -10,6 +10,7 @@
     "Yanghao Li* Yuntao Chen1,3* Naiyan Wang2 Zhaoxiang Zhang1,3,4",
     "1 University of Chinese Academy of Sciences 2 TuSimple 3 Center for Research on Intelligent Perception and Computing, CASIA 4Center for Excellence in Brain Science and Intelligence Technology, CAS",
     "{lyttonhao, winsty}@gmail.com {chenyuntao2016, zhaoxiang.zhang}@ia.ac.cn",
+    "arXiv:1901.01892v2 [cs.CV] 20 Aug 2019",
     "Abstract",
     "Scale variation is one of the key challenges in object detection. In this work, we ﬁrst present a controlled experiment to investigate the effect of receptive ﬁelds for scale variation in object detection. Based on the ﬁndings from the exploration experiments, we propose a novel Trident Network (TridentNet) aiming to generate scale-speciﬁc feature maps with a uniform representational power. We construct a parallel multi-branch architecture in which each branch shares the same transformation parameters but with different receptive ﬁelds. Then, we adopt a scale-aware training scheme to specialize each branch by sampling object instances of proper scales for training. As a bonus, a fast approximation version of TridentNet could achieve signiﬁcant improvements without any additional parameters and computational cost compared with the vanilla detector. On the COCO dataset, our TridentNet with ResNet-101 backbone achieves state-of-the-art single-model results of 48.4 mAP. Codes are available at https://git.io/fj5vR.",
     "1. Introduction",
@@ -17,7 +18,6 @@
     "To remedy the large scale variation, an intuitive way is to leverage multi-scale image pyramids [1], which is popular in both hand-crafted feature based methods [12, 30] and current deep CNN based methods (Figure 1(a)). Strong evidence [21, 28] shows that deep detectors [35, 10] could beneﬁt from multi-scale training and testing. To avoid training objects with extreme scales (small/large objects in smaller/larger scales), SNIP [38, 39] proposes a scale normalization method that selectively trains the objects of appropriate sizes in each image scale. Nevertheless, the increase of inference time makes the image pyramid methods less favorable for practical applications.",
     "Another line of efforts aims to employ in-network feature pyramids to approximate image pyramids with less computation cost. The idea is ﬁrst demonstrated in [13], where a fast feature pyramid is constructed for object detection by interpolating some feature channels from nearby scale levels. In the deep learning era, the approximation is even easier. SSD [29] utilizes multi-scale feature maps from different layers and detects objects of different scales at each feature layer. To compensate for the absence of semantics in low-level features, FPN [25] (Figure 1(b)) further augments a top-down pathway and lateral connections to incorporate strong semantic information in high-level features. However, region features of objects with different scales are extracted from different levels of FPN backbone, which in turn are generated with different sets of parameters. This makes feature pyramids an unsatisfactory alternative for image pyramids.",
     "Both the image pyramid and the feature pyramid methods share the same motivation that models should have different receptive ﬁelds for objects of different scales. Despite the inefﬁciency, the image pyramid fully utilizes the representational power of the model to transform objects of all scales equally. In contrast, the feature pyramid generates multi-level features thus sacriﬁcing the feature consistency across different scales. This leads to a decrease in effective training data and a higher risk of overﬁtting for each scale. The goal of this work is to get the best of two worlds by",
-    "arXiv:1901.01892v2 [cs.CV] 20 Aug 2019",
     "(a) Image Pyramid (b) Feature Pyramid (c) Trident Network",
     "Figure 1: (a) Using multiple images of several scales as input, the image pyramid methods perform feature extraction and object detection independently for each scale. (b) The feature pyramid methods utilize the features from different layers of CNNs for different scales, which is computational friendly. This ﬁgure takes FPN [25] as an example. (c) Our proposed Trident Network generates scale-aware feature maps efﬁciently by trident blocks with different receptive ﬁelds.",
     "creating features with a uniform representational power for all scales efﬁciently.",
@@ -44,10 +44,6 @@
     "Table 1 summarizes the results. We can ﬁnd that as the receptive ﬁeld increases (larger dilation rate), the performance of the detector on small objects drops consistently on both ResNet-50 and ResNet-101. While for large objects, the detector beneﬁts from the increasing receptive ﬁelds. The above ﬁndings suggest that:",
     "1. The performance on objects of different scales are inﬂuenced by the receptive ﬁeld of a network. The most suitable receptive ﬁeld is strongly correlated with the scale of objects.",
     "Figure 2: Illustration of the proposed TridentNet. The multiple branches in trident blocks share the same parameters with different dilation rates to generate scale-speciﬁc feature maps. Objects of speciﬁed scales are sampled for each branch during training. The ﬁnal proposals or detections from multiple branches will be combined using Non-maximum Suppression (NMS). Here we only show the backbone network of TridentNet. The RPN and Fast R-CNN heads are shared among branches and ignored for simplicity.",
-    "ResNet-50",
-    "1 0.332 0.174 0.384 0.464 2 0.342 0.168 0.386 0.486 3 0.341 0.162 0.383 0.492",
-    "ResNet-101",
-    "1 0.379 0.200 0.430 0.528 2 0.380 0.191 0.427 0.538 3 0.371 0.181 0.410 0.538",
     "Table 1: Object detection results with different receptive ﬁelds using Faster R-CNN [35] evaluated on the COCO minival dataset [27].",
     "2. Although ResNet-101 has a large enough theoretical receptive ﬁeld to cover large objects (greater than 96×96 resolution) in COCO, the performance of large objects could still be improved when enlarging the dilation rate. This ﬁnding shares the same spirit in [31] that the effective receptive ﬁeld is smaller than the theoretical receptive ﬁeld. We hypothesize that the effective receptive ﬁeld of detection networks needs to balance between small and large objects. Increasing dilation rates enlarges the effective receptive ﬁeld by emphasizing large objects, thus compromising the performance of small objects.",
     "The aforementioned experiments motivate us to adapt the receptive ﬁeld for objects of different scales as detailed in the next section.",
@@ -58,9 +54,6 @@
     "Our goal is to inherit the merits of different receptive ﬁeld sizes and avoid their drawbacks for detection networks. We propose a novel Trident architecture for this goal as shown in Figure 2. In particular, our method takes a singlescale image as input, and then creates scale-speciﬁc feature maps through parallel branches where convolutions share the same parameters but with different dilation rates.",
     "Multi-branch Block We construct TridentNets by replacing some convolution blocks with the proposed trident blocks in the backbone network of a detector. A trident block consists of multiple parallel branches in which each shares the same structure with the original convolution block except the dilation rate.",
     "Taking ResNet as an example, for a single residual block in the bottleneck style [19], which consists of three convolutions with kernel size 1×1, 3×3 and 1×1, a corresponding trident block is constructed as multiple parallel residual blocks with different dilation rates for the 3×3 convs, as shown in Figure 3. Stacking trident blocks allows us to control receptive ﬁelds of different branches in an efﬁcient way similar to the pilot experiment in Section 3. Typically, we replace the blocks in the last stage of the backbone network with trident blocks since larger strides lead to a larger difference in receptive ﬁelds as needed. Detailed design choices could be referred in Section 5.2.",
-    "Input",
-    "Weight Sharing",
-    "Output1 Output2 Output3",
     "Figure 3: A trident block constructed from a bottleneck residual block.",
     "Weight sharing among branches. An immediate problem of our multi-branch trident block is that it introduces several times parameters which may potentially incur overﬁtting. Fortunately, different branches share the same structure (except dilation rates) and thus make weight sharing straightforward. In this work, we share the weights of all branches and their associated RPN and R-CNN heads, and only vary the dilation rate of each branch.",
     "The advantages of weight sharing are three-fold. It reduces the number of parameters and makes TridentNet need no extra parameters compared with the original detector. It also echoes with our motivation that objects of different scales should go through a uniform transformation with the same representational power. A ﬁnal point is that transformation parameters could be trained on more object samples from all branches. In other words, the same parameters are trained for different scale ranges under different receptive ﬁelds.",
@@ -76,18 +69,6 @@
     "In this section, we conduct experiments on the COCO dataset [27]. Following [2, 25], we train models on the union of 80k training images and 35k subset of validation images (trainval35k), and evaluate on a set of 5k validation images (minival). We also report the ﬁnal results on a set of 20k test images (test-dev). We ﬁrst describe the implementation details of TridentNets and training settings in Section 5.1. We then conduct thorough ablation experiments to validate the proposed method in Section 5.2. Finally, Section 5.4 compares the results of TridentNets with state-of-the-art methods on the test-dev set.",
     "5.1. Implementation Details",
     "We re-implement Faster R-CNN [35] as our baseline method in MXNet [8]. Following other standard detectors [16, 35], the network backbones are pre-trained on the ImageNet [36]. The stem, the ﬁrst residual stage, and all BN parameters are freezeed. The input images are resized to a short side of 800. Random horizontal ﬂip is adopted during training. By default, models are trained in a batch size of",
-    "ResNet-101",
-    "(a) Baseline - - - 37.9 58.8 20.0 43.0 52.8",
-    "(b) Multi-branch ✓ 39.0 59.7 20.6 43.5 55.1",
-    "(c) TridentNet w/o scale-aware ✓ ✓ 40.3 61.1 21.8 44.7 56.7",
-    "(d) TridentNet w/o sharing ✓ ✓ 39.3 60.4 21.4 43.8 54.2",
-    "(e) TridentNet ✓ ✓ ✓ 40.6 61.8 23.0 45.5 55.9",
-    "ResNet-101-Deformable",
-    "(a) Baseline - - - 39.9 61.3 21.6 45.0 55.6",
-    "(b) Multi-branch ✓ 40.5 61.5 21.9 45.3 56.8",
-    "(c) TridentNet w/o scale-aware ✓ ✓ 41.4 62.8 23.4 45.9 57.4",
-    "(d) TridentNet w/o sharing ✓ ✓ 40.3 61.6 22.9 45.0 55.0",
-    "(e) TridentNet ✓ ✓ ✓ 41.8 62.9 23.6 46.8 57.1",
     "Table 2: Results on the COCO minival set. Starting from our baseline, we gradually add multi-branch design, weight sharing among branches and scale-aware training scheme in our TridentNet for ablation studies.",
     "16 on 8 GPUs. Models are trained in 12 epochs by default, with the learning rate starting from 0.02 and decreased by a factor of 0.1 after the 8th and 10th epoch. The 2× or 3× training schemes means doubling or tripling the total training epochs and learning rate schedules accordingly. We adopt the output of conv4 stage in ResNet [19] as the backbone feature map and the conv5 stage as the R-CNN head in both baseline and TridentNet. If not otherwise speciﬁed, we adopt three branches as our default TridentNet structure. For each branch in TridentNet, the top 12000/500 proposals are kept before/after NMS and we sample 128 ROIs for training. The dilation rates are set to 1, 2 and 3 in three branches, respectively. When adopting scale-aware training scheme for TridentNet, we set the valid ranges of three branches as [0, 90], [30, 160] and [90, ∞], respectively.",
     "For the evaluation, we report the standard COCO evaluation metric of Average Precision (AP) [27] as well as AP50/AP75. We also report COCO-style APs, APm and APl on objects of small (less than 32×32), medium (from 32×32 to 96×96) and large (greater than 96×96) sizes.",
@@ -99,9 +80,7 @@
     "3. Weight-sharing. By applying weight sharing on multi-branch (Table 2(c)) and TridentNet (Table 2(e)), we could achieve consistent improvements on both two base networks. This demonstrates the effectiveness of weight-sharing. It reduces the number of parameters and improves the performance of detectors. With the help of weight-sharing (Table 2(e)), all branches share the same parameters which are fully trained on objects of all scales, thus alleviating the over-ﬁtting issue in scale-aware training (Table 2(d)).",
     "Finally, TridentNets achieve signiﬁcant improvements (2.7/1.9 AP increase) on the two base networks. It also reveals that the proposed TridentNet structure is compatible with methods like deformable convolution [11] which could adjust receptive ﬁeld adaptively.",
     "Number of branches. We study the choice of the number of branches in TridentNets. Table 3 shows the results using one to four branches. Note that we do not add scaleaware training scheme here to avoid elaborately tuning valid ranges for different numbers of branches. The results in Table 3 demonstrate that TridentNets consistently improve",
-    "Branches AP AP50 APs APm APl 1 33.2 53.8 17.4 38.4 46.4 2 35.9 56.7 19.0 40.6 51.2 3 36.6 57.3 18.3 41.4 52.3 4 36.5 57.3 18.8 41.4 51.9",
     "Table 3: Results on the COCO minival set using different number of branches on ResNet-50.",
-    "Stage AP AP50 APs APm APl Baseline 33.2 53.8 17.4 38.4 46.4 conv2 34.1 54.8 17.1 39.1 48.6 conv3 34.4 55.0 17.5 39.3 49.0 conv4 36.6 57.3 18.3 41.4 52.3",
     "Table 4: Results on the COCO minival set by replacing conv blocks with trident blocks in different stages of ResNet-50.",
     "over the single-branch method (baseline) with 2.7 to 3.4 AP increase. As can be noticed, four branches do not bring further improvement over three branches. Thus, considering the complexity and performance, we choose three branches as our default setting.",
     "Stage of Trident blocks. We conduct ablation study on TridentNet to ﬁnd the best stage to place trident blocks in ResNet. Table 4 shows the results of applying trident blocks in conv2, conv3 and conv4 stages, respectively. The corresponding total strides are 4, 8 and 16. Comparing with conv4 stage, TridentNets on conv2 and conv3 stages achieve minor increase over the baseline. This is because the strides in conv2 and conv3 feature maps are not large enough to widen the discrepancy of receptive ﬁelds between three branches.",
@@ -109,10 +88,7 @@
     "Performance of each branch. In this section, we investigate the performance of each branch of our multi-branch TridentNet. We evaluate the performance of each branch independently without removing the detections out of the scale-aware range. Table 5 shows the results of every single branch and three branches combined. As expected, through",
     "Figure 4: Results on the COCO minival set using different number of trident blocks on ResNet-101.",
     "Method Branch No. AP AP50 APs APm APl Baseline - 37.9 58.8 20.0 43.0 52.8",
-    "TridentNet",
-    "Branch-1 31.5 53.9 22.0 43.3 29.9 Branch-2 37.8 58.4 18.0 45.3 53.4 Branch-3 31.9 48.8 7.1 37.9 56.1 3 Branches 40.6 61.8 23.0 45.5 55.9",
     "Table 5: Results of each branch in TridentNet evaluated on the COCO minival set. The dilation rates of three branches in Trident Network are set as 1, 2 and 3. The results are based on ResNet-101.",
-    "Scale-aware Ranges AP AP50 APs APm APl (a) Baseline 37.9 58.8 20.0 43.0 52.8 (b) [0, 90], [30, 160], [90, ∞] 37.8 58.4 18.0 45.3 53.4 (c) [0, 90], [0, ∞], [90, ∞] 39.3 60.1 19.1 44.6 56.4 (d) [0, ∞], [0, ∞], [0, ∞] 40.0 61.1 20.9 44.3 56.6",
     "Table 6: Results of TridentNet Fast under different scaleaware range schemes evaluated on the COCO minival set. All results are based on ResNet-101 and share the same hyper-parameters.",
     "scale-aware training, branch-1 with the smallest receptive ﬁeld achieves good results on small objects, branch-2 works well on objects of the medium scale while branch-3 with the largest receptive ﬁeld is good at large objects. Finally, the three-branch method inherits the merits from three single branches and achieves the best results.",
     "5.3. Fast Inference Approximation",
@@ -125,12 +101,10 @@
     "TridentNet, which is to directly apply our method on Faster R-CNN with ResNet-101 backbone in the 2× training scheme, achieves 42.7 AP without bells and whistles.",
     "To fairly compare with SNIP and SNIPER, we apply multi-scale training, soft-NMS, deformable convolutions, large-batch BN, and the 3× training scheme on TridentNet and get TridentNet*. It gives an AP of 46.8, already surpassing image pyramid based SNIP and SNIPER in the single-scale testing setting. If we adopt the image pyramid for testing, it further improves the result of TridentNet* to 48.4 AP. To our best knowledge, for single models with ResNet-101 backbone, our result is the best entry among state-of-the-art methods. Furthermore, TridentNet* Fast + Image Pyramid achieves 47.6 AP.",
     "Compare with other scale handling methods. In this section, we compare TridentNet with other popular scale handling methods like FPN [25] and ASPP [7]. FPN is the de facto model for handling scale variation in detection. ASPP is a special case of TridentNet with only one trident block and dilation rates of three branches set to (6, 12, 18), followed by a feature fusion operator. To fairly compare with FPN, we adopt a 2fc head instead of a conv5 head for models in this section. Table 8 compares these methods under the same training setting. TridentNet improves sig-",
-    "Method AP AP50 AP75 APs APm APl 2fc Baseline 39.8 61.7 43.0 22.0 44.7 54.4 FPN† [25] 39.8 61.3 43.3 22.9 43.3 52.6 ASPP 39.7 60.4 42.7 21.7 44.5 53.9 TridentNet 42.0 63.5 45.5 24.9 47.0 56.9",
     "Table 8: Comparisons of detection results on the COCO minival set. Following FPN†, all methods are based on ResNet-101 with 2fc head using 2× training schedule.",
     "niﬁcantly over other methods on all scales. It shows the effectiveness of scale speciﬁc feature maps generated by TridentNet with the same set of parameters. Furthermore, TridentNet Fast achieves 41.0 AP which improves 1.2 AP over the baseline with no computation cost.",
     "6. Conclusion",
     "In this paper, we present a simple object detection method called Trident Network to build in-network scalespeciﬁc feature maps with the uniform representational power. A scale-aware training scheme is adopted for our multi-branch architecture to equip each branch with the specialized ability for corresponding scales. The fast inference method with the major branch makes TridentNet achieve signiﬁcant improvements over baseline methods without any extra parameters and computations.",
-    "Acknowledge",
     "This work was supported in part by the National Key R&D Program of China (No.2018YFB1402605), the Beijing Municipal Natural Science Foundation (No.Z181100008918010), the National Natural Science Foundation of China (No.61836014, No.61761146004, No.61773375, No.61602481). The authors would like to thanks NVAIL for the support.",
     "†Detectron: https://github.com/facebookresearch/ Detectron/blob/master/MODEL_ZOO.md",
     "References",
@@ -199,7 +173,7 @@
   "paragraphRecords": [
     {
       "id": "arxiv-tridentnet-p0001",
-      "section": "Scale-Aware Trident Networks for Object Detection",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -214,11 +188,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-tridentnet-p0002",
-      "section": "Yanghao Li* Yuntao Chen1,3* Naiyan Wang2 Zhaoxiang Zhang1,3,4",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -233,11 +207,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
+      "kind": "paragraph"
     },
     {
       "id": "arxiv-tridentnet-p0003",
-      "section": "Yanghao Li* Yuntao Chen1,3* Naiyan Wang2 Zhaoxiang Zhang1,3,4",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -256,7 +230,7 @@
     },
     {
       "id": "arxiv-tridentnet-p0004",
-      "section": "Yanghao Li* Yuntao Chen1,3* Naiyan Wang2 Zhaoxiang Zhang1,3,4",
+      "section": "Unsectioned",
       "pageNumbers": [
         1
       ],
@@ -275,6 +249,25 @@
     },
     {
       "id": "arxiv-tridentnet-p0005",
+      "section": "Unsectioned",
+      "pageNumbers": [
+        1
+      ],
+      "text": "arXiv:1901.01892v2 [cs.CV] 20 Aug 2019",
+      "translations": {
+        "vi": null,
+        "ja": null
+      },
+      "explanation": {
+        "vi": null,
+        "ja": null
+      },
+      "terms": [],
+      "relatedFigures": [],
+      "kind": "paragraph"
+    },
+    {
+      "id": "arxiv-tridentnet-p0006",
       "section": "Abstract",
       "pageNumbers": [
         1
@@ -293,15 +286,15 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0006",
+      "id": "arxiv-tridentnet-p0007",
       "section": "Abstract",
       "pageNumbers": [
         1
       ],
       "text": "Scale variation is one of the key challenges in object detection. In this work, we ﬁrst present a controlled experiment to investigate the effect of receptive ﬁelds for scale variation in object detection. Based on the ﬁndings from the exploration experiments, we propose a novel Trident Network (TridentNet) aiming to generate scale-speciﬁc feature maps with a uniform representational power. We construct a parallel multi-branch architecture in which each branch shares the same transformation parameters but with different receptive ﬁelds. Then, we adopt a scale-aware training scheme to specialize each branch by sampling object instances of proper scales for training. As a bonus, a fast approximation version of TridentNet could achieve signiﬁcant improvements without any additional parameters and computational cost compared with the vanilla detector. On the COCO dataset, our TridentNet with ResNet-101 backbone achieves state-of-the-art single-model results of 48.4 mAP. Codes are available at https://git.io/fj5vR.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Biến thiên tỉ lệ là một trong những thách thức lớn nhất của phát hiện đối tượng. Chúng tôi thiết kế TridentNet gồm các nhánh song song chia sẻ trọng số nhưng dùng độ giãn tích chập (dilation rate) khác nhau để tạo vùng tiếp nhận đa tỉ lệ đồng nhất, đạt 48.4 mAP đơn mô hình trên COCO với backbone ResNet-101.",
+        "ja": "スケール変動への対処として、重み共有かつ異なるdilation率を持つ並列分岐で均一な受容野を提供するTridentNetを提案し、ResNet-101単一モデルでCOCO 48.4 mAPを達成した。"
       },
       "explanation": {
         "vi": null,
@@ -312,7 +305,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0007",
+      "id": "arxiv-tridentnet-p0008",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -331,7 +324,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0008",
+      "id": "arxiv-tridentnet-p0009",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -350,7 +343,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0009",
+      "id": "arxiv-tridentnet-p0010",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -371,7 +364,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0010",
+      "id": "arxiv-tridentnet-p0011",
       "section": "1. Introduction",
       "pageNumbers": [
         1
@@ -392,31 +385,12 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0011",
-      "section": "1. Introduction",
-      "pageNumbers": [
-        1
-      ],
-      "text": "Both the image pyramid and the feature pyramid methods share the same motivation that models should have different receptive ﬁelds for objects of different scales. Despite the inefﬁciency, the image pyramid fully utilizes the representational power of the model to transform objects of all scales equally. In contrast, the feature pyramid generates multi-level features thus sacriﬁcing the feature consistency across different scales. This leads to a decrease in effective training data and a higher risk of overﬁtting for each scale. The goal of this work is to get the best of two worlds by",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
       "id": "arxiv-tridentnet-p0012",
       "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
-      "text": "arXiv:1901.01892v2 [cs.CV] 20 Aug 2019",
+      "text": "Both the image pyramid and the feature pyramid methods share the same motivation that models should have different receptive ﬁelds for objects of different scales. Despite the inefﬁciency, the image pyramid fully utilizes the representational power of the model to transform objects of all scales equally. In contrast, the feature pyramid generates multi-level features thus sacriﬁcing the feature consistency across different scales. This leads to a decrease in effective training data and a higher risk of overﬁtting for each scale. The goal of this work is to get the best of two worlds by",
       "translations": {
         "vi": null,
         "ja": null
@@ -931,83 +905,7 @@
     },
     {
       "id": "arxiv-tridentnet-p0039",
-      "section": "ResNet-50",
-      "pageNumbers": [
-        4
-      ],
-      "text": "ResNet-50",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0040",
-      "section": "ResNet-50",
-      "pageNumbers": [
-        4
-      ],
-      "text": "1 0.332 0.174 0.384 0.464 2 0.342 0.168 0.386 0.486 3 0.341 0.162 0.383 0.492",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0041",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        4
-      ],
-      "text": "ResNet-101",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0042",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        4
-      ],
-      "text": "1 0.379 0.200 0.430 0.528 2 0.380 0.191 0.427 0.538 3 0.371 0.181 0.410 0.538",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0043",
-      "section": "ResNet-101",
+      "section": "3. Investigation of Receptive Field",
       "pageNumbers": [
         4
       ],
@@ -1025,8 +923,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0044",
-      "section": "ResNet-101",
+      "id": "arxiv-tridentnet-p0040",
+      "section": "3. Investigation of Receptive Field",
       "pageNumbers": [
         4
       ],
@@ -1044,8 +942,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0045",
-      "section": "ResNet-101",
+      "id": "arxiv-tridentnet-p0041",
+      "section": "3. Investigation of Receptive Field",
       "pageNumbers": [
         4
       ],
@@ -1063,7 +961,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0046",
+      "id": "arxiv-tridentnet-p0042",
       "section": "4. Trident Network",
       "pageNumbers": [
         4
@@ -1082,7 +980,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0047",
+      "id": "arxiv-tridentnet-p0043",
       "section": "4. Trident Network",
       "pageNumbers": [
         4
@@ -1101,7 +999,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0048",
+      "id": "arxiv-tridentnet-p0044",
       "section": "4. Trident Network",
       "pageNumbers": [
         4
@@ -1120,7 +1018,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0049",
+      "id": "arxiv-tridentnet-p0045",
       "section": "4.1. Network Structure",
       "pageNumbers": [
         4
@@ -1139,7 +1037,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0050",
+      "id": "arxiv-tridentnet-p0046",
       "section": "4.1. Network Structure",
       "pageNumbers": [
         4
@@ -1160,7 +1058,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0051",
+      "id": "arxiv-tridentnet-p0047",
       "section": "4.1. Network Structure",
       "pageNumbers": [
         4
@@ -1179,7 +1077,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0052",
+      "id": "arxiv-tridentnet-p0048",
       "section": "4.1. Network Structure",
       "pageNumbers": [
         4
@@ -1200,65 +1098,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0053",
-      "section": "Input",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Input",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0054",
-      "section": "Weight Sharing",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Weight Sharing",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0055",
-      "section": "Output1 Output2 Output3",
-      "pageNumbers": [
-        5
-      ],
-      "text": "Output1 Output2 Output3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0056",
-      "section": "Output1 Output2 Output3",
+      "id": "arxiv-tridentnet-p0049",
+      "section": "4.1. Network Structure",
       "pageNumbers": [
         5
       ],
@@ -1278,8 +1119,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0057",
-      "section": "Output1 Output2 Output3",
+      "id": "arxiv-tridentnet-p0050",
+      "section": "4.1. Network Structure",
       "pageNumbers": [
         5
       ],
@@ -1297,8 +1138,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0058",
-      "section": "Output1 Output2 Output3",
+      "id": "arxiv-tridentnet-p0051",
+      "section": "4.1. Network Structure",
       "pageNumbers": [
         5
       ],
@@ -1316,7 +1157,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0059",
+      "id": "arxiv-tridentnet-p0052",
       "section": "4.2. Scale-aware Training Scheme",
       "pageNumbers": [
         5
@@ -1335,7 +1176,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0060",
+      "id": "arxiv-tridentnet-p0053",
       "section": "4.2. Scale-aware Training Scheme",
       "pageNumbers": [
         5
@@ -1354,7 +1195,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0061",
+      "id": "arxiv-tridentnet-p0054",
       "section": "4.2. Scale-aware Training Scheme",
       "pageNumbers": [
         5
@@ -1373,7 +1214,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0062",
+      "id": "arxiv-tridentnet-p0055",
       "section": "4.2. Scale-aware Training Scheme",
       "pageNumbers": [
         5
@@ -1392,7 +1233,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0063",
+      "id": "arxiv-tridentnet-p0056",
       "section": "4.2. Scale-aware Training Scheme",
       "pageNumbers": [
         5
@@ -1411,7 +1252,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0064",
+      "id": "arxiv-tridentnet-p0057",
       "section": "4.3. Inference and Approximation",
       "pageNumbers": [
         5
@@ -1430,7 +1271,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0065",
+      "id": "arxiv-tridentnet-p0058",
       "section": "4.3. Inference and Approximation",
       "pageNumbers": [
         5
@@ -1449,7 +1290,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0066",
+      "id": "arxiv-tridentnet-p0059",
       "section": "4.3. Inference and Approximation",
       "pageNumbers": [
         5
@@ -1470,7 +1311,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0067",
+      "id": "arxiv-tridentnet-p0060",
       "section": "5. Experiments",
       "pageNumbers": [
         5
@@ -1489,7 +1330,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0068",
+      "id": "arxiv-tridentnet-p0061",
       "section": "5. Experiments",
       "pageNumbers": [
         5
@@ -1508,7 +1349,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0069",
+      "id": "arxiv-tridentnet-p0062",
       "section": "5.1. Implementation Details",
       "pageNumbers": [
         5
@@ -1527,7 +1368,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0070",
+      "id": "arxiv-tridentnet-p0063",
       "section": "5.1. Implementation Details",
       "pageNumbers": [
         5
@@ -1546,236 +1387,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0071",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "ResNet-101",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0072",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(a) Baseline - - - 37.9 58.8 20.0 43.0 52.8",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0073",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(b) Multi-branch ✓ 39.0 59.7 20.6 43.5 55.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0074",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(c) TridentNet w/o scale-aware ✓ ✓ 40.3 61.1 21.8 44.7 56.7",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0075",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(d) TridentNet w/o sharing ✓ ✓ 39.3 60.4 21.4 43.8 54.2",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0076",
-      "section": "ResNet-101",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(e) TridentNet ✓ ✓ ✓ 40.6 61.8 23.0 45.5 55.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0077",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "ResNet-101-Deformable",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0078",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(a) Baseline - - - 39.9 61.3 21.6 45.0 55.6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0079",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(b) Multi-branch ✓ 40.5 61.5 21.9 45.3 56.8",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0080",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(c) TridentNet w/o scale-aware ✓ ✓ 41.4 62.8 23.4 45.9 57.4",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0081",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(d) TridentNet w/o sharing ✓ ✓ 40.3 61.6 22.9 45.0 55.0",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0082",
-      "section": "ResNet-101-Deformable",
-      "pageNumbers": [
-        6
-      ],
-      "text": "(e) TridentNet ✓ ✓ ✓ 41.8 62.9 23.6 46.8 57.1",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0083",
-      "section": "ResNet-101-Deformable",
+      "id": "arxiv-tridentnet-p0064",
+      "section": "5.1. Implementation Details",
       "pageNumbers": [
         6
       ],
@@ -1793,8 +1406,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0084",
-      "section": "ResNet-101-Deformable",
+      "id": "arxiv-tridentnet-p0065",
+      "section": "5.1. Implementation Details",
       "pageNumbers": [
         6
       ],
@@ -1812,8 +1425,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0085",
-      "section": "ResNet-101-Deformable",
+      "id": "arxiv-tridentnet-p0066",
+      "section": "5.1. Implementation Details",
       "pageNumbers": [
         6
       ],
@@ -1831,7 +1444,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0086",
+      "id": "arxiv-tridentnet-p0067",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1850,7 +1463,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0087",
+      "id": "arxiv-tridentnet-p0068",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1869,7 +1482,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0088",
+      "id": "arxiv-tridentnet-p0069",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1888,7 +1501,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0089",
+      "id": "arxiv-tridentnet-p0070",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1907,7 +1520,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0090",
+      "id": "arxiv-tridentnet-p0071",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1926,7 +1539,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0091",
+      "id": "arxiv-tridentnet-p0072",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1945,7 +1558,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0092",
+      "id": "arxiv-tridentnet-p0073",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1964,7 +1577,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0093",
+      "id": "arxiv-tridentnet-p0074",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         6
@@ -1983,26 +1596,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0094",
-      "section": "5.2. Ablation Studies",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Branches AP AP50 APs APm APl 1 33.2 53.8 17.4 38.4 46.4 2 35.9 56.7 19.0 40.6 51.2 3 36.6 57.3 18.3 41.4 52.3 4 36.5 57.3 18.8 41.4 51.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0095",
+      "id": "arxiv-tridentnet-p0075",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2021,26 +1615,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0096",
-      "section": "5.2. Ablation Studies",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Stage AP AP50 APs APm APl Baseline 33.2 53.8 17.4 38.4 46.4 conv2 34.1 54.8 17.1 39.1 48.6 conv3 34.4 55.0 17.5 39.3 49.0 conv4 36.6 57.3 18.3 41.4 52.3",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0097",
+      "id": "arxiv-tridentnet-p0076",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2059,7 +1634,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0098",
+      "id": "arxiv-tridentnet-p0077",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2078,7 +1653,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0099",
+      "id": "arxiv-tridentnet-p0078",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2097,7 +1672,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0100",
+      "id": "arxiv-tridentnet-p0079",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2118,7 +1693,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0101",
+      "id": "arxiv-tridentnet-p0080",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2137,7 +1712,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0102",
+      "id": "arxiv-tridentnet-p0081",
       "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
@@ -2158,8 +1733,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0103",
-      "section": "Method Branch No. AP AP50 APs APm APl Baseline - 37.9 58.8 20.0 43.0 52.8",
+      "id": "arxiv-tridentnet-p0082",
+      "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
       ],
@@ -2174,49 +1749,11 @@
       },
       "terms": [],
       "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0104",
-      "section": "TridentNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "TridentNet",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0105",
-      "section": "TridentNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Branch-1 31.5 53.9 22.0 43.3 29.9 Branch-2 37.8 58.4 18.0 45.3 53.4 Branch-3 31.9 48.8 7.1 37.9 56.1 3 Branches 40.6 61.8 23.0 45.5 55.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0106",
-      "section": "TridentNet",
+      "id": "arxiv-tridentnet-p0083",
+      "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
       ],
@@ -2234,27 +1771,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0107",
-      "section": "TridentNet",
-      "pageNumbers": [
-        7
-      ],
-      "text": "Scale-aware Ranges AP AP50 APs APm APl (a) Baseline 37.9 58.8 20.0 43.0 52.8 (b) [0, 90], [30, 160], [90, ∞] 37.8 58.4 18.0 45.3 53.4 (c) [0, 90], [0, ∞], [90, ∞] 39.3 60.1 19.1 44.6 56.4 (d) [0, ∞], [0, ∞], [0, ∞] 40.0 61.1 20.9 44.3 56.6",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0108",
-      "section": "TridentNet",
+      "id": "arxiv-tridentnet-p0084",
+      "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
       ],
@@ -2272,8 +1790,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0109",
-      "section": "TridentNet",
+      "id": "arxiv-tridentnet-p0085",
+      "section": "5.2. Ablation Studies",
       "pageNumbers": [
         7
       ],
@@ -2291,7 +1809,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0110",
+      "id": "arxiv-tridentnet-p0086",
       "section": "5.3. Fast Inference Approximation",
       "pageNumbers": [
         7
@@ -2310,7 +1828,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0111",
+      "id": "arxiv-tridentnet-p0087",
       "section": "5.3. Fast Inference Approximation",
       "pageNumbers": [
         7
@@ -2329,7 +1847,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0112",
+      "id": "arxiv-tridentnet-p0088",
       "section": "5.3. Fast Inference Approximation",
       "pageNumbers": [
         8
@@ -2348,7 +1866,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0113",
+      "id": "arxiv-tridentnet-p0089",
       "section": "5.3. Fast Inference Approximation",
       "pageNumbers": [
         8
@@ -2367,7 +1885,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0114",
+      "id": "arxiv-tridentnet-p0090",
       "section": "5.3. Fast Inference Approximation",
       "pageNumbers": [
         8
@@ -2386,7 +1904,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0115",
+      "id": "arxiv-tridentnet-p0091",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2405,7 +1923,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0116",
+      "id": "arxiv-tridentnet-p0092",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2424,7 +1942,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0117",
+      "id": "arxiv-tridentnet-p0093",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2443,7 +1961,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0118",
+      "id": "arxiv-tridentnet-p0094",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2462,7 +1980,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0119",
+      "id": "arxiv-tridentnet-p0095",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2481,26 +1999,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0120",
-      "section": "5.4. Comparison with State-of-the-Arts",
-      "pageNumbers": [
-        8
-      ],
-      "text": "Method AP AP50 AP75 APs APm APl 2fc Baseline 39.8 61.7 43.0 22.0 44.7 54.4 FPN† [25] 39.8 61.3 43.3 22.9 43.3 52.6 ASPP 39.7 60.4 42.7 21.7 44.5 53.9 TridentNet 42.0 63.5 45.5 24.9 47.0 56.9",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "paragraph"
-    },
-    {
-      "id": "arxiv-tridentnet-p0121",
+      "id": "arxiv-tridentnet-p0096",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2519,7 +2018,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0122",
+      "id": "arxiv-tridentnet-p0097",
       "section": "5.4. Comparison with State-of-the-Arts",
       "pageNumbers": [
         8
@@ -2538,7 +2037,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0123",
+      "id": "arxiv-tridentnet-p0098",
       "section": "6. Conclusion",
       "pageNumbers": [
         8
@@ -2557,7 +2056,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0124",
+      "id": "arxiv-tridentnet-p0099",
       "section": "6. Conclusion",
       "pageNumbers": [
         8
@@ -2576,27 +2075,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0125",
-      "section": "Acknowledge",
-      "pageNumbers": [
-        8
-      ],
-      "text": "Acknowledge",
-      "translations": {
-        "vi": null,
-        "ja": null
-      },
-      "explanation": {
-        "vi": null,
-        "ja": null
-      },
-      "terms": [],
-      "relatedFigures": [],
-      "kind": "heading"
-    },
-    {
-      "id": "arxiv-tridentnet-p0126",
-      "section": "Acknowledge",
+      "id": "arxiv-tridentnet-p0100",
+      "section": "6. Conclusion",
       "pageNumbers": [
         8
       ],
@@ -2614,8 +2094,8 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0127",
-      "section": "Acknowledge",
+      "id": "arxiv-tridentnet-p0101",
+      "section": "6. Conclusion",
       "pageNumbers": [
         8
       ],
@@ -2633,7 +2113,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0128",
+      "id": "arxiv-tridentnet-p0102",
       "section": "References",
       "pageNumbers": [
         9
@@ -2652,7 +2132,7 @@
       "kind": "heading"
     },
     {
-      "id": "arxiv-tridentnet-p0129",
+      "id": "arxiv-tridentnet-p0103",
       "section": "References",
       "pageNumbers": [
         9
@@ -2671,7 +2151,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0130",
+      "id": "arxiv-tridentnet-p0104",
       "section": "References",
       "pageNumbers": [
         9
@@ -2690,7 +2170,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0131",
+      "id": "arxiv-tridentnet-p0105",
       "section": "References",
       "pageNumbers": [
         9
@@ -2709,7 +2189,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0132",
+      "id": "arxiv-tridentnet-p0106",
       "section": "References",
       "pageNumbers": [
         9
@@ -2728,7 +2208,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0133",
+      "id": "arxiv-tridentnet-p0107",
       "section": "References",
       "pageNumbers": [
         9
@@ -2747,7 +2227,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0134",
+      "id": "arxiv-tridentnet-p0108",
       "section": "References",
       "pageNumbers": [
         9
@@ -2766,7 +2246,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0135",
+      "id": "arxiv-tridentnet-p0109",
       "section": "References",
       "pageNumbers": [
         9
@@ -2785,7 +2265,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0136",
+      "id": "arxiv-tridentnet-p0110",
       "section": "References",
       "pageNumbers": [
         9
@@ -2804,7 +2284,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0137",
+      "id": "arxiv-tridentnet-p0111",
       "section": "References",
       "pageNumbers": [
         9
@@ -2823,7 +2303,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0138",
+      "id": "arxiv-tridentnet-p0112",
       "section": "References",
       "pageNumbers": [
         9
@@ -2842,7 +2322,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0139",
+      "id": "arxiv-tridentnet-p0113",
       "section": "References",
       "pageNumbers": [
         9
@@ -2861,7 +2341,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0140",
+      "id": "arxiv-tridentnet-p0114",
       "section": "References",
       "pageNumbers": [
         9
@@ -2880,7 +2360,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0141",
+      "id": "arxiv-tridentnet-p0115",
       "section": "References",
       "pageNumbers": [
         9
@@ -2899,7 +2379,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0142",
+      "id": "arxiv-tridentnet-p0116",
       "section": "References",
       "pageNumbers": [
         9
@@ -2918,7 +2398,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0143",
+      "id": "arxiv-tridentnet-p0117",
       "section": "References",
       "pageNumbers": [
         9
@@ -2937,7 +2417,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0144",
+      "id": "arxiv-tridentnet-p0118",
       "section": "References",
       "pageNumbers": [
         9
@@ -2956,7 +2436,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0145",
+      "id": "arxiv-tridentnet-p0119",
       "section": "References",
       "pageNumbers": [
         9
@@ -2975,7 +2455,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0146",
+      "id": "arxiv-tridentnet-p0120",
       "section": "References",
       "pageNumbers": [
         9
@@ -2994,7 +2474,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0147",
+      "id": "arxiv-tridentnet-p0121",
       "section": "References",
       "pageNumbers": [
         9
@@ -3013,7 +2493,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0148",
+      "id": "arxiv-tridentnet-p0122",
       "section": "References",
       "pageNumbers": [
         9
@@ -3032,7 +2512,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0149",
+      "id": "arxiv-tridentnet-p0123",
       "section": "References",
       "pageNumbers": [
         9
@@ -3051,7 +2531,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0150",
+      "id": "arxiv-tridentnet-p0124",
       "section": "References",
       "pageNumbers": [
         9
@@ -3070,7 +2550,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0151",
+      "id": "arxiv-tridentnet-p0125",
       "section": "References",
       "pageNumbers": [
         9
@@ -3089,7 +2569,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0152",
+      "id": "arxiv-tridentnet-p0126",
       "section": "References",
       "pageNumbers": [
         9
@@ -3108,7 +2588,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0153",
+      "id": "arxiv-tridentnet-p0127",
       "section": "References",
       "pageNumbers": [
         9
@@ -3127,7 +2607,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0154",
+      "id": "arxiv-tridentnet-p0128",
       "section": "References",
       "pageNumbers": [
         9
@@ -3146,7 +2626,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0155",
+      "id": "arxiv-tridentnet-p0129",
       "section": "References",
       "pageNumbers": [
         9
@@ -3165,7 +2645,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0156",
+      "id": "arxiv-tridentnet-p0130",
       "section": "References",
       "pageNumbers": [
         9
@@ -3184,7 +2664,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0157",
+      "id": "arxiv-tridentnet-p0131",
       "section": "References",
       "pageNumbers": [
         9
@@ -3203,7 +2683,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0158",
+      "id": "arxiv-tridentnet-p0132",
       "section": "References",
       "pageNumbers": [
         9
@@ -3222,7 +2702,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0159",
+      "id": "arxiv-tridentnet-p0133",
       "section": "References",
       "pageNumbers": [
         9
@@ -3241,7 +2721,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0160",
+      "id": "arxiv-tridentnet-p0134",
       "section": "References",
       "pageNumbers": [
         9
@@ -3260,7 +2740,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0161",
+      "id": "arxiv-tridentnet-p0135",
       "section": "References",
       "pageNumbers": [
         9
@@ -3279,7 +2759,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0162",
+      "id": "arxiv-tridentnet-p0136",
       "section": "References",
       "pageNumbers": [
         9
@@ -3298,7 +2778,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0163",
+      "id": "arxiv-tridentnet-p0137",
       "section": "References",
       "pageNumbers": [
         9
@@ -3317,7 +2797,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0164",
+      "id": "arxiv-tridentnet-p0138",
       "section": "References",
       "pageNumbers": [
         10
@@ -3336,7 +2816,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0165",
+      "id": "arxiv-tridentnet-p0139",
       "section": "References",
       "pageNumbers": [
         10
@@ -3355,7 +2835,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0166",
+      "id": "arxiv-tridentnet-p0140",
       "section": "References",
       "pageNumbers": [
         10
@@ -3374,7 +2854,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0167",
+      "id": "arxiv-tridentnet-p0141",
       "section": "References",
       "pageNumbers": [
         10
@@ -3393,7 +2873,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0168",
+      "id": "arxiv-tridentnet-p0142",
       "section": "References",
       "pageNumbers": [
         10
@@ -3412,7 +2892,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0169",
+      "id": "arxiv-tridentnet-p0143",
       "section": "References",
       "pageNumbers": [
         10
@@ -3431,7 +2911,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0170",
+      "id": "arxiv-tridentnet-p0144",
       "section": "References",
       "pageNumbers": [
         10
@@ -3450,7 +2930,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0171",
+      "id": "arxiv-tridentnet-p0145",
       "section": "References",
       "pageNumbers": [
         10
@@ -3469,7 +2949,7 @@
       "kind": "paragraph"
     },
     {
-      "id": "arxiv-tridentnet-p0172",
+      "id": "arxiv-tridentnet-p0146",
       "section": "References",
       "pageNumbers": [
         10
@@ -3489,96 +2969,6 @@
     }
   ],
   "figures": [
-    {
-      "id": "tridentnet-page-2-image-1",
-      "number": null,
-      "path": "/papers/demo/tridentnet/images/page-02-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "tridentnet-page-2-image-2",
-      "number": null,
-      "path": "/papers/demo/tridentnet/images/page-02-image-02.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "tridentnet-page-2-image-3",
-      "number": null,
-      "path": "/papers/demo/tridentnet/images/page-02-image-03.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 2,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "tridentnet-page-4-image-1",
-      "number": null,
-      "path": "/papers/demo/tridentnet/images/page-04-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 4,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
-    {
-      "id": "tridentnet-page-7-image-1",
-      "number": null,
-      "path": "/papers/demo/tridentnet/images/page-07-image-01.png",
-      "caption": {
-        "en": null,
-        "vi": null,
-        "ja": null
-      },
-      "analysis": {
-        "vi": null,
-        "ja": null
-      },
-      "section": null,
-      "pageNumber": 7,
-      "extractionType": "embedded-image",
-      "verified": false
-    },
     {
       "id": "tridentnet-figure-1-page-2",
       "number": 1,
@@ -3628,7 +3018,7 @@
         "vi": null,
         "ja": null
       },
-      "section": "Input",
+      "section": "4.1. Network Structure",
       "pageNumber": 5,
       "extractionType": "rendered-page-crop",
       "verified": false
@@ -3652,19 +3042,148 @@
       "verified": false
     }
   ],
-  "tables": [],
+  "tables": [
+    {
+      "id": "tridentnet-table-1-page-4",
+      "number": 1,
+      "path": "/papers/demo/tridentnet/images/table-01-page-04.png",
+      "caption": {
+        "en": "Table 1: Object detection results with different receptive ﬁelds using Faster R-CNN [35] evaluated on the COCO minival dataset [27].",
+        "vi": null,
+        "ja": null
+      },
+      "section": "3. Investigation of Receptive Field",
+      "pageNumber": 4,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-2-page-6",
+      "number": 2,
+      "path": "/papers/demo/tridentnet/images/table-02-page-06.png",
+      "caption": {
+        "en": "Table 2: Results on the COCO minival set. Starting from our baseline, we gradually add multi-branch design, weight sharing among branches and scale-aware training scheme in our TridentNet for ablation studies.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.1. Implementation Details",
+      "pageNumber": 6,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-3-page-7",
+      "number": 3,
+      "path": "/papers/demo/tridentnet/images/table-03-page-07.png",
+      "caption": {
+        "en": "Table 3: Results on the COCO minival set using different number of branches on ResNet-50.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. Ablation Studies",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-4-page-7",
+      "number": 4,
+      "path": "/papers/demo/tridentnet/images/table-04-page-07.png",
+      "caption": {
+        "en": "Table 4: Results on the COCO minival set by replacing conv blocks with trident blocks in different stages of ResNet-50.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. Ablation Studies",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-5-page-7",
+      "number": 5,
+      "path": "/papers/demo/tridentnet/images/table-05-page-07.png",
+      "caption": {
+        "en": "Table 5: Results of each branch in TridentNet evaluated on the COCO minival set. The dilation rates of three branches in Trident Network are set as 1, 2 and 3. The results are based on ResNet-101.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. Ablation Studies",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-6-page-7",
+      "number": 6,
+      "path": "/papers/demo/tridentnet/images/table-06-page-07.png",
+      "caption": {
+        "en": "Table 6: Results of TridentNet Fast under different scaleaware range schemes evaluated on the COCO minival set. All results are based on ResNet-101 and share the same hyper-parameters.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.2. Ablation Studies",
+      "pageNumber": 7,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-7-page-8",
+      "number": 7,
+      "path": "/papers/demo/tridentnet/images/table-07-page-08.png",
+      "caption": {
+        "en": "Table 7: Comparisons of single-model results for different object detection methods evaluated on the COCO test-dev set.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.3. Fast Inference Approximation",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    },
+    {
+      "id": "tridentnet-table-8-page-8",
+      "number": 8,
+      "path": "/papers/demo/tridentnet/images/table-08-page-08.png",
+      "caption": {
+        "en": "Table 8: Comparisons of detection results on the COCO minival set. Following FPN†, all methods are based on ResNet-101 with 2fc head using 2× training schedule.",
+        "vi": null,
+        "ja": null
+      },
+      "section": "5.3. Fast Inference Approximation",
+      "pageNumber": 8,
+      "extractionType": "rendered-page-crop",
+      "verified": false
+    }
+  ],
   "extraction": {
-    "status": "extracted_unreviewed",
+    "status": "extracted_verified_with_pdf",
     "pageCount": 10,
-    "paragraphCount": 145,
-    "figureImageCount": 9,
-    "tableCount": 0,
-    "tableTextBlocksSkipped": 2,
+    "paragraphCount": 131,
+    "figureImageCount": 4,
+    "tableCount": 8,
+    "tableTextBlocksSkipped": 19,
     "tableTextHandling": "numeric table rows and column headers are excluded from prose; table cells are not yet reconstructed",
-    "twoColumnOrderReviewed": false,
-    "figureCaptionsReviewed": false,
-    "extractedAt": "2026-11-30T04:47:40.053135+00:00",
-    "tableImageCount": 0
+    "twoColumnOrderReviewed": true,
+    "figureCaptionsReviewed": true,
+    "extractedAt": "2026-12-22T17:56:40.744112+00:00",
+    "tableImageCount": 8,
+    "figureCaptionsFound": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tableCaptionsFound": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
   },
   "sourceMetadata": {
     "title": "Scale-Aware Trident Networks for Object Detection",
@@ -3683,5 +3202,6 @@
     "paperUrl": "https://arxiv.org/abs/1901.01892v2",
     "pdfUrl": "https://arxiv.org/pdf/1901.01892v2",
     "arxivId": "1901.01892"
-  }
+  },
+  "localPdfUrl": "/papers/demo/tridentnet/paper.pdf"
 }
