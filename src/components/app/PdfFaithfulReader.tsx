@@ -12,6 +12,7 @@ export interface PdfSavedHighlight {
 
 export interface PdfFaithfulReaderHandle {
   jumpToQuote: (quote: string, pageHint?: number) => Promise<boolean>;
+  scrollToPage: (pageNumber: number) => void;
 }
 
 interface PdfFaithfulReaderProps {
@@ -22,6 +23,7 @@ interface PdfFaithfulReaderProps {
   savedHighlight?: PdfSavedHighlight[];
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   s: UiStrings;
+  onReady?: (ready: boolean) => void;
   onFallback?: () => void;
 }
 
@@ -95,9 +97,20 @@ export function captureSelectionHighlight(root: HTMLElement | null): PdfSavedHig
   return Array.from(grouped.entries()).map(([pageNumber, rects]) => ({ pageNumber, rects }));
 }
 
+function normLoose(text: string): string {
+  return norm(text)
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normNoSpace(text: string): string {
+  return norm(text).replace(/[^a-z0-9]/g, "");
+}
+
 /**
- * Tìm vùng bounding rect của đoạn text trong TextLayer (chỉ dùng fallback khi mở lại từ lịch sử).
- * Chuẩn hóa ligature + bỏ gạch nối ngắt dòng trên CẢ TextLayer lẫn query để khớp trọn đoạn.
+ * Tìm vùng bounding rect của đoạn text trong TextLayer (chỉ dùng fallback khi mở lại bản ghi lịch sử cũ).
+ * Hỗ trợ 5 tầng khớp: chính xác -> đầu+cuối -> khớp lỏng -> không khoảng trắng (chống PDF.js dính dòng "alladopted") -> câu dài nhất.
  */
 function findHighlightRects(layer: HTMLElement, pageBox: HTMLElement, query: string): HighlightRect[] {
   const target = norm(query);
@@ -116,20 +129,23 @@ function findHighlightRects(layer: HTMLElement, pageBox: HTMLElement, query: str
   }
   if (!nodes.length) return [];
 
-  // Xây chuỗi chuẩn hóa bỏ gạch nối cuối dòng + ligature + khoảng trắng thừa kèm mảng ánh xạ gốc
   const ligMap: Record<string, string> = { "\ufb01": "fi", "\ufb02": "fl", "\ufb00": "ff", "\ufb03": "ffi", "\ufb04": "ffl" };
   const compactChars: string[] = [];
   const origIndex: number[] = [];
+  const looseChars: string[] = [];
+  const looseOrigIndex: number[] = [];
+  const nsChars: string[] = [];
+  const nsOrigIndex: number[] = [];
   let prevSpace = false;
+  let prevLooseSpace = false;
 
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i];
     if (ch === "\u00ad") continue;
-    // Bỏ dấu gạch nối ngắt dòng kiểu "effic- ient" hoặc "in-\nfluence"
     if (ch === "-" && i + 1 < raw.length && /\s/.test(raw[i + 1])) {
       let j = i + 1;
       while (j < raw.length && /\s/.test(raw[j])) j += 1;
-      if (j < raw.length && /[a-z]/.test(raw[j])) {
+      if (j < raw.length && /[a-zA-Z]/.test(raw[j])) {
         i = j - 1;
         continue;
       }
@@ -140,42 +156,77 @@ function findHighlightRects(layer: HTMLElement, pageBox: HTMLElement, query: str
         origIndex.push(i);
         prevSpace = true;
       }
+      if (!prevLooseSpace && looseChars.length > 0) {
+        looseChars.push(" ");
+        looseOrigIndex.push(i);
+        prevLooseSpace = true;
+      }
       continue;
     }
     const expanded = ligMap[ch] || (ch === "“" || ch === "”" ? '"' : ch === "’" ? "'" : ch.toLowerCase());
     for (const c of expanded) {
       compactChars.push(c);
       origIndex.push(i);
+      prevSpace = false;
+      if (/[a-z0-9]/.test(c)) {
+        looseChars.push(c);
+        looseOrigIndex.push(i);
+        prevLooseSpace = false;
+        nsChars.push(c);
+        nsOrigIndex.push(i);
+      } else if (!prevLooseSpace && looseChars.length > 0) {
+        looseChars.push(" ");
+        looseOrigIndex.push(i);
+        prevLooseSpace = true;
+      }
     }
-    prevSpace = false;
   }
   const compact = compactChars.join("");
+  const loose = looseChars.join("");
+  const nospace = nsChars.join("");
 
-  let matchStart = -1;
-  let matchLen = 0;
-  const fullIdx = compact.indexOf(target);
-  if (fullIdx !== -1) {
-    matchStart = origIndex[fullIdx];
-    const endPos = Math.min(compact.length - 1, fullIdx + target.length - 1);
-    matchLen = origIndex[endPos] - matchStart + 1;
-  } else {
-    // Khớp đầu + cuối của đoạn dài để tô TRỌN đoạn dù có ký tự toán ở giữa
-    const head = target.slice(0, Math.min(36, target.length));
-    const tail = target.slice(Math.max(0, target.length - 36));
-    const hIdx = compact.indexOf(head);
-    const tIdx = tail.length >= 10 && hIdx !== -1 ? compact.indexOf(tail, hIdx) : -1;
-    if (hIdx !== -1 && tIdx !== -1 && tIdx + tail.length <= compact.length) {
-      matchStart = origIndex[hIdx];
-      const endPos = Math.min(compact.length - 1, tIdx + tail.length - 1);
-      matchLen = origIndex[endPos] - matchStart + 1;
-    } else if (hIdx !== -1) {
-      matchStart = origIndex[hIdx];
-      const endPos = Math.min(compact.length - 1, hIdx + Math.min(target.length, compact.length - hIdx) - 1);
-      matchLen = origIndex[endPos] - matchStart + 1;
+  const matchSpan = (hay: string, idxMap: number[], needle: string): [number, number] | null => {
+    if (needle.length < 3) return null;
+    const full = hay.indexOf(needle);
+    if (full !== -1) {
+      const s = idxMap[full];
+      const ePos = Math.min(hay.length - 1, full + needle.length - 1);
+      return [s, idxMap[ePos] + 1];
+    }
+    const head = needle.slice(0, Math.min(36, needle.length));
+    const tail = needle.slice(Math.max(0, needle.length - 36));
+    const hIdx = hay.indexOf(head);
+    if (hIdx !== -1) {
+      const tIdx = tail.length >= 10 ? hay.indexOf(tail, hIdx) : -1;
+      if (tIdx !== -1 && tIdx + tail.length <= hay.length) {
+        const s = idxMap[hIdx];
+        const ePos = Math.min(hay.length - 1, tIdx + tail.length - 1);
+        return [s, idxMap[ePos] + 1];
+      }
+      const s = idxMap[hIdx];
+      const ePos = Math.min(hay.length - 1, hIdx + Math.min(needle.length, hay.length - hIdx) - 1);
+      return [s, idxMap[ePos] + 1];
+    }
+    return null;
+  };
+
+  let span = matchSpan(compact, origIndex, target);
+  if (!span) span = matchSpan(loose, looseOrigIndex, normLoose(query));
+  if (!span) span = matchSpan(nospace, nsOrigIndex, normNoSpace(query));
+  if (!span) {
+    // Tầng 5: nếu selection bị ngắt bởi Figure/chú thích, tìm câu dài nhất nằm trong đoạn
+    const chunks = query
+      .split(/(?<=[.!?])\s+/)
+      .map((c) => normNoSpace(c))
+      .filter((c) => c.length >= 20)
+      .sort((a, b) => b.length - a.length);
+    for (const chunk of chunks) {
+      span = matchSpan(nospace, nsOrigIndex, chunk);
+      if (span) break;
     }
   }
-  if (matchStart === -1) return [];
-  const matchEnd = matchStart + matchLen;
+  if (!span) return [];
+  const [matchStart, matchEnd] = span;
 
   const startEntry = nodes.find((n) => matchStart >= n.start && matchStart < n.end);
   const endEntry = nodes.find((n) => matchEnd > n.start && matchEnd <= n.end) ?? nodes[nodes.length - 1];
@@ -403,7 +454,7 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = ({
  * - Hỗ trợ cuộn nhảy tới đúng câu trích dẫn và tô vàng 3 giây.
  */
 export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFaithfulReaderProps>(
-  ({ pdfUrl, title, highlightedText, savedHighlight, scrollContainerRef, s, onFallback }, ref) => {
+  ({ pdfUrl, title, highlightedText, savedHighlight, scrollContainerRef, s, onReady, onFallback }, ref) => {
     const [pdfDoc, setPdfDoc] = useState<any>(null);
     const [pages, setPages] = useState<PdfPageMeta[]>([]);
     const [loading, setLoading] = useState(true);
@@ -415,6 +466,7 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
     const [forcedPages, setForcedPages] = useState<Set<number>>(new Set());
     const pageElsRef = useRef<Map<number, { wrap: HTMLDivElement | null; layer: HTMLDivElement | null }>>(new Map());
     const pageTextCache = useRef<Map<number, string>>(new Map());
+    const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const registerPageEl = useCallback((pageNumber: number, wrap: HTMLDivElement | null, layer: HTMLDivElement | null) => {
       if (!wrap && !layer) pageElsRef.current.delete(pageNumber);
@@ -433,6 +485,7 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
       setCurrentPage(1);
       setForcedPages(new Set());
       pageTextCache.current.clear();
+      onReady?.(false);
 
       (async () => {
         try {
@@ -456,11 +509,13 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
             setPdfDoc(activeDoc);
             setPages(metas);
             setLoading(false);
+            onReady?.(true);
           }
         } catch (err) {
           if (!cancelled) {
             setError(err instanceof Error ? err.message : "Failed to load PDF");
             setLoading(false);
+            onReady?.(false);
             onFallback?.();
           }
         }
@@ -468,10 +523,11 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
 
       return () => {
         cancelled = true;
+        if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
         loadingTask?.destroy?.();
         activeDoc?.destroy?.();
       };
-    }, [pdfUrl, onFallback]);
+    }, [pdfUrl, onReady, onFallback]);
 
     // Tự động tính tỉ lệ vừa chiều ngang khung đọc (trừ padding)
     useEffect(() => {
@@ -492,9 +548,27 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
     useImperativeHandle(
       ref,
       () => ({
+        scrollToPage(pageNumber: number): void {
+          if (pageNumber < 1 || pageNumber > pages.length) return;
+          setForcedPages((prev) => new Set(prev).add(pageNumber));
+          window.setTimeout(() => {
+            const entry = pageElsRef.current.get(pageNumber);
+            // Ưu tiên cuộn thẳng tới ô tô vàng đầu tiên nếu có, tránh dừng ở đầu trang
+            const target = entry?.wrap?.querySelector(".pdf-hl-box") || entry?.wrap;
+            target?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 180);
+          setCurrentPage(pageNumber);
+        },
         async jumpToQuote(quote: string, pageHint = 0): Promise<boolean> {
           if (!pdfDoc || !pages.length) return false;
-          const probe = norm(quote).slice(0, 60);
+          const probe = normNoSpace(quote).slice(0, 40);
+          const fallbackChunk =
+            quote
+              .split(/(?<=[.!?])\s+/)
+              .map((c) => normNoSpace(c))
+              .filter((c) => c.length >= 20)
+              .sort((a, b) => b.length - a.length)[0]
+              ?.slice(0, 40) || "";
           if (probe.length < 3) return false;
 
           const order: number[] = [];
@@ -510,13 +584,17 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
               try {
                 const p = await pdfDoc.getPage(pageNum);
                 const tc = await p.getTextContent();
-                text = norm(tc.items.map((it: any) => (typeof it.str === "string" ? it.str : "")).join(" "));
+                text = normNoSpace(tc.items.map((it: any) => (typeof it.str === "string" ? it.str : "")).join(" "));
                 pageTextCache.current.set(pageNum, text);
               } catch {
                 text = "";
               }
             }
-            if (text.includes(probe) || text.includes(probe.slice(0, 32))) {
+            if (
+              text.includes(probe) ||
+              text.includes(probe.slice(0, 24)) ||
+              (fallbackChunk.length >= 16 && text.includes(fallbackChunk.slice(0, 28)))
+            ) {
               foundPage = pageNum;
               break;
             }
@@ -524,11 +602,18 @@ export const PdfFaithfulReader = React.forwardRef<PdfFaithfulReaderHandle, PdfFa
           if (!foundPage) return false;
 
           setForcedPages((prev) => new Set(prev).add(foundPage));
-          const entry = pageElsRef.current.get(foundPage);
-          entry?.wrap?.scrollIntoView({ behavior: "smooth", block: "center" });
+          window.setTimeout(() => {
+            const entry = pageElsRef.current.get(foundPage);
+            const target = entry?.wrap?.querySelector(".pdf-hl-box") || entry?.wrap;
+            target?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 180);
           setCurrentPage(foundPage);
+          if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
           setFlashState({ page: foundPage, quote });
-          window.setTimeout(() => setFlashState(null), 3200);
+          flashTimerRef.current = setTimeout(() => {
+            setFlashState(null);
+            flashTimerRef.current = null;
+          }, 2600);
           return true;
         },
       }),

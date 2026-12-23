@@ -277,14 +277,14 @@
     },
     {
       "id": "arxiv-rt-detrv3-p0008",
-      "section": "Abstract",
+      "section": "1. Introduction",
       "pageNumbers": [
         1
       ],
       "text": "position and category information of objects in the image. Real-time object detection has higher requirements for algorithm performance, such as inference speed greater than 30 FPS. It has enormous value in practical applications such as autonomous driving, video surveillance, and object tracking. In recent years, real-time object detections have garnered significant attention from both researchers and industry professionals due to its efficient inference speed and superior detection accuracy. Among these, the most popular are single-stage real-time object detectors based on CNNs, such as the YOLO series ( [1, 11–13, 22, 24, 26]). They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results. Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed.",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "thông tin vị trí và nhãn loại của các đối tượng trong ảnh. Phát hiện đối tượng thời gian thực đặt ra yêu cầu cao hơn về hiệu năng thuật toán, chẳng hạn tốc độ suy luận lớn hơn 30 FPS. Nó mang lại giá trị to lớn trong các ứng dụng thực tế như xe tự lái, giám sát video và theo dõi đối tượng. Trong những năm gần đây, phát hiện đối tượng thời gian thực nhận được sự quan tâm lớn từ cả giới nghiên cứu lẫn doanh nghiệp nhờ tốc độ suy luận hiệu quả và độ chính xác vượt trội. Trong số đó, phổ biến nhất là các bộ phát hiện thời gian thực một giai đoạn dựa trên CNN như dòng YOLO ([1, 11–13, 22, 24, 26]). Tất cả đều áp dụng chiến lược gán nhãn một-cho-nhiều (one-to-many), thiết kế khung suy luận hiệu quả và dùng loại bỏ phi cực đại (NMS) để lọc các kết quả dự đoán dư thừa. Mặc dù chiến lược này làm phát sinh thêm độ trễ (additional latency), chúng đã đạt được sự cân bằng giữa độ chính xác và tốc độ.",
+        "ja": "物体の位置とカテゴリ情報を取得することに焦点を当てている。リアルタイム物体検出は推論速度30 FPS超といった高いアルゴリズム性能が求められ、自動運転・映像監視・物体追跡などの実用分野で大きな価値を持つ。近年、高速な推論と高い検出精度により研究・産業の双方から注目されており、特にYOLOシリーズ（[1, 11–13, 22, 24, 26]）に代表されるCNNベースのワンステージ検出器が最も普及している。これらはいずれも一対多（one-to-many）のラベル割り当て戦略を採用し、効率的な推論フレームワークを設計した上で、非最大値抑制（NMS）を用いて重複予測結果をフィルタリングしている。この戦略は追加のレイテンシを生じさせるものの、精度と速度のトレードオフを実現している。"
       },
       "explanation": {
         "vi": null,
@@ -321,8 +321,8 @@
       ],
       "text": "Object detection is an important fundamental problem in computer vision, which mainly focuses on obtaining the",
       "translations": {
-        "vi": null,
-        "ja": null
+        "vi": "Phát hiện đối tượng là một bài toán nền tảng quan trọng trong thị giác máy tính, chủ yếu tập trung vào việc xác định",
+        "ja": "物体検出はコンピュータビジョンにおける重要な基礎課題であり、主に画像中の"
       },
       "explanation": {
         "vi": null,

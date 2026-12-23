@@ -89,18 +89,81 @@ for (const id of allPaperIds) {
 }
 check(`Toàn bộ ${allPaperIds.size} bài báo trả HTTP 200 & có PDF + nội dung`, brokenPapers.length === 0, brokenPapers.join(", "));
 
-// 2. Kiểm tra định tuyến 3 đề tài gợi ý ngắn (~10 từ, VI & JA)
+// 2. Kiểm tra định tuyến 3 đề tài gợi ý tự nhiên (kể cả gõ JA khi UI VI và ngược lại!)
 const prompts = [
-  { expect: "pest-vision", lang: "vi", input: "Nhận diện sâu bệnh đa loài ngoài đồng ruộng" },
-  { expect: "realtime-od", lang: "vi", input: "So sánh YOLO và RT-DETR bỏ hậu xử lý NMS" },
-  { expect: "small-object-uav", lang: "vi", input: "Phát hiện vật thể nhỏ mật độ dày ảnh UAV" },
-  { expect: "pest-vision", lang: "ja", input: "圃場における多種病害虫のリアルタイム検出" },
-  { expect: "realtime-od", lang: "ja", input: "NMS排除に向けたYOLOとRT-DETRの比較最適化" },
-  { expect: "small-object-uav", lang: "ja", input: "UAV画像における微小・密集物体の高精度検出" },
+  { expect: "pest-vision", lang: "vi", input: "Phát hiện sâu bệnh trên cây trồng" },
+  { expect: "realtime-od", lang: "vi", input: "Phát hiện vật thể nhanh và chính xác" },
+  { expect: "realtime-od", lang: "vi", input: "速くて正確な物体検出" },
+  { expect: "small-object-uav", lang: "vi", input: "Nhận diện vật thể nhỏ từ ảnh drone" },
+  { expect: "pest-vision", lang: "ja", input: "農作物の病害虫を自動検出したい" },
+  { expect: "realtime-od", lang: "ja", input: "速くて正確な物体検出" },
+  { expect: "realtime-od", lang: "ja", input: "Phát hiện vật thể nhanh và chính xác" },
+  { expect: "small-object-uav", lang: "ja", input: "ドローン画像から小さい物体を見つけたい" },
 ];
 for (const p of prompts) {
   const got = await readResearchTopicKey(p.input, p.lang);
-  check(`Định tuyến prompt ngắn (${p.lang}) -> ${p.expect}`, got === p.expect, `got=${got}`);
+  check(`Định tuyến prompt (${p.lang}): "${p.input}" -> ${p.expect}`, got === p.expect, `got=${got}`);
+}
+
+// 2b. Kiểm tra realtime-od chứa đúng bài RT-DETRv3
+const odTopic = await (await fetch(`${BASE}/api/topics/realtime-od`)).json();
+const hasRtDetrV3 = odTopic.keywords.some((kw) =>
+  kw.papers.some((p) => p.id === "arxiv-2409.08475" && p.title.includes("RT-DETRv3"))
+);
+check("Chủ đề realtime-od chứa đúng RT-DETRv3", hasRtDetrV3);
+
+// 2c. Kiểm tra đoạn 1. Introduction (quanh NMS) của RT-DETRv3 cả giải thích & dịch (VI/JA)
+const rtdetrv3Intro =
+  "1. Introduction Object detection is an important fundamental problem in computer vision, which mainly focuses on obtaining the *Equal Contribution. †Corresponding Author. Figure 1. Compared to other real-time object detectors. Our method has better performance in the trade-off between speed and accuracy. ∗ represents adding extra data. position and category information of objects in the image. Real-time object detection has higher requirements for algorithm performance, such as inference speed greater than 30 FPS. It has enormous value in practical applications such as autonomous driving, video surveillance, and object tracking. In recent years, real-time object detections have garnered significant attention from both researchers and industry professionals due to its efficient inference speed and superior detection accuracy. Among these, the most popular are single-stage real-time object detectors based on CNNs, such as the YOLO series ( [1, 11–13, 22, 24, 26]). They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results. Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed";
+
+const rtdetrv3NmsSnippet =
+  "They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results. Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed.";
+
+for (const lang of ["vi", "ja"]) {
+  const trFull = await readNdjsonContext({
+    mode: "translate",
+    lang,
+    paperId: "arxiv-2409.08475",
+    paperTitle: "RT-DETRv3",
+    paperAbstract: "",
+    selectedText: rtdetrv3Intro,
+    paragraph: rtdetrv3Intro,
+    paragraphId: "rtdetrv3-intro-full",
+    paragraphIndex: 1,
+    section: "1. Introduction",
+    prevParagraph: "",
+    nextParagraph: "",
+  });
+  check(
+    `RT-DETRv3 p.1 Intro full translate (${lang}): sạch & quality=tm`,
+    hasForbidden(trFull.text).length === 0 &&
+      trFull.meta?.quality === "tm" &&
+      (lang === "ja" ? /一対多|NMS|レイテンシ/.test(trFull.text) : /một-cho-nhiều|NMS|độ trễ phụ/i.test(trFull.text)),
+    trFull.text.slice(0, 120).replace(/\n/g, " ")
+  );
+
+  const exNms = await readNdjsonContext({
+    mode: "explain",
+    lang,
+    paperId: "arxiv-2409.08475",
+    paperTitle: "RT-DETRv3",
+    paperAbstract: "",
+    selectedText: rtdetrv3NmsSnippet,
+    paragraph: rtdetrv3Intro,
+    paragraphId: "rtdetrv3-nms-ex",
+    paragraphIndex: 1,
+    section: "1. Introduction",
+    prevParagraph: "",
+    nextParagraph: "",
+  });
+  check(
+    `RT-DETRv3 p.1 NMS explain (${lang}): giải thích sâu one-to-many, NMS, RT-DETRv3`,
+    hasForbidden(exNms.text).length === 0 &&
+      /one-to-many|一対多/i.test(exNms.text) &&
+      /NMS/.test(exNms.text) &&
+      /RT-DETRv3/.test(exNms.text),
+    exNms.text.slice(0, 120).replace(/\n/g, " ")
+  );
 }
 
 // 3. Kiểm tra ĐÚNG đoạn YOLOv10 trang 4 Mục 3.1 mà người dùng vừa chụp ảnh!

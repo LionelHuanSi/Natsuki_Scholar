@@ -310,6 +310,42 @@ export const TRANSLATION_MEMORY: TranslationUnit[] = [
     vi: "Hơn nữa, RT-DETRv3-R101 đạt mức ấn tượng 54.6% AP, vượt cả YOLOv10-X.",
     ja: "さらにRT-DETRv3-R101は54.6% APという高い精度を達成し、YOLOv10-Xを上回る。",
   },
+  // ===== RT-DETRv3 (arXiv:2409.08475) — Section 1. Introduction (Page 1, quanh NMS) =====
+  {
+    en: "Object detection is an important fundamental problem in computer vision, which mainly focuses on obtaining the position and category information of objects in the image.",
+    vi: "Phát hiện đối tượng là một bài toán nền tảng quan trọng trong thị giác máy tính, chủ yếu tập trung vào việc thu thập thông tin vị trí và nhãn loại của các đối tượng trong ảnh.",
+    ja: "物体検出はコンピュータビジョンにおける重要な基礎課題であり、主に画像内の物体の位置情報とカテゴリ情報を取得することに焦点を当てている。",
+  },
+  {
+    en: "Real-time object detection has higher requirements for algorithm performance, such as inference speed greater than 30 FPS.",
+    vi: "Phát hiện đối tượng thời gian thực đặt ra yêu cầu cao hơn về hiệu năng thuật toán, chẳng hạn tốc độ suy luận phải lớn hơn 30 FPS.",
+    ja: "リアルタイム物体検出には、推論速度30 FPS以上といった、より高いアルゴリズム性能が要求される。",
+  },
+  {
+    en: "It has enormous value in practical applications such as autonomous driving, video surveillance, and object tracking.",
+    vi: "Bài toán này mang lại giá trị to lớn trong nhiều ứng dụng thực tế như xe tự lái, giám sát video và theo dõi đối tượng.",
+    ja: "自動運転、映像監視、物体追跡などの実用アプリケーションにおいて極めて大きな価値を持つ。",
+  },
+  {
+    en: "In recent years, real-time object detections have garnered significant attention from both researchers and industry professionals due to its efficient inference speed and superior detection accuracy.",
+    vi: "Trong những năm gần đây, phát hiện đối tượng thời gian thực đã thu hút sự chú ý lớn từ cả giới nghiên cứu lẫn chuyên gia công nghiệp nhờ tốc độ suy luận hiệu quả và độ chính xác phát hiện vượt trội.",
+    ja: "近年、リアルタイム物体検出は、効率的な推論速度と優れた検出精度により、研究者および産業界の双方から大きな注目を集めている。",
+  },
+  {
+    en: "Among these, the most popular are single-stage real-time object detectors based on CNNs, such as the YOLO series ( [1, 11–13, 22, 24, 26]).",
+    vi: "Trong số đó, phổ biến nhất là các bộ phát hiện đối tượng thời gian thực một giai đoạn dựa trên CNN, chẳng hạn như dòng mô hình YOLO ([1, 11–13, 22, 24, 26]).",
+    ja: "その中でも最も人気が高いのは、YOLOシリーズ（[1, 11–13, 22, 24, 26]）などのCNNベースのワンステージ・リアルタイム物体検出器である。",
+  },
+  {
+    en: "They all adopted a one-to-many label assignment strategy, designed an efficient inference framework, and used non-maximum suppression (NMS) to filter redundant prediction results.",
+    vi: "Tất cả đều áp dụng chiến lược gán nhãn một-cho-nhiều (one-to-many), thiết kế khung suy luận hiệu quả và sử dụng thuật toán loại bỏ phi cực đại (NMS) để lọc bỏ các kết quả dự đoán dư thừa (khung bao trùng lặp).",
+    ja: "これらはいずれも一対多（one-to-many）のラベル割り当て戦略を採用し、効率的な推論フレームワークを設計するとともに、非最大値抑制（NMS）を用いて冗長な予測結果（重複する枠）をフィルタリングしている。",
+  },
+  {
+    en: "Although this strategy introduced additional latency, they achieved a trade-off between accuracy and speed.",
+    vi: "Mặc dù chiến lược này làm phát sinh thêm độ trễ phụ (additional latency), chúng vẫn đạt được sự cân bằng (trade-off) hợp lý giữa độ chính xác và tốc độ.",
+    ja: "この戦略は追加のレイテンシ（推論遅延）を引き起こしたものの、精度と速度のトレードオフ（両立）を実現している。",
+  },
 
   // ===== FPN, SNIP, EfficientDet, TridentNet — Abstract =====
   {
