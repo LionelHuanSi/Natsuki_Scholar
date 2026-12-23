@@ -206,6 +206,16 @@ CURATED = {
             "RT-DETR là bộ phát hiện Transformer đầu-cuối thời gian thực đầu tiên, song còn hạn chế về tín hiệu giám sát thưa và phân bố mẫu dương khi huấn luyện. Chúng tôi đề xuất phương pháp giám sát mẫu dương dày đặc phân cấp RT-DETRv3 giúp cải thiện rõ độ chính xác trên mọi kích cỡ mô hình: RT-DETRv3-R18 đạt 48.1% AP (+1.6%/+1.4% so với RT-DETR/v2 cùng độ trễ), còn R101 đạt 54.6% AP vượt cả YOLOv10-X.",
             "RT-DETRの疎な教師信号の課題を解決する階層的密正例教師あり学習手法RT-DETRv3を提案する。遅延を維持したままR18で48.1% AP（+1.6%/+1.4%）、R101でYOLOv10-Xを上回る54.6% APを達成した。"
         ),
+        (
+            "Object detection is an important fundamental problem in computer vision",
+            "Phát hiện đối tượng là một bài toán nền tảng quan trọng trong thị giác máy tính, chủ yếu tập trung vào việc xác định",
+            "物体検出はコンピュータビジョンにおける重要な基礎課題であり、主に画像中の"
+        ),
+        (
+            "position and category information of objects in the image. Real-time object detection has higher requirements",
+            "thông tin vị trí và nhãn loại của các đối tượng trong ảnh. Phát hiện đối tượng thời gian thực đặt ra yêu cầu cao hơn về hiệu năng thuật toán, chẳng hạn tốc độ suy luận lớn hơn 30 FPS. Nó mang lại giá trị to lớn trong các ứng dụng thực tế như xe tự lái, giám sát video và theo dõi đối tượng. Trong những năm gần đây, phát hiện đối tượng thời gian thực nhận được sự quan tâm lớn từ cả giới nghiên cứu lẫn doanh nghiệp nhờ tốc độ suy luận hiệu quả và độ chính xác vượt trội. Trong số đó, phổ biến nhất là các bộ phát hiện thời gian thực một giai đoạn dựa trên CNN như dòng YOLO ([1, 11–13, 22, 24, 26]). Tất cả đều áp dụng chiến lược gán nhãn một-cho-nhiều (one-to-many), thiết kế khung suy luận hiệu quả và dùng loại bỏ phi cực đại (NMS) để lọc các kết quả dự đoán dư thừa. Mặc dù chiến lược này làm phát sinh thêm độ trễ (additional latency), chúng đã đạt được sự cân bằng giữa độ chính xác và tốc độ.",
+            "物体の位置とカテゴリ情報を取得することに焦点を当てている。リアルタイム物体検出は推論速度30 FPS超といった高いアルゴリズム性能が求められ、自動運転・映像監視・物体追跡などの実用分野で大きな価値を持つ。近年、高速な推論と高い検出精度により研究・産業の双方から注目されており、特にYOLOシリーズ（[1, 11–13, 22, 24, 26]）に代表されるCNNベースのワンステージ検出器が最も普及している。これらはいずれも一対多（one-to-many）のラベル割り当て戦略を採用し、効率的な推論フレームワークを設計した上で、非最大値抑制（NMS）を用いて重複予測結果をフィルタリングしている。この戦略は追加のレイテンシを生じさせるものの、精度と速度のトレードオフを実現している。"
+        ),
     ],
     "yolov4": [
         (
@@ -299,6 +309,9 @@ for slug, entries in CURATED.items():
                 tr["vi"] = vi
                 tr["ja"] = ja
                 r["translations"] = tr
+                # Sửa nhãn mục cho đoạn nối cột đầu trang 1 của RT-DETRv3 (từ Abstract -> 1. Introduction)
+                if slug == "rt-detrv3" and a_norm.startswith("position and category information"):
+                    r["section"] = "1. Introduction"
                 hits += 1
                 matched = True
                 break

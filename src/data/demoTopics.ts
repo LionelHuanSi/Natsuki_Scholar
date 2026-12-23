@@ -1,5 +1,5 @@
 /**
- * 3 đề tài gợi ý ngắn gọn (~10 từ) trên Màn hình 1.
+ * 3 đề tài gợi ý tự nhiên trên Màn hình 1.
  * Khi bấm vào, nội dung được điền vào ô tìm kiếm và chạy phân tích như người dùng tự nhập.
  */
 
@@ -13,20 +13,20 @@ export interface DemoTopicItem {
 export const DEMO_TOPICS: DemoTopicItem[] = [
   {
     key: "pest-vision",
-    promptVi: "Nhận diện sâu bệnh đa loài ngoài đồng ruộng",
-    promptJa: "圃場における多種病害虫のリアルタイム検出",
+    promptVi: "Phát hiện sâu bệnh trên cây trồng",
+    promptJa: "農作物の病害虫を自動検出したい",
     paperCount: 6,
   },
   {
     key: "realtime-od",
-    promptVi: "So sánh YOLO và RT-DETR bỏ hậu xử lý NMS",
-    promptJa: "NMS排除に向けたYOLOとRT-DETRの比較最適化",
+    promptVi: "Phát hiện vật thể nhanh và chính xác",
+    promptJa: "速くて正確な物体検出",
     paperCount: 8,
   },
   {
     key: "small-object-uav",
-    promptVi: "Phát hiện vật thể nhỏ mật độ dày ảnh UAV",
-    promptJa: "UAV画像における微小・密集物体の高精度検出",
+    promptVi: "Nhận diện vật thể nhỏ từ ảnh drone",
+    promptJa: "ドローン画像から小さい物体を見つけたい",
     paperCount: 8,
   },
 ];

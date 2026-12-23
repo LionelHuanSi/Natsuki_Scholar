@@ -219,7 +219,23 @@ function buildDeepAnalysis(selected: string, kind: SentenceKind, paper: PaperCon
   const { metrics, datasets, methods } = extractEntities(selected);
   const low = selected.toLowerCase();
 
-  // Nhận diện các đoạn phân tích kiến trúc cụ thể (ví dụ YOLOv7 Mục 3.1 & Intro)
+  // Nhận diện các đoạn phân tích kiến trúc cụ thể (RT-DETRv3 / YOLO NMS, YOLOv7 Mục 3.1 & Intro)
+  if (
+    /non-maximum suppression|\bnms\b/.test(low) &&
+    /one-to-many|redundant prediction|additional latency|trade-off/.test(low)
+  ) {
+    return L(
+      lang,
+      "Đoạn này nêu rõ **nút thắt cốt lõi của các bộ phát hiện CNN một giai đoạn (như dòng YOLO)**:\n" +
+        "- **Gán nhãn một-cho-nhiều (one-to-many)**: trong lúc huấn luyện, một vật thể thật được gán cho nhiều dự đoán dương để mô hình học nhanh và chính xác hơn — nhưng hệ quả là lúc suy luận nó sinh ra **nhiều khung bao trùng nhau** (redundant prediction results).\n" +
+        "- **Vai trò & cái giá của NMS**: **NMS (Non-Maximum Suppression)** giữ lại khung điểm cao nhất và xóa các khung trùng. Tuy giúp lọc sạch dự đoán thừa, NMS lại tạo **độ trễ phụ (additional latency)** không cố định (cảnh càng đông vật thể càng chậm) và phụ thuộc ngưỡng IoU/confidence.\n" +
+        "- **Liên hệ với RT-DETRv3**: đây chính là lý do nhóm tác giả tách riêng: **tận dụng giám sát dày đặc (one-to-many / nhánh phụ trợ CNN)** _chỉ trong lúc huấn luyện_, còn lúc suy luận dùng kiến trúc **đầu-cuối (end-to-end) loại bỏ hoàn toàn NMS** để đạt đồng thời tốc độ ổn định (>30 FPS) lẫn độ chính xác vượt YOLO.",
+      "この箇所は、**YOLO系などCNNベースのワンステージ検出器が抱える本質的なボトルネック**を整理しています。\n" +
+        "- **一対多ラベル割り当て（one-to-many）**: 学習時に1つの正解物体へ複数の正例を割り当てるため学習が進みやすい反面、推論時には**重複した予測枠**（redundant prediction results）が大量に発生します。\n" +
+        "- **NMSの役割とコスト**: **非最大値抑制（NMS）**が最良の枠を残して重複を除去しますが、その代償として物体数に依存する**追加のレイテンシ（additional latency）**と閾値調整の手間が生じます。\n" +
+        "- **RT-DETRv3とのつながり**: 本研究はまさにこのジレンマを解くため、**学習時のみ**補助CNNブランチ等で密な教師信号を与え、**推論時はNMS不要のエンドツーエンド構成**を維持することで、高精度と高速・安定な推論（30 FPS超）を両立しています。"
+    );
+  }
   if (/memory access cost|channel ratio|element-wise/.test(low)) {
     return L(
       lang,
@@ -579,7 +595,18 @@ export function buildTranslation(req: ContextRequest, paper: PaperContextSource 
     };
   }
 
-  // 3) Tra trực tiếp bản dịch gắn theo từng đoạn của bài báo (`paragraphRecords[].translations`)
+  // 3) Khớp chuỗi nhiều câu trong bộ nhớ dịch (ưu tiên khi selection vắt qua chú thích/Figure như RT-DETRv3 p.1)
+  const paraHits = matchParagraphUnits(selected, lang);
+  if (paraHits.length >= 2) {
+    return {
+      quote,
+      text: paraHits.join(L(lang, " ", "")),
+      quality: "tm",
+      terms: terms.map(({ en, local }) => ({ en, local })),
+    };
+  }
+
+  // 4) Tra trực tiếp bản dịch gắn theo từng đoạn của bài báo (`paragraphRecords[].translations`)
   const recordTranslation = lookupParagraphRecordTranslation(req, paper);
   if (recordTranslation) {
     return {
@@ -590,8 +617,7 @@ export function buildTranslation(req: ContextRequest, paper: PaperContextSource 
     };
   }
 
-  // 4) Khớp chuỗi đoạn văn dài trong bộ nhớ dịch
-  const paraHits = matchParagraphUnits(selected, lang);
+  // 5) Khớp 1 câu trong bộ nhớ dịch
   if (paraHits.length > 0) {
     return {
       quote,

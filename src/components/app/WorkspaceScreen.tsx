@@ -109,6 +109,7 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
   const [rightTab, setRightTab] = useState<HelpMode | "history">("explain");
   const [highlighted, setHighlighted] = useState("");
   const [savedHighlight, setSavedHighlight] = useState<PdfSavedHighlight[]>([]);
+  const [pdfReady, setPdfReady] = useState(false);
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const pdfReaderRef = useRef<PdfFaithfulReaderHandle | null>(null);
@@ -126,6 +127,7 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
   useEffect(() => {
     setHighlighted("");
     setSavedHighlight([]);
+    setPdfReady(false);
     setToolbar(null);
     readerRef.current?.scrollTo({ top: 0 });
   }, [paper?.id]);
@@ -227,53 +229,68 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
     [pdfSrc]
   );
 
+  // Khôi phục nội dung panel phải ngay khi mở lại từ Lịch sử
   useEffect(() => {
     if (!pendingJump || !paper || pendingJump.paperId !== paper.id) return;
-    setSavedHighlight([]);
-    setHighlighted(pendingJump.selectedText);
     const savedRec = pendingJump.record;
-    const restoreFn = help.restore;
-    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
-    if (savedRec) {
-      setRightOpen(true);
-      setRightTab(savedRec.mode);
-      const restoredCtx: SelectionContext = {
-        selectedText: savedRec.selectedText,
-        paragraph: savedRec.quote || savedRec.selectedText,
-        paragraphId: `hist-${savedRec.id}`,
-        section: savedRec.section || "",
-        prevParagraph: "",
-        nextParagraph: "",
-        paragraphIndex: savedRec.paragraphIndex || 1,
-      };
-      // Khôi phục sau effect reset của useContextualHelp khi đổi paper
-      restoreTimer = setTimeout(() => {
-        restoreFn(restoredCtx, savedRec.mode, savedRec.explanation, {
-          quote: savedRec.quote || savedRec.selectedText,
-          quality: savedRec.mode === "translate" ? "tm" : "explain",
-          source: {
-            section: savedRec.section || "",
-            paragraphIndex: savedRec.paragraphIndex || 1,
-            paragraphId: restoredCtx.paragraphId,
-          },
-        });
-      }, 40);
-    }
-    const timer = setTimeout(() => {
-      void jumpAnywhere(pendingJump.quote, pendingJump.selectedText, pendingJump.paragraphIndex).then((ok) => {
-        if (!ok) onToast(s.explain.sourceMissing, "warn");
-        onJumpDone();
-      });
-    }, 650);
-    return () => {
-      if (restoreTimer) clearTimeout(restoreTimer);
-      clearTimeout(timer);
+    const savedBoxes = savedRec?.highlights && savedRec.highlights.length > 0 ? savedRec.highlights : [];
+    setHighlighted(pendingJump.selectedText);
+    setSavedHighlight(savedBoxes);
+    if (!savedRec) return;
+
+    setRightOpen(true);
+    setRightTab(savedRec.mode);
+    const restoredCtx: SelectionContext = {
+      selectedText: savedRec.selectedText,
+      paragraph: savedRec.quote || savedRec.selectedText,
+      paragraphId: `hist-${savedRec.id}`,
+      section: savedRec.section || "",
+      prevParagraph: "",
+      nextParagraph: "",
+      paragraphIndex: savedRec.paragraphIndex || 1,
     };
-  }, [pendingJump, paper, help.restore, jumpAnywhere, onJumpDone, onToast, s.explain.sourceMissing]);
+    const restoreFn = help.restore;
+    const restoreTimer = setTimeout(() => {
+      restoreFn(restoredCtx, savedRec.mode, savedRec.explanation, {
+        quote: savedRec.quote || savedRec.selectedText,
+        quality: savedRec.mode === "translate" ? "tm" : "explain",
+        source: {
+          section: savedRec.section || "",
+          paragraphIndex: savedRec.paragraphIndex || 1,
+          paragraphId: restoredCtx.paragraphId,
+        },
+      });
+    }, 40);
+    return () => clearTimeout(restoreTimer);
+  }, [pendingJump, paper, help.restore]);
+
+  // Chỉ cuộn & tô vàng khi PDF đã tải xong hoàn toàn (không dùng timeout cứng 650ms nữa)
+  useEffect(() => {
+    if (!pendingJump || !paper || pendingJump.paperId !== paper.id || !pdfReady) return;
+    const savedBoxes = pendingJump.record?.highlights;
+    if (savedBoxes && savedBoxes.length > 0) {
+      pdfReaderRef.current?.scrollToPage(savedBoxes[0].pageNumber);
+      onJumpDone();
+      return;
+    }
+    let cancelled = false;
+    void jumpAnywhere(pendingJump.quote, pendingJump.selectedText, pendingJump.paragraphIndex).then((ok) => {
+      if (cancelled) return;
+      if (!ok) onToast(s.explain.sourceMissing, "warn");
+      onJumpDone();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingJump, paper, pdfReady, jumpAnywhere, onJumpDone, onToast, s.explain.sourceMissing]);
 
   const handleJump = () => {
     const ctx = help.context;
     if (!ctx) return;
+    if (savedHighlight.length > 0) {
+      pdfReaderRef.current?.scrollToPage(savedHighlight[0].pageNumber);
+      return;
+    }
     const quote = help.current.meta?.quote || ctx.selectedText;
     void jumpAnywhere(quote, ctx.selectedText, ctx.paragraphIndex).then((ok) => {
       if (!ok) onToast(s.explain.sourceMissing, "warn");
@@ -298,6 +315,7 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
       mode: rightTab,
       explanation: state.text,
       lang,
+      ...(savedHighlight.length > 0 ? { highlights: savedHighlight } : {}),
     });
   };
 
@@ -473,6 +491,7 @@ export const WorkspaceScreen: React.FC<WorkspaceScreenProps> = ({
               savedHighlight={savedHighlight}
               scrollContainerRef={readerRef}
               s={s}
+              onReady={setPdfReady}
             />
           )}
 

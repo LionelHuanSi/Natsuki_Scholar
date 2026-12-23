@@ -59,6 +59,11 @@ export interface TopicDTO {
   keywords: KeywordDTO[];
 }
 
+export interface SavedHighlightPage {
+  pageNumber: number;
+  rects: Array<{ left: number; top: number; width: number; height: number }>;
+}
+
 /** Lịch sử giải thích lưu trong LocalStorage (schema v2). */
 export interface SavedExplanationRecord {
   id: string;
@@ -79,6 +84,8 @@ export interface SavedExplanationRecord {
   note: string;
   createdAt: number;
   updatedAt: number;
+  /** Tọa độ chuẩn hóa 0..1 theo từng trang PDF để khôi phục chính xác 100% vùng tô vàng. */
+  highlights?: SavedHighlightPage[];
 }
 
 export interface ValidationIssue {
@@ -158,6 +165,33 @@ export function normalizeSavedRecord(raw: unknown): SavedExplanationRecord | nul
   const paperId = str(r.paperId);
   if (!selectedText || !paperId || !str(r.id)) return null;
   const createdAt = toInteger(r.createdAt) ?? Date.now();
+  const rawHighlights = Array.isArray(r.highlights) ? r.highlights : [];
+  const highlights: SavedHighlightPage[] = [];
+  for (const h of rawHighlights) {
+    if (!h || typeof h !== "object") continue;
+    const pageNumber = toInteger((h as Record<string, unknown>).pageNumber) ?? 0;
+    const rawRects = (h as Record<string, unknown>).rects;
+    if (pageNumber < 1 || !Array.isArray(rawRects)) continue;
+    const rects = rawRects
+      .map((rect) => {
+        if (!rect || typeof rect !== "object") return null;
+        const rc = rect as Record<string, unknown>;
+        const left = Number(rc.left);
+        const top = Number(rc.top);
+        const width = Number(rc.width);
+        const height = Number(rc.height);
+        if (![left, top, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
+        return {
+          left: Math.min(1, Math.max(0, left)),
+          top: Math.min(1, Math.max(0, top)),
+          width: Math.min(1, width),
+          height: Math.min(1, height),
+        };
+      })
+      .filter((x): x is { left: number; top: number; width: number; height: number } => x !== null);
+    if (rects.length > 0) highlights.push({ pageNumber, rects });
+  }
+
   return {
     id: str(r.id),
     paperId,
@@ -176,6 +210,7 @@ export function normalizeSavedRecord(raw: unknown): SavedExplanationRecord | nul
     note: str(r.note).slice(0, NOTE_MAX_CHARS),
     createdAt,
     updatedAt: toInteger(r.updatedAt) ?? createdAt,
+    ...(highlights.length > 0 ? { highlights } : {}),
   };
 }
 
